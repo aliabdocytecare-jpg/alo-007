@@ -34,6 +34,7 @@ function NurseDesk({ c, reload }) {
   const [tripartite, setTripartite] = useState(true);
   const [triSpecialist, setTriSpecialist] = useState({ name: '', phone: '' });
   const [cancelReason, setCancelReason] = useState('');
+  const [followUpNote, setFollowUpNote] = useState('');
   const [generatedLink, setGeneratedLink] = useState('');
   const [intlConsultants, setIntlConsultants] = useState([]);
   const [manualSpec, setManualSpec] = useState(false);
@@ -101,6 +102,65 @@ function NurseDesk({ c, reload }) {
   const required = REQUIRED_DOCS[c.service_type] || [];
   const have = new Set((c.documents || []).map(d => d.category));
   const readOnlyIntake = c.intake_completed;
+
+  if (c.service_subtype === 'NURSE_ENQUIRY') {
+    const isClosed = ['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status);
+    return (
+      <section className="box" style={{ borderColor: isClosed ? '#16a34a' : '#0284c7', background: isClosed ? '#f0fdf4' : '#f8fafc' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          <h2 style={{ margin: 0 }}>📞 Nurse Enquiry — Quick Follow-Up</h2>
+          <span className="badge" style={{ background: isClosed ? '#dcfce7' : '#e0f2fe', color: isClosed ? '#166534' : '#0369a1' }}>
+            {isClosed ? '✓ Follow-Up Done' : 'Pending Nurse Call'}
+          </span>
+        </div>
+        <ActionMsg state={state} />
+        <p style={{ margin: '6px 0' }}>
+          <strong>Patient Name:</strong> {c.patient?.full_name || '—'} ·{' '}
+          <strong>Mobile:</strong>{' '}
+          {c.patient?.phone ? <a href={`tel:${c.patient.phone}`} dir="ltr">{c.patient.phone}</a> : '—'}
+        </p>
+        <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6, padding: 12, margin: '10px 0' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 4 }}>PATIENT QUESTION / ENQUIRY:</div>
+          <div style={{ whiteSpace: 'pre-wrap' }}>{c.reason || '—'}</div>
+        </div>
+
+        {!isClosed ? (
+          <div style={{ marginTop: 12 }}>
+            <Field label="Nurse Follow-up Note (Optional)">
+              <input
+                value={followUpNote}
+                onChange={e => setFollowUpNote(e.target.value)}
+                placeholder="e.g. Called patient and guided to book consultation"
+                style={{ maxWidth: 480 }}
+              />
+            </Field>
+            <div className="row" style={{ marginTop: 10, gap: 10, alignItems: 'center' }}>
+              <ActionButton
+                okText="Completed"
+                style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff', fontWeight: 700, padding: '8px 18px' }}
+                onClick={async () => {
+                  await api.patch(`/cases/${c.id}/status`, {
+                    to: 'COMPLETED',
+                    version: c.version,
+                    note: followUpNote.trim() || 'Nurse enquiry follow-up completed'
+                  });
+                  reload();
+                }}
+              >
+                ✓ Mark as Complete (Follow-up Done)
+              </ActionButton>
+            </div>
+            <div className="row" style={{ marginTop: 10 }}>
+              <input style={{ maxWidth: 280 }} placeholder={t('cancelReason')} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
+              <button disabled={!cancelReason.trim()} onClick={() => { if (window.confirm(t('confirmSubmit'))) run(() => api.post(`/cases/${c.id}/cancel`, { reason: cancelReason })); }}>{t('cancelCase')}</button>
+            </div>
+          </div>
+        ) : (
+          <p className="muted" style={{ marginTop: 8 }}>✓ This nurse enquiry has been closed.</p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="box">
@@ -984,8 +1044,10 @@ export default function CaseOps() {
       <p><StatusBadge status={c.status} /> <span className="muted">{c.service_type}{c.service_subtype ? ` / ${c.service_subtype}` : ''} · {c.specialty || ''} · {t('created')}: {fmtDate(c.created_at)}</span></p>
       {c.escalated && <p><strong>[{t('escalate')}]</strong></p>}
 
-      {/* DEC-070: Live Courier Stepper at top of Case Operations */}
-      <CaseStepper workflow={c.workflow} status={c.status} compact={false} />
+      {/* DEC-070: Live Courier Stepper at top of Case Operations (hidden for one-way Nurse Enquiry) */}
+      {c.service_subtype !== 'NURSE_ENQUIRY' && (
+        <CaseStepper workflow={c.workflow} status={c.status} compact={false} />
+      )}
 
       <section className="box">
         <h2>{t('patientInfo')}</h2>

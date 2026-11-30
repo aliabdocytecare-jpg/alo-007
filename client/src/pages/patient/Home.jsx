@@ -18,7 +18,8 @@ const SERVICE_CARDS = [
     iconBg: '#e6f4f1',
     iconColor: '#0f766e',
     active: true,
-    target: '/book?type=CONSULTATION'
+    target: '/book?type=CONSULTATION',
+    loginUrl: '/login?tab=hospital'
   },
   {
     id: 'medical-opinions',
@@ -31,7 +32,8 @@ const SERVICE_CARDS = [
     iconBg: '#e8effc',
     iconColor: '#2563eb',
     active: true,
-    target: '/book?type=GMO'
+    target: '/book?type=GMO',
+    loginUrl: '/login?tab=patient&redirect=%2Fbook%3Ftype%3DGMO'
   },
   {
     id: 'tests-diagnostics',
@@ -158,7 +160,7 @@ export default function Home() {
     if (session?.kind === 'patient') {
       nav(card.target);
     } else {
-      nav(`/login?redirect=${encodeURIComponent(card.target)}`);
+      nav(card.loginUrl || `/login?redirect=${encodeURIComponent(card.target)}`);
     }
   };
 

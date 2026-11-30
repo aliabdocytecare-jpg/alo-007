@@ -12,7 +12,8 @@ export default function Login() {
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectPath = searchParams.get('redirect');
-  const [tab, setTab] = useState('patient');
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState(['patient', 'staff', 'hospital'].includes(initialTab) ? initialTab : 'patient');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);

@@ -117,7 +117,9 @@ async function attachListExtras(rows) {
 export async function completeService(caseId, { actorId, actorRole, note = null }) {
   const { data: c } = await db.from('cases').select().eq('id', caseId).maybeSingle();
   if (!c) throw httpError(404, 'Case not found');
-  if (c.service_type !== 'SERVICE' || !['SPECIALIST_ASSIGNED', 'IN_PROGRESS'].includes(c.status)) {
+  const isNurseEnquiry = c.service_type === 'SERVICE' && c.service_subtype === 'NURSE_ENQUIRY';
+  const allowedStatuses = isNurseEnquiry ? ['INITIAL_REVIEW', 'SPECIALIST_ASSIGNED', 'IN_PROGRESS'] : ['SPECIALIST_ASSIGNED', 'IN_PROGRESS'];
+  if (c.service_type !== 'SERVICE' || !allowedStatuses.includes(c.status)) {
     throw httpError(409, 'Service case must be assigned before completion.');
   }
   const { data: updated } = await db.from('cases').update({
