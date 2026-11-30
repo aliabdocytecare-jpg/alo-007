@@ -17,6 +17,10 @@ export const create = ah(async (req, res) => {
   if (!reason?.trim()) throw httpError(400, 'Please describe the reason for your request.');
   if (service_type === 'GMO' && !purpose) throw httpError(400, 'Please select the purpose of the opinion.');
   if (service_type === 'CONSULTATION' && !['ONLINE', 'IN_PERSON', 'FOLLOW_UP'].includes(service_subtype)) throw httpError(400, 'Invalid consultation type.');
+  if (service_type === 'SERVICE' && service_subtype !== 'NURSE_ENQUIRY') {
+    const { data: svc } = await db.from('services').select('is_active').eq('code', service_subtype || '').maybeSingle();
+    if (!svc?.is_active) throw httpError(409, 'This service is currently Coming Soon and cannot be booked yet.');
+  }
   const { data: patient } = await db.from('patients').select().eq('id', req.session.sub).single();
   const c = await createCase({ patient, service_type, service_subtype, specialty, purpose, reason, history, parent_case_id }, req);
   res.status(201).json({ id: c.id, case_number: c.case_number });

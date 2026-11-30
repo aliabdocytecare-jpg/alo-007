@@ -205,7 +205,9 @@ api.get('/admin/specialties', requireRole('admin'), admin.listSpecialtiesAdmin);
 api.post('/admin/specialties', requireRole('admin'), admin.createSpecialty);
 api.patch('/admin/specialties/:id', requireRole('admin'), admin.updateSpecialty);
 api.get('/admin/services', requireRole('admin'), admin.listServices);
+api.post('/admin/services', requireRole('admin'), admin.createService);
 api.patch('/admin/services/:id', requireRole('admin'), admin.updateService);
+api.delete('/admin/services/:id', requireRole('admin'), admin.deleteService);
 api.get('/admin/sla', requireRole('admin'), admin.listSla);
 api.patch('/admin/sla/:status', requireRole('admin'), admin.updateSla);
 // DEC-051: WhatsApp provider config — admin-only, sending OFF by default.

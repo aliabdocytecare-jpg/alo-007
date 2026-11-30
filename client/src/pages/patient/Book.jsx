@@ -127,7 +127,7 @@ export default function Book() {
             <Field label={t('consultationType')}>
               <select value={subtype} onChange={e => setSubtype(e.target.value)}>
                 <option value="ONLINE">{t('online')}</option>
-                <option value="IN_PERSON">{t('inPerson')}</option>
+                <option value="IN_PERSON" disabled>{t('inPerson')} ({t('comingSoon')})</option>
                 {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
               </select>
             </Field>
@@ -171,16 +171,23 @@ export default function Book() {
         )}
 
         {type === 'SERVICE' && (
-          <Field label={t('selectService')}>
-            <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
-              <option value="">—</option>
-              {(catalog?.services || []).map(s => (
-                <option key={s.id} value={s.code} disabled={!s.is_active}>
-                  {lang === 'ar' && s.name_ar ? s.name_ar : s.name_en}{s.coming_soon && !s.is_active ? ` (${t('comingSoon')})` : ''}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <>
+            {!liveServices.length && (
+              <p style={{ color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 12px', borderRadius: 6 }}>
+                {lang === 'ar' ? 'جميع الخدمات قيد التجهيز (قريباً).' : 'All services are currently Coming Soon and cannot be booked yet.'}
+              </p>
+            )}
+            <Field label={t('selectService')}>
+              <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
+                <option value="">— {t('comingSoon')} —</option>
+                {(catalog?.services || []).map(s => (
+                  <option key={s.id} value={s.code} disabled={!s.is_active}>
+                    {lang === 'ar' && s.name_ar ? s.name_ar : s.name_en}{!s.is_active ? ` (${t('comingSoon')})` : ''}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
         )}
 
         <Field label={t('reason')}>
@@ -278,7 +285,7 @@ export default function Book() {
         )}
 
         <div className="row" style={{ marginTop: 12 }}>
-          <button onClick={submit} disabled={busy || emergencyFlagged}>{busy ? t('loading') : t('reviewAndSubmit')}</button>
+          <button onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>{busy ? t('loading') : t('reviewAndSubmit')}</button>
           <Link className="btn" to="/">{t('cancel')}</Link>
         </div>
       </section>

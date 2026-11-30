@@ -228,22 +228,78 @@ function FormularyTab() {
 function ServicesTab() {
   const { t } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/services').then(r => r.data));
-  const patch = async (s, p) => { await api.patch(`/admin/services/${s.id}`, p); reload(); };
+  const [form, setForm] = useState({ code: '', name_en: '', name_ar: '', is_active: false });
+  const [state, setState] = useState({ err: '', ok: '' });
+
+  const patch = async (s, p) => {
+    setState({ err: '', ok: '' });
+    try {
+      await api.patch(`/admin/services/${s.id}`, p);
+      reload();
+    } catch (e) { setState({ err: errMsg(e), ok: '' }); }
+  };
+
+  const addService = async (e) => {
+    e?.preventDefault();
+    setState({ err: '', ok: '' });
+    try {
+      await api.post('/admin/services', {
+        ...form,
+        coming_soon: !form.is_active
+      });
+      setForm({ code: '', name_en: '', name_ar: '', is_active: false });
+      setState({ ok: 'Service added.', err: '' });
+      reload();
+    } catch (e2) { setState({ err: errMsg(e2), ok: '' }); throw e2; }
+  };
+
+  const deleteSvc = async (s) => {
+    if (!window.confirm(`Delete service "${s.name_en}" (${s.code})?`)) return false;
+    setState({ err: '', ok: '' });
+    try {
+      const res = await api.delete(`/admin/services/${s.id}`);
+      setState({ ok: res.data?.message || 'Service deleted.', err: '' });
+      reload();
+    } catch (e2) { setState({ err: errMsg(e2), ok: '' }); throw e2; }
+  };
+
   return (
     <div>
-      <Msg err={err} />
+      <Msg err={err || state.err} ok={state.ok} />
       <table>
-        <thead><tr><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>{t('comingSoon')}</th></tr></thead>
+        <thead><tr><th>Code</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>{t('comingSoon')}</th><th>{t('actions')}</th></tr></thead>
         <tbody>
           {(data || []).map(s => (
             <tr key={s.id}>
-              <td>{s.name_en} / {s.name_ar}</td>
+              <td><code>{s.code}</code></td>
+              <td>{s.name_en} / {s.name_ar || '—'}</td>
               <td><button onClick={() => patch(s, { is_active: !s.is_active, coming_soon: !s.is_active ? false : s.coming_soon })}>{s.is_active ? t('on') : t('off')}</button></td>
               <td><button onClick={() => patch(s, { coming_soon: !s.coming_soon, is_active: !s.coming_soon ? false : s.is_active })}>{s.coming_soon ? t('on') : t('off')}</button></td>
+              <td>
+                <ActionButton okText="Deleted" onClick={() => deleteSvc(s)} style={{ color: '#b91c1c', borderColor: '#fca5a5' }}>
+                  {t('deleteStaff') || 'Delete'}
+                </ActionButton>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+
+      <h3>Add New Service</h3>
+      <form onSubmit={addService}>
+        <div className="grid2">
+          <Field label="Service Code *"><input required placeholder="e.g. LAB_TEST" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
+          <Field label="Service Name (English) *"><input required placeholder="e.g. Lab Tests" value={form.name_en} onChange={e => setForm({ ...form, name_en: e.target.value })} /></Field>
+          <Field label="Service Name (Arabic)"><input dir="rtl" placeholder="e.g. التحاليل المخبرية" value={form.name_ar} onChange={e => setForm({ ...form, name_ar: e.target.value })} /></Field>
+          <Field label="Status">
+            <select value={form.is_active ? 'active' : 'coming_soon'} onChange={e => setForm({ ...form, is_active: e.target.value === 'active' })}>
+              <option value="coming_soon">Coming Soon (OFF)</option>
+              <option value="active">Active (ON)</option>
+            </select>
+          </Field>
+        </div>
+        <button type="submit" style={{ marginTop: 8 }}>+ Add Service</button>
+      </form>
     </div>
   );
 }

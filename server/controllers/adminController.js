@@ -212,6 +212,37 @@ export const updateService = ah(async (req, res) => {
   res.json({ ok: true });
 });
 
+export const createService = ah(async (req, res) => {
+  const code = String(req.body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  const name_en = String(req.body.name_en || '').trim();
+  const name_ar = String(req.body.name_ar || '').trim();
+  const is_active = !!req.body.is_active;
+  const coming_soon = req.body.coming_soon !== undefined ? !!req.body.coming_soon : !is_active;
+
+  if (!code || !name_en) throw httpError(400, 'Service code and English name are required.');
+  const { data, error } = await db
+    .from('services')
+    .insert({ code, name_en, name_ar: name_ar || null, is_active, coming_soon })
+    .select()
+    .single();
+  if (error) {
+    if (error.code === '23505') throw httpError(409, `Service code "${code}" already exists.`);
+    throw httpError(500, error.message);
+  }
+  await audit(req, 'SERVICE_ADDED', { resourceType: 'service', resourceId: data.id, detail: { code, name_en } });
+  res.status(201).json(data);
+});
+
+export const deleteService = ah(async (req, res) => {
+  const { id } = req.params;
+  const { data: svc } = await db.from('services').select('id, code, name_en').eq('id', id).maybeSingle();
+  if (!svc) throw httpError(404, 'Service not found.');
+  const { error } = await db.from('services').delete().eq('id', id);
+  if (error) throw httpError(500, error.message);
+  await audit(req, 'SERVICE_DELETED', { resourceType: 'service', resourceId: id, detail: { code: svc.code, name_en: svc.name_en } });
+  res.json({ ok: true, message: `Service "${svc.name_en}" deleted.` });
+});
+
 // DEC-066: Medical Specialties Management (Admin CRUD + public active directory)
 export const listSpecialtiesAdmin = ah(async (req, res) => {
   const { data } = await db.from('specialties').select().order('name_en');
