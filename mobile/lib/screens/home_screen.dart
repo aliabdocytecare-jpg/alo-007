@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../services/api_client.dart';
+import '../widgets/case_stepper.dart';
 import 'book_screen.dart';
 import 'case_detail_screen.dart';
 import 'cases_screen.dart';
@@ -331,15 +332,32 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 if (activeCase != null)
-                  Card(
-                    color: Colors.white,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFA7F3D0))),
-                    child: ListTile(
-                      title: Text('${activeCase['case_number']} · ${activeCase['status']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(activeCase['reason']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: InkWell(
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CaseDetailScreen(lang: widget.lang, caseId: activeCase['id'].toString()))),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('${activeCase['case_number']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0D3B3E))),
+                                Text(isAr ? 'عرض التفاصيل ←' : 'View Details →', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Color(0xFF0F766E))),
+                              ],
+                            ),
+                          ),
+                          CaseStepper(
+                            workflow: activeCase['workflow'] is Map ? Map<String, dynamic>.from(activeCase['workflow']) : null,
+                            status: (activeCase['status'] ?? '').toString(),
+                            lang: widget.lang,
+                            compact: true,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 GridView.builder(

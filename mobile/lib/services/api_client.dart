@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -90,5 +92,20 @@ class ApiClient {
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);
     return _parse(res);
+  }
+
+  static Future<void> downloadAndOpen(String path, String fileName) async {
+    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers(jsonBody: false));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw ApiException(res.statusCode, 'Download failed (${res.statusCode})');
+    }
+    final dir = await getTemporaryDirectory();
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final file = File('${dir.path}/$safeName');
+    await file.writeAsBytes(res.bodyBytes, flush: true);
+    final result = await OpenFilex.open(file.path);
+    if (result.type != ResultType.done) {
+      throw ApiException(500, result.message);
+    }
   }
 }

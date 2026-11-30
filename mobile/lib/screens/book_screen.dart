@@ -5,7 +5,8 @@ import '../services/api_client.dart';
 class BookScreen extends StatefulWidget {
   final String lang;
   final String serviceType; // 'CONSULTATION' | 'GMO'
-  const BookScreen({super.key, required this.lang, required this.serviceType});
+  final String? parentCaseId;
+  const BookScreen({super.key, required this.lang, required this.serviceType, this.parentCaseId});
 
   @override
   State<BookScreen> createState() => _BookScreenState();
@@ -80,7 +81,8 @@ class _BookScreenState extends State<BookScreen> {
     try {
       final created = await ApiClient.post('/cases', {
         'service_type': widget.serviceType,
-        'service_subtype': widget.serviceType == 'CONSULTATION' ? 'ONLINE' : null,
+        'service_subtype': widget.serviceType == 'CONSULTATION' ? (widget.parentCaseId != null ? 'FOLLOW_UP' : 'ONLINE') : null,
+        'parent_case_id': widget.parentCaseId,
         'specialty': _specialty,
         'purpose': widget.serviceType == 'GMO' ? _purpose : null,
         'reason': _reasonCtrl.text.trim(),
