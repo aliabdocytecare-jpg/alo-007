@@ -10,6 +10,7 @@ import Home from './pages/patient/Home';
 import Book from './pages/patient/Book';
 import MyCases from './pages/patient/MyCases';
 import CaseView from './pages/patient/CaseView';
+import Profile from './pages/patient/Profile';
 import StaffDashboard from './pages/staff/Dashboard';
 import CaseOps from './pages/staff/CaseOps';
 import Admin from './pages/admin/Admin';
@@ -131,6 +132,7 @@ export default function App() {
         <Route path="/book" element={<Guard roles={['patient']}><Book /></Guard>} />
         <Route path="/cases" element={<Guard roles={['patient']}><MyCases /></Guard>} />
         <Route path="/cases/:id" element={<Guard roles={['patient']}><CaseView /></Guard>} />
+        <Route path="/profile" element={<Guard roles={['patient']}><Profile /></Guard>} />
 
         {/* Staff & Admin Portals */}
         <Route path="/notifications" element={<Guard><Notifications /></Guard>} />

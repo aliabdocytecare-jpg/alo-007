@@ -249,6 +249,13 @@ export default function Home() {
         <div className="alo-landing-grid">
           {visibleCards.map(card => {
             const disabled = !card.active;
+            const isLoggedInPatient = session?.kind === 'patient';
+            const cardTitle = card.id === 'doctor-services' && isLoggedInPatient
+              ? (isAr ? 'الاستشارة عبر الإنترنت' : 'Online Consultation')
+              : (isAr ? card.titleAr : card.title);
+            const cardDesc = card.id === 'doctor-services' && isLoggedInPatient
+              ? (isAr ? 'استشارة فيديو مع مختص' : 'Video consultation with specialist')
+              : (isAr ? card.descAr : card.desc);
             return (
               <button
                 key={card.id}
@@ -270,8 +277,8 @@ export default function Home() {
                     </span>
                   )}
                 </div>
-                <h2 className="alo-service-title">{isAr ? card.titleAr : card.title}</h2>
-                <p className="alo-service-desc">{isAr ? card.descAr : card.desc}</p>
+                <h2 className="alo-service-title">{cardTitle}</h2>
+                <p className="alo-service-desc">{cardDesc}</p>
               </button>
             );
           })}
@@ -283,15 +290,15 @@ export default function Home() {
           <span>🏠</span>
           <span>{isAr ? 'الرئيسية' : 'Home'}</span>
         </Link>
-        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+        <Link to={session?.kind === 'patient' ? '/cases?tab=upcoming' : '/login?tab=patient&redirect=%2Fcases%3Ftab%3Dupcoming'} className="alo-nav-item">
           <span>📅</span>
           <span>{isAr ? 'المواعيد' : 'Appointments'}</span>
         </Link>
-        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+        <Link to={session?.kind === 'patient' ? '/cases?tab=completed' : '/login?tab=patient&redirect=%2Fcases%3Ftab%3Dcompleted'} className="alo-nav-item">
           <span>📋</span>
           <span>{isAr ? 'ملفي الصحي' : 'My Health'}</span>
         </Link>
-        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+        <Link to={session?.kind === 'patient' ? '/profile' : '/login?tab=patient&redirect=%2Fprofile'} className="alo-nav-item">
           <span>👤</span>
           <span>{isAr ? 'الحساب' : 'Profile'}</span>
         </Link>
