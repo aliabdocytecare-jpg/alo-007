@@ -1,0 +1,94 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+  ApiException(this.statusCode, this.message);
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  static const String baseUrl = 'https://alodoc.online/api/v1';
+  static const _tokenKey = 'alo_patient_jwt';
+  static const _storage = FlutterSecureStorage();
+
+  static String? _token;
+
+  static String get platformHeader {
+    if (kIsWeb) return 'web';
+    if (Platform.isIOS) return 'ios';
+    if (Platform.isAndroid) return 'android';
+    return 'web';
+  }
+
+  static Future<void> loadToken() async {
+    _token = await _storage.read(key: _tokenKey);
+  }
+
+  static Future<void> setToken(String? token) async {
+    _token = token;
+    if (token == null || token.isEmpty) {
+      await _storage.delete(key: _tokenKey);
+    } else {
+      await _storage.write(key: _tokenKey, value: token);
+    }
+  }
+
+  static bool get hasToken => _token != null && _token!.isNotEmpty;
+
+  static Map<String, String> _headers({bool jsonBody = true}) => {
+        if (jsonBody) 'Content-Type': 'application/json',
+        'x-client-platform': platformHeader,
+        if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
+      };
+
+  static dynamic _parse(http.Response res) {
+    dynamic body;
+    try {
+      body = res.body.isNotEmpty ? jsonDecode(res.body) : {};
+    } catch (_) {
+      body = {'error': res.body};
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return body;
+    final msg = (body is Map ? (body['error'] ?? body['message']) : null)?.toString() ?? 'Request failed (${res.statusCode})';
+    throw ApiException(res.statusCode, msg);
+  }
+
+  static Future<dynamic> get(String path) async {
+    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers(jsonBody: false));
+    return _parse(res);
+  }
+
+  static Future<dynamic> post(String path, [Map<String, dynamic>? body]) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl$path'),
+      headers: _headers(),
+      body: jsonEncode(body ?? {}),
+    );
+    return _parse(res);
+  }
+
+  static Future<dynamic> patch(String path, [Map<String, dynamic>? body]) async {
+    final res = await http.patch(
+      Uri.parse('$baseUrl$path'),
+      headers: _headers(),
+      body: jsonEncode(body ?? {}),
+    );
+    return _parse(res);
+  }
+
+  static Future<dynamic> uploadFile(String path, String filePath, String fileName, {String category = 'Medical Report'}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    req.headers.addAll(_headers(jsonBody: false));
+    req.fields['category'] = category;
+    req.files.add(await http.MultipartFile.fromPath('file', filePath, filename: fileName));
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    return _parse(res);
+  }
+}
