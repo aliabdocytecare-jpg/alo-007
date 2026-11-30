@@ -289,6 +289,7 @@ api.get('/public/screen/:pin/waiting', publicHosp.getWaitingScreenFeed);
 api.get('/public/screen/:pin/waiting/stream', publicHosp.streamWaitingScreen);
 api.get('/public/reports-request/:token', reviewLimiter, caseEnhancements.getPublicReportsRequest);
 api.post('/public/reports-request/:token/upload', reviewLimiter, docs.upload.single('file'), caseEnhancements.uploadPublicReportsRequest);
+api.post('/public/nurse-enquiry', authLimiter, cases.createPublicNurseEnquiry);
 
 // ---- Bridge 2: Saudi Hospital ➔ Global Specialist Second Opinion (DEC-056) ----
 api.get('/staff/intl-opinions', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.listIntlOpinionsForStaff);

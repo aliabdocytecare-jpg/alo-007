@@ -1,73 +1,376 @@
-// US-PAT-004: three primary service cards + My Cases access. BR-026 catalog gating.
-// DEC-070: Active Case Live Courier Tracking Card at top of home screen
-import { Link } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, errMsg } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
-import { useAsync } from '../../components/ui';
+import { ActionButton, Msg } from '../../components/ui';
 import CaseStepper from '../../components/CaseStepper';
 
+const SERVICE_CARDS = [
+  {
+    id: 'doctor-services',
+    num: 1,
+    title: 'Doctor Services',
+    titleAr: 'خدمات الأطباء',
+    desc: 'Consultations and appointments',
+    descAr: 'استشارات ومواعيد طبية',
+    icon: '🩺',
+    iconBg: '#e6f4f1',
+    iconColor: '#0f766e',
+    active: true,
+    target: '/book?type=CONSULTATION'
+  },
+  {
+    id: 'medical-opinions',
+    num: 2,
+    title: 'Medical Opinions',
+    titleAr: 'الآراء الطبية',
+    desc: 'Local and international opinions',
+    descAr: 'آراء طبية محلية ودولية',
+    icon: '📄',
+    iconBg: '#e8effc',
+    iconColor: '#2563eb',
+    active: true,
+    target: '/book?type=GMO'
+  },
+  {
+    id: 'tests-diagnostics',
+    num: 3,
+    title: 'Tests & Diagnostics',
+    titleAr: 'الفحوصات والتشخيص',
+    desc: 'Lab tests, scans and diagnosis',
+    descAr: 'تحاليل مخبرية وأشعة وتشخيص',
+    icon: '🧪',
+    iconBg: '#fdf2e9',
+    iconColor: '#c2410c',
+    active: false
+  },
+  {
+    id: 'home-tests',
+    num: 4,
+    title: 'Home Tests',
+    titleAr: 'الفحوصات المنزلية',
+    desc: 'Tests and nursing at home',
+    descAr: 'فحوصات وتمريض في المنزل',
+    icon: '🏠',
+    iconBg: '#edf7e8',
+    iconColor: '#15803d',
+    active: false
+  },
+  {
+    id: 'therapy-rehab',
+    num: 5,
+    title: 'Therapy & Rehabilitation',
+    titleAr: 'العلاج الطبيعي والتأهيل',
+    desc: 'Physiotherapy, recovery and hijama',
+    descAr: 'علاج طبيعي وتأهيل وحجامة',
+    icon: '〰️',
+    iconBg: '#f3e8ff',
+    iconColor: '#7e22ce',
+    active: false
+  },
+  {
+    id: 'talk-to-nurse',
+    num: 6,
+    title: 'Not sure? Talk to the nurse',
+    titleAr: 'لست متأكدًا؟ تحدث مع الممرضة',
+    desc: 'We call you and choose for you',
+    descAr: 'نتصل بك ونختار الخدمة المناسبة لك',
+    icon: '📞',
+    iconBg: '#fce7f3',
+    iconColor: '#be185d',
+    active: true,
+    isNurseEnquiry: true
+  },
+  {
+    id: 'skin-dermatology',
+    num: 7,
+    title: 'Skin & Dermatology',
+    titleAr: 'الجلدية والتجميل',
+    desc: 'Skin consultations and treatments',
+    descAr: 'استشارات وعلاجات جلدية',
+    icon: '💧',
+    iconBg: '#fef9c3',
+    iconColor: '#a16207',
+    active: false
+  },
+  {
+    id: 'dental-care',
+    num: 8,
+    title: 'Dental Care',
+    titleAr: 'رعاية الأسنان',
+    desc: 'Dentists, clinics and treatments',
+    descAr: 'أطباء وعيادات وعلاجات الأسنان',
+    icon: '🦷',
+    iconBg: '#e0f2fe',
+    iconColor: '#0369a1',
+    active: false
+  }
+];
+
 export default function Home() {
-  const { t, lang } = useI18n();
-  const { session } = useAuth();
-  const { data: cases } = useAsync(() => api.get('/cases').then(r => r.data || []), []);
+  const { t, lang, toggle } = useI18n();
+  const { session, logout } = useAuth();
+  const nav = useNavigate();
+
+  const [cases, setCases] = useState([]);
+  const [search, setSearch] = useState('');
+  const [showNurseModal, setShowNurseModal] = useState(false);
+  const [enquiry, setEnquiry] = useState({
+    full_name: session?.profile?.full_name || '',
+    phone: session?.profile?.phone || '',
+    question: ''
+  });
+  const [enquiryErr, setEnquiryErr] = useState('');
+  const [enquiryDone, setEnquiryDone] = useState(null);
+
+  useEffect(() => {
+    if (session?.kind === 'patient') {
+      api.get('/cases').then(r => setCases(r.data || [])).catch(() => {});
+      setEnquiry(prev => ({
+        ...prev,
+        full_name: prev.full_name || session?.profile?.full_name || '',
+        phone: prev.phone || session?.profile?.phone || ''
+      }));
+    } else {
+      setCases([]);
+    }
+  }, [session]);
 
   const activeCase = (cases || []).find(c => !['COMPLETED', 'CANCELLED'].includes(c.status));
+  const q = search.trim().toLowerCase();
+  const visibleCards = SERVICE_CARDS.filter(c =>
+    !q ||
+    c.title.toLowerCase().includes(q) ||
+    c.desc.toLowerCase().includes(q) ||
+    c.titleAr.includes(q) ||
+    c.descAr.includes(q)
+  );
+
+  const handleCardClick = (card) => {
+    if (!card.active) return;
+    if (card.isNurseEnquiry) {
+      setEnquiryErr('');
+      setEnquiryDone(null);
+      setShowNurseModal(true);
+      return;
+    }
+    if (session?.kind === 'patient') {
+      nav(card.target);
+    } else {
+      nav(`/login?redirect=${encodeURIComponent(card.target)}`);
+    }
+  };
+
+  const submitNurseEnquiry = async () => {
+    setEnquiryErr('');
+    try {
+      const { data } = await api.post('/public/nurse-enquiry', enquiry);
+      setEnquiryDone(data);
+      setEnquiry(prev => ({ ...prev, question: '' }));
+    } catch (e) {
+      setEnquiryErr(errMsg(e));
+      throw e;
+    }
+  };
+
+  const isAr = lang === 'ar';
 
   return (
-    <div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>{t('welcome')}, {session?.profile?.full_name}</h1>
-        <Link className="btn" to="/cases">{t('myCases')} →</Link>
-      </div>
-
-      {/* DEC-070: Live Courier Tracking Card for active case */}
-      {activeCase && (
-        <section className="box" style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '1.25rem', marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-            <div>
-              <span style={{ fontSize: '0.8rem', color: '#0284c7', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                {lang === 'ar' ? 'متابعة الحالة الجارية' : 'Active Case Live Tracking'}
-              </span>
-              <h2 style={{ margin: '2px 0 0', fontSize: '1.25rem' }}>
-                {activeCase.case_number} {activeCase.specialty ? `· ${activeCase.specialty}` : ''}
-              </h2>
-            </div>
-            <Link to={`/cases/${activeCase.id}`} className="btn" style={{ padding: '6px 14px', fontSize: '0.88rem' }}>
-              {lang === 'ar' ? 'عرض تفاصيل الحالة ←' : 'View Full Case →'}
-            </Link>
+    <div className="alo-landing-shell">
+      <header className="alo-landing-hero">
+        <div className="alo-landing-topbar">
+          <div className="alo-landing-brand">
+            <span className="alo-landing-logo-badge">A</span>
+            <span className="alo-landing-brand-name">ALO DOCTOR</span>
           </div>
+          <div className="alo-landing-actions">
+            <button type="button" className="alo-landing-pill" onClick={toggle}>
+              {t('language')}
+            </button>
+            {session?.kind === 'patient' ? (
+              <>
+                <Link className="alo-landing-pill" to="/cases">{t('myCases')}</Link>
+                <button type="button" className="alo-landing-pill" onClick={async () => { await logout(); nav('/'); }}>
+                  {t('logout')}
+                </button>
+              </>
+            ) : (
+              <Link className="alo-landing-pill alo-landing-pill-solid" to="/login">
+                {isAr ? 'تسجيل الدخول' : 'Sign In'}
+              </Link>
+            )}
+          </div>
+        </div>
 
-          <CaseStepper workflow={activeCase.workflow} status={activeCase.status} compact={false} />
+        <h1 className="alo-landing-title">
+          {session?.kind === 'patient'
+            ? `${t('welcome')}, ${session.profile?.full_name || ''}`
+            : (isAr ? 'رعايتك الصحية، في مكان واحد' : 'Your healthcare, all in one place')}
+        </h1>
+        <p className="alo-landing-subtitle">
+          {isAr ? 'ما الخدمة الصحية التي تحتاجها اليوم؟' : 'What healthcare service do you need?'}
+        </p>
 
-          {activeCase.status === 'ADDITIONAL_INFO_REQUIRED' && (
-            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '10px 14px', marginTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ color: '#b45309', fontSize: '0.88rem', fontWeight: 600 }}>
-                ⚠️ {lang === 'ar' ? 'يوجد مستندات طبية مطلوبة لمتابعة حالتك' : 'Additional medical documents requested by the clinical team'}
-              </span>
-              <Link to={`/cases/${activeCase.id}`} className="btn" style={{ background: '#d97706', borderColor: '#d97706', color: '#fff', padding: '4px 10px', fontSize: '0.82rem' }}>
-                {lang === 'ar' ? 'رفع المستندات الآن' : 'Upload Reports Now'}
+        <div className="alo-landing-search-wrap">
+          <span className="alo-landing-search-icon">🔍</span>
+          <input
+            type="text"
+            className="alo-landing-search"
+            placeholder={isAr ? 'ابحث عن خدمة طبية...' : 'Search doctors, tests, clinics, services...'}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+      </header>
+
+      <main className="alo-landing-body">
+        {activeCase && (
+          <section className="alo-landing-tracker">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#0f766e', textTransform: 'uppercase' }}>
+                  {isAr ? 'متابعة الحالة الجارية' : 'Active Case Live Tracking'}
+                </div>
+                <strong style={{ fontSize: 16 }}>
+                  {activeCase.case_number} {activeCase.specialty ? `· ${activeCase.specialty}` : ''}
+                </strong>
+              </div>
+              <Link to={`/cases/${activeCase.id}`} className="alo-landing-btn-teal">
+                {isAr ? 'عرض الحالة ←' : 'View Full Case →'}
               </Link>
             </div>
-          )}
-        </section>
-      )}
+            <CaseStepper workflow={activeCase.workflow} status={activeCase.status} compact={false} />
+          </section>
+        )}
 
-      <h2>{lang === 'ar' ? 'الخدمات الطبية' : 'Healthcare Services'}</h2>
-      <div className="cards">
-        <Link className="card" to="/book?type=CONSULTATION">
-          <h2>1. {t('consultation')}</h2>
-          <p>{t('consultationDesc')}</p>
+        <div className="alo-landing-grid">
+          {visibleCards.map(card => {
+            const disabled = !card.active;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => handleCardClick(card)}
+                className={`alo-service-card ${disabled ? 'is-disabled' : 'is-active'}`}
+              >
+                <div className="alo-service-card-top">
+                  <span
+                    className="alo-service-icon"
+                    style={{ backgroundColor: card.iconBg, color: card.iconColor }}
+                  >
+                    {card.icon}
+                  </span>
+                  {disabled && (
+                    <span className="alo-coming-soon-badge">
+                      {isAr ? 'قريبًا' : 'Coming Soon'}
+                    </span>
+                  )}
+                </div>
+                <h2 className="alo-service-title">{isAr ? card.titleAr : card.title}</h2>
+                <p className="alo-service-desc">{isAr ? card.descAr : card.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </main>
+
+      <nav className="alo-landing-bottom-nav">
+        <Link to="/" className="alo-nav-item is-current">
+          <span>🏠</span>
+          <span>{isAr ? 'الرئيسية' : 'Home'}</span>
         </Link>
-        <Link className="card" to="/book?type=GMO">
-          <h2>2. {t('gmo')}</h2>
-          <p>{t('gmoDesc')}</p>
+        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+          <span>📅</span>
+          <span>{isAr ? 'المواعيد' : 'Appointments'}</span>
         </Link>
-        <Link className="card" to="/book?type=SERVICE">
-          <h2>3. {t('services')}</h2>
-          <p>{t('servicesDesc')}</p>
+        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+          <span>📋</span>
+          <span>{isAr ? 'ملفي الصحي' : 'My Health'}</span>
         </Link>
-      </div>
+        <Link to={session?.kind === 'patient' ? '/cases' : '/login'} className="alo-nav-item">
+          <span>👤</span>
+          <span>{isAr ? 'الحساب' : 'Profile'}</span>
+        </Link>
+      </nav>
+
+      {showNurseModal && (
+        <div className="alo-modal-backdrop" onClick={() => setShowNurseModal(false)}>
+          <div className="alo-modal-card" onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, border: 'none', color: '#0d3b3e' }}>
+                📞 {isAr ? 'تحدث مع الممرضة' : 'Not sure? Talk to the nurse'}
+              </h2>
+              <button type="button" className="alo-modal-close" onClick={() => setShowNurseModal(false)}>✕</button>
+            </div>
+            <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+              {isAr
+                ? 'أدخل اسمك ورقم جوالك وسؤالك، وسيتواصل معك فريق التمريض في ألو دكتور.'
+                : 'Enter your name, mobile number, and question. Our ALO Nurse team will review it and contact you.'}
+            </p>
+
+            {enquiryDone ? (
+              <div className="alo-enquiry-success">
+                <div style={{ fontSize: 28, marginBottom: 6 }}>✓</div>
+                <strong>{isAr ? 'تم إرسال استفسارك بنجاح' : 'Your enquiry has been submitted!'}</strong>
+                <p style={{ margin: '8px 0' }}>
+                  {isAr ? 'رقم الحالة:' : 'Case ID:'} <strong style={{ color: '#0d3b3e' }}>{enquiryDone.case_number}</strong>
+                </p>
+                <p className="muted" style={{ fontSize: 13, marginBottom: 14 }}>
+                  {isAr
+                    ? 'تم إرسال سؤالك إلى بوابة الممرضة. سيتصل بك فريقنا قريبًا.'
+                    : 'Your question is now visible in the ALO Nurse portal. A nurse will call you shortly.'}
+                </p>
+                <button
+                  type="button"
+                  className="alo-landing-btn-teal"
+                  onClick={() => setShowNurseModal(false)}
+                >
+                  {isAr ? 'إغلاق' : 'Done'}
+                </button>
+              </div>
+            ) : (
+              <div>
+                <Msg err={enquiryErr} />
+                <label>{isAr ? 'اسم المريض *' : 'Patient Name *'}</label>
+                <input
+                  value={enquiry.full_name}
+                  onChange={e => setEnquiry({ ...enquiry, full_name: e.target.value })}
+                  placeholder={isAr ? 'الاسم الكامل' : 'Enter your full name'}
+                />
+                <label>{isAr ? 'رقم الجوال *' : 'Mobile Number *'}</label>
+                <input
+                  dir="ltr"
+                  value={enquiry.phone}
+                  onChange={e => setEnquiry({ ...enquiry, phone: e.target.value })}
+                  placeholder="+9665XXXXXXXX or +91XXXXXXXXXX"
+                />
+                <label>{isAr ? 'سؤالك للممرضة *' : 'Your Question for the Nurse *'}</label>
+                <textarea
+                  value={enquiry.question}
+                  onChange={e => setEnquiry({ ...enquiry, question: e.target.value })}
+                  placeholder={isAr ? 'اكتب سؤالك أو الأعراض التي تشعر بها...' : 'Describe your question or symptoms...'}
+                  style={{ minHeight: 90 }}
+                />
+                <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
+                  <ActionButton
+                    onClick={submitNurseEnquiry}
+                    okText="Submitted"
+                    disabled={!enquiry.full_name.trim() || !enquiry.phone.trim() || !enquiry.question.trim()}
+                    className="alo-landing-btn-teal"
+                  >
+                    {isAr ? 'إرسال للممرضة' : 'Submit to Nurse'}
+                  </ActionButton>
+                  <button type="button" onClick={() => setShowNurseModal(false)}>
+                    {isAr ? 'إلغاء' : 'Cancel'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

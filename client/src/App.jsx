@@ -98,6 +98,18 @@ function Guard({ roles, children }) {
   return <Layout>{children}</Layout>;
 }
 
+function PublicOrPatientHome() {
+  const { session } = useAuth();
+  const { t } = useI18n();
+  if (session === undefined) return <div className="wrap"><p>{t('loading')}</p></div>;
+  if (session && session.kind !== 'patient') {
+    const hospId = session.hospital_id || session.profile?.hospital_id || session.hospital?.id;
+    const dest = hospId ? '/hospital' : session.role === 'admin' ? '/admin' : '/staff';
+    return <Navigate to={dest} replace />;
+  }
+  return <Home />;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -114,8 +126,8 @@ export default function App() {
         <Route path="/review/:token" element={<Review />} />
         <Route path="/review/intl/:token" element={<IntlReview />} />
 
-        {/* Patient Portal */}
-        <Route path="/" element={<Guard roles={['patient']}><Home /></Guard>} />
+        {/* Public Landing & Patient Portal */}
+        <Route path="/" element={<PublicOrPatientHome />} />
         <Route path="/book" element={<Guard roles={['patient']}><Book /></Guard>} />
         <Route path="/cases" element={<Guard roles={['patient']}><MyCases /></Guard>} />
         <Route path="/cases/:id" element={<Guard roles={['patient']}><CaseView /></Guard>} />

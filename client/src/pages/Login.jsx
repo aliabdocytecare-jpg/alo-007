@@ -1,6 +1,6 @@
 // US-PAT-001/002 (patient OTP) + F-AUTH-03 (staff). Mock hint shown when enabled.
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
@@ -10,6 +10,8 @@ export default function Login() {
   const { t, toggle } = useI18n();
   const { session, refresh } = useAuth();
   const nav = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectPath = searchParams.get('redirect');
   const [tab, setTab] = useState('patient');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -41,7 +43,8 @@ export default function Login() {
 
   if (session) {
     const hospId = session.hospital_id || session.profile?.hospital_id || session.hospital?.id;
-    return <Navigate to={session.kind === 'patient' ? '/' : hospId ? '/hospital' : session.role === 'admin' ? '/admin' : '/staff'} replace />;
+    const safeRedirect = redirectPath && redirectPath.startsWith('/') ? redirectPath : '/';
+    return <Navigate to={session.kind === 'patient' ? safeRedirect : hospId ? '/hospital' : session.role === 'admin' ? '/admin' : '/staff'} replace />;
   }
 
   const handleContinue = async (e) => {

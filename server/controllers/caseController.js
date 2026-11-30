@@ -1,6 +1,7 @@
 // Case routes — Part 6 permission matrix enforced via middleware in index.js.
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
+import { toE164 } from '../lib/phone.js';
 import { createCase, transition, completeService, listCasesForRole, getCaseForRole } from '../services/caseService.js';
 import { issueLink, revokeActiveLinks } from '../services/magicLinkService.js';
 import { notify, notifyAdmins, notifyCoordinators } from '../services/notificationService.js';
@@ -213,4 +214,46 @@ export const catalog = ah(async (req, res) => {
 export const staffDirectory = ah(async (req, res) => {
   const { data } = await db.from('staff_users').select().eq('is_active', true).order('full_name');
   res.json((data || []).map(s => ({ id: s.id, full_name: s.full_name, role: s.role, specialty: s.specialty })));
+});
+
+// Public one-way "Talk to the Nurse" enquiry from landing page (no login required)
+export const createPublicNurseEnquiry = ah(async (req, res) => {
+  const fullName = String(req.body.full_name || '').trim();
+  const question = String(req.body.question || '').trim();
+  const phone = toE164(req.body.phone);
+
+  if (!fullName) throw httpError(400, 'Patient name is required.');
+  if (!phone) throw httpError(400, 'Valid mobile number is required (e.g. +9665XXXXXXXX).');
+  if (!question) throw httpError(400, 'Please enter your question for the nurse.');
+
+  let { data: patient } = await db.from('patients').select().eq('phone', phone).maybeSingle();
+  if (!patient) {
+    const { data: createdPatient, error: pErr } = await db
+      .from('patients')
+      .insert({ phone, full_name: fullName })
+      .select()
+      .single();
+    if (pErr) throw httpError(500, pErr.message);
+    patient = createdPatient;
+  }
+
+  const c = await createCase({
+    patient,
+    service_type: 'SERVICE',
+    service_subtype: 'NURSE_ENQUIRY',
+    specialty: 'Nurse Triage',
+    purpose: 'Talk to Nurse Enquiry',
+    reason: question,
+    history: {
+      source: 'landing_nurse_enquiry',
+      submitted_name: fullName,
+      question
+    }
+  }, req);
+
+  res.status(201).json({
+    ok: true,
+    id: c.id,
+    case_number: c.case_number
+  });
 });
