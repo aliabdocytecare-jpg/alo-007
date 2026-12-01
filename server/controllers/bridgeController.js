@@ -397,9 +397,9 @@ export const dispatchIntlOpinion = ah(async (req, res) => {
   const reviewUrl = `${appOrigin}/review/intl/${rawToken}`;
 
   notifyTelegramMagicLink({
-    kind: `Intl Opinion Review (${caseId})`,
-    phone: specialistPhone,
-    name: specialistName,
+    kind: `Intl Opinion Review (${opReq.hospital_case_id || id})`,
+    phone: specialist_phone,
+    name: specialist_name,
     url: reviewUrl,
   });
 

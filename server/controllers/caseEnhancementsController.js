@@ -420,9 +420,9 @@ export const dispatchCaseReview = ah(async (req, res) => {
   const reviewUrl = `${appOrigin}/review/${rawToken}`;
 
   notifyTelegramMagicLink({
-    kind: `Written Opinion Review (${caseId})`,
-    phone: specialistPhone,
-    name: specialistName,
+    kind: `Written Opinion Review (${c.case_number || c.id})`,
+    phone: specialist_phone,
+    name: specialist_name,
     url: reviewUrl,
   });
 
