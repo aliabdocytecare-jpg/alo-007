@@ -295,12 +295,13 @@ function NurseDesk({ c, reload }) {
 
         {!readOnlyIntake && (
           <div className="row" style={{ marginTop: 10 }}>
-            <button
-              onClick={() => run(() => api.post(`/cases/${c.id}/intake-complete`), 'Nurse review completed!')}
+            <ActionButton
+              okText="Nurse review completed!"
+              onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); reload(); }}
               style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
             >
               ✓ Complete Nurse Prep
-            </button>
+            </ActionButton>
           </div>
         )}
       </div>
@@ -324,7 +325,9 @@ function NurseDesk({ c, reload }) {
       {!c.payment_confirmed && ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ maxWidth: 320 }} placeholder={t('paymentNote')} value={payNote} onChange={e => setPayNote(e.target.value)} />
-          <button onClick={() => run(() => api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }))}>{t('confirmPayment')} & Send Link</button>
+          <ActionButton okText="Payment Verified" onClick={async () => { await api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }); reload(); }}>
+            {t('confirmPayment')} & Send Link
+          </ActionButton>
         </div>
       )}
       {c.payment_confirmed && <p className="muted">[{t('confirmPayment')}: ✓ {c.payment_note}]</p>}
@@ -332,13 +335,17 @@ function NurseDesk({ c, reload }) {
       {['INITIAL_REVIEW', 'READY_FOR_ASSIGNMENT'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ maxWidth: 320 }} placeholder={t('docsNote')} value={docsNote} onChange={e => setDocsNote(e.target.value)} />
-          <button onClick={() => run(() => api.post(`/cases/${c.id}/request-documents`, { note: docsNote }))}>{t('requestDocs')}</button>
+          <ActionButton okText="Requested" onClick={async () => { await api.post(`/cases/${c.id}/request-documents`, { note: docsNote }); reload(); }}>
+            {t('requestDocs')}
+          </ActionButton>
         </div>
       )}
 
       {c.status === 'INITIAL_REVIEW' && (
         <div className="row" style={{ marginTop: 8 }}>
-          <button onClick={() => run(() => api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }))}>{t('unassigned')} →</button>
+          <ActionButton okText="Moved" onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); reload(); }}>
+            {t('unassigned')} →
+          </ActionButton>
         </div>
       )}
 
@@ -350,7 +357,9 @@ function NurseDesk({ c, reload }) {
               <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · SCFHS: ${s.specialty}` : ''})</option>
             ))}
           </select>
-          <button disabled={!staffId} onClick={() => run(() => api.post(`/cases/${c.id}/assign`, { staff_id: staffId }))}>{t('assign')}</button>
+          <ActionButton disabled={!staffId} okText="Assigned" onClick={async () => { await api.post(`/cases/${c.id}/assign`, { staff_id: staffId }); reload(); }}>
+            {t('assign')}
+          </ActionButton>
         </div>
       )}
 
@@ -599,9 +608,9 @@ function NurseDesk({ c, reload }) {
             </div>
           ) : (
             <div style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                onClick={() => run(async () => {
+              <ActionButton
+                okText="Link Ready"
+                onClick={async () => {
                   const res = await api.post(`/cases/${c.id}/reissue-link`, {});
                   if (res.data?.review_url) {
                     const fullUrl = res.data.review_url.startsWith('http')
@@ -609,19 +618,20 @@ function NurseDesk({ c, reload }) {
                       : window.location.origin + res.data.review_url;
                     setGeneratedLink(fullUrl);
                   }
-                }, 'Specialist Magic Link ready to inspect')}
+                  reload();
+                }}
                 style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontSize: '0.85rem', padding: '6px 14px', fontWeight: 600 }}
               >
                 🔗 Show / Open Specialist Magic Link
-              </button>
+              </ActionButton>
             </div>
           )}
 
           <div className="row" style={{ marginTop: 10, gap: 10 }}>
             {generatedLink && (
-              <button
-                type="button"
-                onClick={() => run(async () => {
+              <ActionButton
+                okText="New Link Ready"
+                onClick={async () => {
                   const res = await api.post(`/cases/${c.id}/reissue-link`, {});
                   if (res.data?.review_url) {
                     const fullUrl = res.data.review_url.startsWith('http')
@@ -629,20 +639,21 @@ function NurseDesk({ c, reload }) {
                       : window.location.origin + res.data.review_url;
                     setGeneratedLink(fullUrl);
                   }
-                }, 'New active token generated')}
+                  reload();
+                }}
                 style={{ fontSize: '0.8rem', padding: '4px 8px' }}
               >
                 🔄 Reissue New Link
-              </button>
+              </ActionButton>
             )}
             {latestLink && !latestLink.revoked_at && (
-              <button
-                type="button"
-                onClick={() => run(() => api.post(`/cases/${c.id}/revoke-link`))}
+              <ActionButton
+                okText="Revoked"
+                onClick={async () => { await api.post(`/cases/${c.id}/revoke-link`); reload(); }}
                 style={{ fontSize: '0.8rem', padding: '4px 8px', color: '#dc2626' }}
               >
                 {t('revokeLink')}
-              </button>
+              </ActionButton>
             )}
           </div>
         </div>
@@ -650,7 +661,9 @@ function NurseDesk({ c, reload }) {
 
       {c.service_type === 'SERVICE' && ['SPECIALIST_ASSIGNED', 'IN_PROGRESS'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
-          <button onClick={() => { if (window.confirm(t('confirmSubmit'))) run(() => api.patch(`/cases/${c.id}/status`, { to: 'COMPLETED', version: c.version, note: 'Service delivered' })); }}>{t('completeService')}</button>
+          <ActionButton okText="Completed" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.patch(`/cases/${c.id}/status`, { to: 'COMPLETED', version: c.version, note: 'Service delivered' }); reload(); }}>
+            {t('completeService')}
+          </ActionButton>
         </div>
       )}
 
@@ -742,7 +755,9 @@ function NurseDesk({ c, reload }) {
         <div style={{ marginTop: 12 }}>
           <div className="row" style={{ marginTop: 8 }}>
             <input style={{ maxWidth: 280 }} placeholder={t('cancelReason')} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
-            <button disabled={!cancelReason.trim()} onClick={() => { if (window.confirm(t('confirmSubmit'))) run(() => api.post(`/cases/${c.id}/cancel`, { reason: cancelReason })); }}>{t('cancelCase')}</button>
+            <ActionButton disabled={!cancelReason.trim()} okText="Cancelled" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.post(`/cases/${c.id}/cancel`, { reason: cancelReason }); reload(); }}>
+              {t('cancelCase')}
+            </ActionButton>
           </div>
         </div>
       )}
@@ -866,12 +881,13 @@ function DoctorPanel({ c, reload }) {
 
       <div className="row">
         {['SPECIALIST_ASSIGNED', 'APPOINTMENT_SCHEDULED'].includes(c.status) && (
-          <button
+          <ActionButton
+            okText="Started"
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
-            onClick={() => run(() => api.post(`/cases/${c.id}/start`))}
+            onClick={async () => { await api.post(`/cases/${c.id}/start`); reload(); }}
           >
             ▶ {c.service_type === 'GMO' ? 'Start Medical Review' : t('start')}
-          </button>
+          </ActionButton>
         )}
       </div>
 
@@ -884,7 +900,7 @@ function DoctorPanel({ c, reload }) {
           <Field label={t('findings')}><textarea value={notes.findings} onChange={e => setNote('findings', e.target.value)} /></Field>
           <Field label={t('plan')}><textarea value={notes.plan} onChange={e => setNote('plan', e.target.value)} /></Field>
           <div className="row">
-            <button onClick={saveNotes}>{t('save')}</button>
+            <ActionButton okText="Saved" onClick={saveNotes}>{t('save')}</ActionButton>
             {savedAt && <span className="muted">{t('savedAt')}: {fmtDate(savedAt)} ({t('autosaved')} 60s)</span>}
           </div>
         </>
@@ -903,16 +919,19 @@ function DoctorPanel({ c, reload }) {
               <Field label={t('fuReason')}><input value={fu.reason} onChange={e => setFu({ ...fu, reason: e.target.value })} /></Field>
             </div>
           )}
-          <button
+          <ActionButton
             disabled={!report.trim()}
+            okText="Submitted"
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600, padding: '8px 16px' }}
-            onClick={() => {
-              if (!window.confirm(t('confirmSubmit'))) return;
-              run(() => api.post(`/cases/${c.id}/report`, { report, follow_up_recommended: fu.on, follow_up_timeframe: fu.timeframe, follow_up_type: fu.type, follow_up_reason: fu.reason }), 'Medical opinion submitted to ALO Nurse for final release');
+            onClick={async () => {
+              if (!window.confirm(t('confirmSubmit'))) return false;
+              await api.post(`/cases/${c.id}/report`, { report, follow_up_recommended: fu.on, follow_up_timeframe: fu.timeframe, follow_up_type: fu.type, follow_up_reason: fu.reason });
+              reload();
+              return 'Medical opinion submitted to ALO Nurse for final release';
             }}
           >
             ✓ {t('finalizeAndSubmit')}
-          </button>
+          </ActionButton>
         </div>
       )}
 
@@ -941,10 +960,11 @@ function DoctorPanel({ c, reload }) {
             <Field label={t('route')}><input value={rx.route} onChange={e => setRx({ ...rx, route: e.target.value })} /></Field>
             <Field label={t('instructions')}><input value={rx.special_instructions} onChange={e => setRx({ ...rx, special_instructions: e.target.value })} /></Field>
           </div>
-          <button disabled={!rx.drug_name.trim()} onClick={() => run(async () => {
+          <ActionButton disabled={!rx.drug_name.trim()} okText="Added" onClick={async () => {
             await api.post(`/cases/${c.id}/prescriptions`, { ...rx, source: rxTab });
             setRx({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
-          })}>{t('addRx')}</button>
+            reload();
+          }}>{t('addRx')}</ActionButton>
         </div>
       )}
 

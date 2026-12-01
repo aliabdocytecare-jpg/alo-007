@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
-import { notify, notifyCoordinators } from '../services/notificationService.js';
+import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 
 export const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
@@ -372,6 +372,15 @@ export const dispatchIntlOpinion = ah(async (req, res) => {
     .single();
 
   if (opErr || !opReq) throw httpError(404, 'International opinion request not found');
+
+  const waitSec = await getRecentNotificationWaitSec({
+    event: 'N-06',
+    caseId: opReq.hospital_case_id,
+    recipientType: 'specialist'
+  });
+  if (waitSec > 0) {
+    throw httpError(429, `Already sent. Wait for 1 minute (${waitSec}s left).`, 'COOLDOWN_ACTIVE');
+  }
 
   const rawToken = crypto.randomBytes(36).toString('base64url'); // 48 chars
   const tokenHash = hashToken(rawToken);

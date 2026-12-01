@@ -39,15 +39,22 @@ async function whatsappSend({ event, recipientType, recipientId, recipientPhone,
   }
 }
 
-export async function notify({ event, caseId = null, recipientType, recipientId = null, recipientPhone = null, title, body = '', channels = ['in-app', 'whatsapp'], templateParams = null }) {
-  // Part 8.3 dedupe: same event + recipient + case within 60s is discarded.
+export async function getRecentNotificationWaitSec({ event, caseId = null, recipientType, recipientId = null }) {
   const since = new Date(Date.now() - 60_000).toISOString();
-  let dupQuery = db.from('notification_log').select()
-    .eq('event_type', event).eq('recipient_type', recipientType).gte('sent_at', since).limit(1);
+  let dupQuery = db.from('notification_log').select('sent_at')
+    .eq('event_type', event).eq('recipient_type', recipientType).gte('sent_at', since)
+    .order('sent_at', { ascending: false }).limit(1);
   dupQuery = recipientId ? dupQuery.eq('recipient_id', recipientId) : dupQuery.is('recipient_id', null);
   if (caseId) dupQuery = dupQuery.eq('case_id', caseId);
   const { data: dup } = await dupQuery;
-  if (dup?.length) return;
+  if (!dup?.length) return 0;
+  const elapsedMs = Date.now() - new Date(dup[0].sent_at).getTime();
+  return Math.max(1, Math.ceil((60_000 - elapsedMs) / 1000));
+}
+
+export async function notify({ event, caseId = null, recipientType, recipientId = null, recipientPhone = null, title, body = '', channels = ['in-app', 'whatsapp'], templateParams = null }) {
+  // Part 8.3 dedupe: same event + recipient + case within 60s is discarded.
+  if (await getRecentNotificationWaitSec({ event, caseId, recipientType, recipientId })) return;
 
   if (recipientId && recipientType !== 'specialist') {
     await db.from('notifications').insert({

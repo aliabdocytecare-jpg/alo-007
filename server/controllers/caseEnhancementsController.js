@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
-import { notify, notifyCoordinators } from '../services/notificationService.js';
+import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { buildCaseReportPdf } from '../services/pdfReportService.js';
 import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 
@@ -374,6 +374,15 @@ export const dispatchCaseReview = ah(async (req, res) => {
     documents_at_dispatch: docs,
     dispatched_at: new Date().toISOString()
   };
+
+  const waitSec = await getRecentNotificationWaitSec({
+    event: 'N-06',
+    caseId: c.id,
+    recipientType: 'specialist'
+  });
+  if (waitSec > 0) {
+    throw httpError(429, `Already sent. Wait for 1 minute (${waitSec}s left).`, 'COOLDOWN_ACTIVE');
+  }
 
   const rawToken = crypto.randomBytes(36).toString('base64url'); // 48 chars
   const tokenHash = hashToken(rawToken);

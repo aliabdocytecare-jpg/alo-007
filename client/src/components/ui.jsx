@@ -242,9 +242,15 @@ export function Spinner() {
   return <span className="alo-spinner" aria-hidden="true" />;
 }
 
-export function ActionButton({ onClick, disabled, children, style, className = '', type = 'button', okText = 'Saved' }) {
+export function ActionButton({ onClick, disabled, children, style, className = '', type = 'button', okText = 'Done' }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({ ok: '', err: '' });
+
+  useEffect(() => {
+    if (!status.ok) return;
+    const t = setTimeout(() => setStatus(s => ({ ...s, ok: '' })), 4000);
+    return () => clearTimeout(t);
+  }, [status.ok]);
 
   const handleClick = async (e) => {
     if (!onClick || busy || disabled) return;
@@ -262,6 +268,8 @@ export function ActionButton({ onClick, disabled, children, style, className = '
     }
   };
 
+  const isDone = Boolean(status.ok) && !busy;
+
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <button
@@ -269,12 +277,19 @@ export function ActionButton({ onClick, disabled, children, style, className = '
         className={className}
         disabled={disabled || busy}
         onClick={handleClick}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...style }}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          ...style,
+          ...(isDone ? { background: '#16a34a', borderColor: '#16a34a', color: '#fff' } : {})
+        }}
       >
         {busy && <Spinner />}
-        {children}
+        {isDone ? '✓ Done' : children}
       </button>
-      {status.ok && (
+      {busy && <Spinner />}
+      {status.ok && status.ok !== 'Done' && (
         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#15803d', background: '#dcfce7', border: '1px solid #86efac', padding: '3px 8px', borderRadius: 4 }}>
           ✓ {status.ok}
         </span>
