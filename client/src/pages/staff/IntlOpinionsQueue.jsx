@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
-import { Msg, Field } from '../../components/ui';
+import { Msg, Field, Spinner } from '../../components/ui';
 
 export default function IntlOpinionsQueue() {
   const { t } = useI18n();
@@ -16,6 +16,7 @@ export default function IntlOpinionsQueue() {
   const [selectedReq, setSelectedReq] = useState(null);
   const [dispForm, setDispForm] = useState({ specialist_id: '', specialist_name: '', specialist_phone: '' });
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
 
   const reload = async () => {
     setErr('');
@@ -53,14 +54,18 @@ export default function IntlOpinionsQueue() {
   const dispatchToSpecialist = async (e) => {
     e?.preventDefault();
     if (!selectedReq || !dispForm.specialist_name || !dispForm.specialist_phone) return;
-    setBusy(true); setErr(''); setOk('');
+    setBusy(true); setDone(false); setErr(''); setOk('');
 
     try {
       const { data } = await api.post(`/staff/intl-opinions/${selectedReq.id}/dispatch`, dispForm);
+      setDone(true);
       setOk(`Dispatched to Dr. ${dispForm.specialist_name}! Magic link sent: ${data.review_url}`);
-      setSelectedReq(null);
-      setDispForm({ specialist_id: '', specialist_name: '', specialist_phone: '' });
-      reload();
+      setTimeout(() => {
+        setDone(false);
+        setSelectedReq(null);
+        setDispForm({ specialist_id: '', specialist_name: '', specialist_phone: '' });
+        reload();
+      }, 850);
     } catch (e) {
       setErr(errMsg(e));
     } finally {
@@ -156,11 +161,22 @@ export default function IntlOpinionsQueue() {
                 />
               </Field>
 
-              <div className="row" style={{ marginTop: 16 }}>
-                <button type="submit" disabled={busy || !dispForm.specialist_name || !dispForm.specialist_phone}>
-                  {busy ? t('loading') : 'Generate Magic Link & Send WhatsApp'}
+              <div className="row" style={{ marginTop: 16, alignItems: 'center', gap: 8 }}>
+                <button
+                  type="submit"
+                  disabled={busy || done || !dispForm.specialist_name || !dispForm.specialist_phone}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    ...(done ? { background: '#16a34a', borderColor: '#16a34a', color: '#fff' } : {})
+                  }}
+                >
+                  {busy && <Spinner />}
+                  {done ? '✓ Done' : busy ? 'Sending...' : 'Generate Magic Link & Send WhatsApp'}
                 </button>
-                <button type="button" onClick={() => setSelectedReq(null)}>Cancel</button>
+                {busy && <Spinner />}
+                <button type="button" disabled={busy} onClick={() => setSelectedReq(null)}>Cancel</button>
               </div>
             </form>
           </div>

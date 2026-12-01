@@ -297,7 +297,7 @@ function NurseDesk({ c, reload }) {
           <div className="row" style={{ marginTop: 10 }}>
             <ActionButton
               okText="Nurse review completed!"
-              onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); reload(); }}
+              onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); setTimeout(reload, 850); }}
               style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
             >
               ✓ Complete Nurse Prep
@@ -325,7 +325,7 @@ function NurseDesk({ c, reload }) {
       {!c.payment_confirmed && ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ maxWidth: 320 }} placeholder={t('paymentNote')} value={payNote} onChange={e => setPayNote(e.target.value)} />
-          <ActionButton okText="Payment Verified" onClick={async () => { await api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }); reload(); }}>
+          <ActionButton okText="Payment Verified" onClick={async () => { await api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }); setTimeout(reload, 850); }}>
             {t('confirmPayment')} & Send Link
           </ActionButton>
         </div>
@@ -343,7 +343,7 @@ function NurseDesk({ c, reload }) {
 
       {c.status === 'INITIAL_REVIEW' && (
         <div className="row" style={{ marginTop: 8 }}>
-          <ActionButton okText="Moved" onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); reload(); }}>
+          <ActionButton okText="Moved" onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); setTimeout(reload, 850); }}>
             {t('unassigned')} →
           </ActionButton>
         </div>

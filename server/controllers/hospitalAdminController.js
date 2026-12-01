@@ -290,7 +290,7 @@ export const issueBreakGlassLink = ah(async (req, res) => {
   });
 
   // Client link URL
-  const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  const clientOrigin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0].trim();
   const loginUrl = `${clientOrigin}/login?break_glass=${rawToken}&staff_id=${id}`;
 
   notifyTelegramMagicLink({

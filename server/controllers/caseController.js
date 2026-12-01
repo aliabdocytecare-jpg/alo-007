@@ -4,7 +4,7 @@ import { ah, httpError, audit } from '../lib/helpers.js';
 import { toE164 } from '../lib/phone.js';
 import { createCase, transition, completeService, listCasesForRole, getCaseForRole } from '../services/caseService.js';
 import { issueLink, revokeActiveLinks } from '../services/magicLinkService.js';
-import { notify, notifyAdmins, notifyCoordinators } from '../services/notificationService.js';
+import { notify, notifyAdmins, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 
 export const listCases = ah(async (req, res) => {
   res.json(await listCasesForRole(req.session));
@@ -78,6 +78,14 @@ export const assign = ah(async (req, res) => {
     if (!['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status)) throw httpError(409, 'Case must be ready for assignment first.');
     if (!specialist_name?.trim()) throw httpError(400, 'Specialist name is required.');
     if (!/^\+[1-9]\d{7,14}$/.test(specialist_phone)) throw httpError(400, 'Specialist WhatsApp number must be in international format.');
+    const waitSec = await getRecentNotificationWaitSec({
+      event: 'N-06',
+      caseId: c.id,
+      recipientType: 'specialist'
+    });
+    if (waitSec > 0) {
+      throw httpError(429, `Already sent. Wait for 1 minute (${waitSec}s left).`, 'COOLDOWN_ACTIVE');
+    }
     const { token, record } = await issueLink(c.id, specialist_name.trim(), specialist_phone, req.session.sub);
     if (c.status === 'READY_FOR_ASSIGNMENT') {
       await transition(c.id, 'SPECIALIST_ASSIGNED', { actorId: req.session.sub, actorRole: 'coordinator', note: `International specialist: ${specialist_name}` });
@@ -134,7 +142,8 @@ export const reissueMagicLink = ah(async (req, res) => {
     .limit(1)
     .maybeSingle();
   const name = req.body.specialist_name || latest?.specialist_name || 'Specialist Consultant';
-  const phone = req.body.specialist_phone || latest?.specialist_phone || '+919787076765';
+  const phone = req.body.specialist_phone || latest?.specialist_phone || null;
+  if (!phone) throw httpError(400, 'Specialist WhatsApp number is required to reissue the magic link.');
   const { token, record } = await issueLink(c.id, name, phone, req.session.sub);
   res.json({ ok: true, token, review_url: `/review/${token}`, expires_at: record.expires_at });
 });

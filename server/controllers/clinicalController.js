@@ -2,7 +2,7 @@
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
-import { notify, notifyCoordinators } from '../services/notificationService.js';
+import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { issueLink } from '../services/magicLinkService.js';
 
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/i;
@@ -85,6 +85,14 @@ export const schedule = ah(async (req, res) => {
 
   let tokenResult = null;
   if ((is_tripartite || (specialist_name && specialist_phone)) && specialist_name && specialist_phone) {
+    const waitSec = await getRecentNotificationWaitSec({
+      event: 'N-06',
+      caseId: c.id,
+      recipientType: 'specialist'
+    });
+    if (waitSec > 0) {
+      throw httpError(429, `Already sent. Wait for 1 minute (${waitSec}s left).`, 'COOLDOWN_ACTIVE');
+    }
     try {
       tokenResult = await issueLink(c.id, specialist_name.trim(), specialist_phone, req.session.sub);
       const appOrigin = (process.env.CLIENT_ORIGIN || 'https://alodoc.online').split(',')[0].trim();
