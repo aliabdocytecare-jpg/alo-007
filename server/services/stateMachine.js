@@ -33,7 +33,7 @@ export const NEXT_STEP = {
 export const TRANSITIONS = {
   SUBMITTED:                { INITIAL_REVIEW: ['system', 'coordinator', 'nurse'] },
   INITIAL_REVIEW:           { ADDITIONAL_INFO_REQUIRED: ['coordinator', 'nurse'], READY_FOR_ASSIGNMENT: ['coordinator', 'nurse', 'admin'] },
-  ADDITIONAL_INFO_REQUIRED: { INITIAL_REVIEW: ['system', 'coordinator', 'nurse'] },
+  ADDITIONAL_INFO_REQUIRED: { INITIAL_REVIEW: ['system', 'coordinator', 'nurse'], READY_FOR_ASSIGNMENT: ['system', 'coordinator', 'nurse'] },
   READY_FOR_ASSIGNMENT:     { SPECIALIST_ASSIGNED: ['coordinator', 'nurse'], ADDITIONAL_INFO_REQUIRED: ['coordinator', 'nurse'] },
   SPECIALIST_ASSIGNED:      { APPOINTMENT_SCHEDULED: ['coordinator', 'nurse'], IN_PROGRESS: ['doctor', 'coordinator', 'nurse'], REPORT_SUBMITTED: ['doctor', 'system'], UNDER_MEDICAL_REVIEW: ['system', 'doctor', 'coordinator', 'nurse'] },
   APPOINTMENT_SCHEDULED:    { IN_PROGRESS: ['doctor', 'system', 'coordinator', 'nurse'], REPORT_SUBMITTED: ['international', 'doctor', 'system'] },

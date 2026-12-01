@@ -42,9 +42,10 @@ export const uploadDocument = ah(async (req, res) => {
   if (error) throw httpError(500, error.message);
   await audit(req, 'DOCUMENT_UPLOADED', { resourceType: 'case', resourceId: c.id, detail: { file_name: doc.file_name, category: doc.category } });
 
-  // Bible 5.3: patient uploads requested docs -> system returns case to INITIAL_REVIEW.
+  // Bible 5.3: patient uploads requested docs -> return to READY_FOR_ASSIGNMENT if already paid, else INITIAL_REVIEW.
   if (role === 'patient' && c.status === 'ADDITIONAL_INFO_REQUIRED') {
-    await transition(c.id, 'INITIAL_REVIEW', { actorRole: 'system', note: 'Patient uploaded requested documents' });
+    const nextStatus = c.payment_confirmed ? 'READY_FOR_ASSIGNMENT' : 'INITIAL_REVIEW';
+    await transition(c.id, nextStatus, { actorRole: 'system', note: 'Patient uploaded requested documents' });
     await notifyCoordinators({ event: 'DOCS_UPLOADED', caseId: c.id, title: 'Requested documents uploaded', body: `Case ${c.case_number}: patient uploaded requested documents. Ready for review.` });
   }
   res.status(201).json(doc);

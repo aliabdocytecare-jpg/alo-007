@@ -281,9 +281,10 @@ export const updateReportsRequestItem = ah(async (req, res) => {
 
   if (updErr) throw httpError(500, updErr.message);
 
-  // If completely fulfilled, automatically move case to INITIAL_REVIEW
+  // If completely fulfilled, automatically move case to READY_FOR_ASSIGNMENT (if paid) or INITIAL_REVIEW
   if (newStatus === 'fulfilled' && req.case.status === 'ADDITIONAL_INFO_REQUIRED') {
-    await transition(req.case.id, 'INITIAL_REVIEW', {
+    const nextStatus = req.case.payment_confirmed ? 'READY_FOR_ASSIGNMENT' : 'INITIAL_REVIEW';
+    await transition(req.case.id, nextStatus, {
       actorRole: 'system',
       note: 'All requested medical documents have been fulfilled/waived'
     });
@@ -700,7 +701,8 @@ export const uploadPublicReportsRequest = ah(async (req, res) => {
   }).eq('id', rec.id);
 
   if (allFulfilled && rec.cases?.status === 'ADDITIONAL_INFO_REQUIRED') {
-    await transition(rec.case_id, 'INITIAL_REVIEW', {
+    const nextStatus = rec.cases?.payment_confirmed ? 'READY_FOR_ASSIGNMENT' : 'INITIAL_REVIEW';
+    await transition(rec.case_id, nextStatus, {
       actorRole: 'system',
       note: 'All requested reports fulfilled by patient'
     });

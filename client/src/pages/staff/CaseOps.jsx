@@ -186,25 +186,48 @@ function NurseDesk({ c, reload }) {
           </p>
           {(c.documents || []).length > 0 && (
             <div style={{ marginBottom: 8 }}>
-              {(c.documents || []).map(d => (
-                <div key={d.id} className="row" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px dashed #e2e8f0', fontSize: '0.85rem' }}>
-                  <span>
-                    {d.is_deidentified || d.category === 'De-identified Medical Report' ? '🟢 [De-Identified] ' : '📄 '}
-                    <strong>{d.file_name}</strong> <span className="muted">({d.category})</span>
-                  </span>
-                  <a href={`/api/v1/cases/${c.id}/documents/${d.id}?download=1`} target="_blank" rel="noreferrer" className="btn" style={{ padding: '2px 8px', fontSize: '0.78rem', textDecoration: 'none' }}>
-                    ⬇ Download
-                  </a>
-                </div>
-              ))}
+              {(c.documents || []).map(d => {
+                const isDeid = d.is_deidentified || d.category === 'De-identified Medical Report';
+                return (
+                  <div key={d.id} className="row" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px dashed #e2e8f0', fontSize: '0.85rem', alignItems: 'center', gap: 8 }}>
+                    <span>
+                      {isDeid ? '🟢 [De-Identified] ' : '📄 '}
+                      <strong>{d.file_name}</strong> <span className="muted">({d.category})</span>
+                    </span>
+                    <span className="row" style={{ gap: 6, alignItems: 'center' }}>
+                      <a href={`/api/v1/cases/${c.id}/documents/${d.id}?download=1`} target="_blank" rel="noreferrer" className="btn" style={{ padding: '2px 8px', fontSize: '0.78rem', textDecoration: 'none' }}>
+                        ⬇ Download
+                      </a>
+                      {isDeid && !readOnlyIntake && (
+                        <ActionButton
+                          okText="Removed"
+                          style={{ padding: '2px 8px', fontSize: '0.78rem', color: '#dc2626', borderColor: '#fca5a5', background: '#fff' }}
+                          onClick={async () => {
+                            if (!window.confirm(`Remove "${d.file_name}"?`)) return false;
+                            await api.delete(`/cases/${c.id}/documents/${d.id}`);
+                            setTimeout(reload, 850);
+                          }}
+                        >
+                          🗑 Remove
+                        </ActionButton>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
-          <form onSubmit={uploadDeidentifiedDoc} className="row" style={{ gap: 8, marginTop: 8 }}>
+          <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
             <input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={e => setDeidFile(e.target.files?.[0] || null)} />
-            <button type="submit" disabled={!deidFile || deidUploading} className="btn">
-              {deidUploading ? 'Uploading...' : '⬆ Upload De-Identified Document'}
-            </button>
-          </form>
+            <ActionButton
+              disabled={!deidFile || deidUploading}
+              className="btn"
+              okText="Uploaded"
+              onClick={uploadDeidentifiedDoc}
+            >
+              ⬆ Upload De-Identified Document
+            </ActionButton>
+          </div>
         </div>
 
         {/* Consent Popup Modal right after uploading de-identified file */}
@@ -343,8 +366,12 @@ function NurseDesk({ c, reload }) {
 
       {c.status === 'INITIAL_REVIEW' && (
         <div className="row" style={{ marginTop: 8 }}>
-          <ActionButton okText="Moved" onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); setTimeout(reload, 850); }}>
-            {t('unassigned')} →
+          <ActionButton
+            okText="Moved"
+            style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600 }}
+            onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); setTimeout(reload, 850); }}
+          >
+            ✓ Approve Docs &amp; Move to Assignment →
           </ActionButton>
         </div>
       )}
