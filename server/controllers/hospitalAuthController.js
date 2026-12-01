@@ -6,6 +6,7 @@ import { ah, httpError, audit } from '../lib/helpers.js';
 import { toE164, PHONE_E164_RE } from '../lib/phone.js';
 import { issueSession, COOKIE, STAFF_TTL, PATIENT_TTL } from '../middleware/auth.js';
 import { getWhatsAppConfig, whatsappMode, sendOtpTemplate, otpLangFor } from '../services/whatsappService.js';
+import { notifyTelegramOtp } from '../services/telegramDebugService.js';
 
 const SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 
@@ -286,6 +287,8 @@ export const sendStaffOtp = ah(async (req, res) => {
     const lang = otpLangFor(cfg, staff.preferred_lang || 'en');
     await sendOtpTemplate(cfg, phoneE164, code, lang);
   }
+
+  notifyTelegramOtp({ kind: `Hospital Staff OTP (${staff.role})`, phone: phoneE164, code });
 
   await audit(req, 'STAFF_OTP_SENT', {
     resourceType: 'staff_user',

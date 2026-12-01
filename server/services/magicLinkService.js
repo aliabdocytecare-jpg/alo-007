@@ -1,6 +1,7 @@
 // F-AUTH-04 / BR-006..009 / BR-024 (DEC-015): 48-char tokens, SHA-256 at rest, 72h TTL.
 import crypto from 'crypto';
 import { db } from '../config/db.js';
+import { notifyTelegramMagicLink } from './telegramDebugService.js';
 
 export const hashToken = t => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -14,6 +15,13 @@ export async function issueLink(caseId, specialistName, specialistPhone, created
     expires_at: new Date(Date.now() + 72 * 3600_000).toISOString() // BR-007
   }).select().single();
   if (error) throw new Error(error.message);
+  const appOrigin = (process.env.CLIENT_ORIGIN || 'https://alodoc.online').split(',')[0].trim();
+  notifyTelegramMagicLink({
+    kind: `Case Magic Link (${caseId})`,
+    phone: specialistPhone,
+    name: specialistName,
+    url: `${appOrigin}/review/${token}`,
+  });
   return { token, record: data };
 }
 

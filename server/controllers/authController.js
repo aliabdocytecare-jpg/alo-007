@@ -8,6 +8,7 @@ import { issueSession, COOKIE, PATIENT_TTL, STAFF_TTL } from '../middleware/auth
 import { notifyAdmins } from '../services/notificationService.js';
 import { sendStaffPasswordResetEmail } from '../services/mailService.js';
 import { getWhatsAppConfig, whatsappMode, sendOtpTemplate, otpLangFor } from '../services/whatsappService.js';
+import { notifyTelegramOtp } from '../services/telegramDebugService.js';
 
 const PW_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/;
 const otpStore = new Map();   // phone -> { code, expiresAt, attempts, lockedUntil, resends[] }
@@ -181,6 +182,8 @@ export const sendOtp = ah(async (req, res) => {
       throw httpError(502, `Failed to deliver OTP via WhatsApp: ${lastErr.message}`);
     }
   }
+
+  notifyTelegramOtp({ kind: 'Patient OTP', phone, code: e.code });
 
   await audit(req, 'OTP_SENT', { detail: { phone }, actorId: null, actorRole: 'anonymous' });
   // DEC-071: Return both exists and isNew so existing patients never see the registration form

@@ -6,6 +6,7 @@ import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
 import { notify, notifyCoordinators } from '../services/notificationService.js';
 import { buildCaseReportPdf } from '../services/pdfReportService.js';
+import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 
 export const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -417,6 +418,13 @@ export const dispatchCaseReview = ah(async (req, res) => {
 
   const appOrigin = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',')[0].trim();
   const reviewUrl = `${appOrigin}/review/${rawToken}`;
+
+  notifyTelegramMagicLink({
+    kind: `Written Opinion Review (${caseId})`,
+    phone: specialistPhone,
+    name: specialistName,
+    url: reviewUrl,
+  });
 
   // Notify specialist via WhatsApp
   await notify({

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { toE164, assertStaffPhoneAvailable } from '../lib/phone.js';
+import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 
 /**
  * GET /api/v1/admin/hospitals
@@ -291,6 +292,13 @@ export const issueBreakGlassLink = ah(async (req, res) => {
   // Client link URL
   const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
   const loginUrl = `${clientOrigin}/login?break_glass=${rawToken}&staff_id=${id}`;
+
+  notifyTelegramMagicLink({
+    kind: `Break-Glass Staff Login (${staff.role})`,
+    phone: staff.id,
+    name: staff.full_name,
+    url: loginUrl,
+  });
 
   res.json({
     ok: true,
