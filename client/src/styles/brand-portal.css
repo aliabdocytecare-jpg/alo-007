@@ -253,6 +253,14 @@ body {
   font-weight: 600;
 }
 
+.alo-brand-portal header.top nav,
+.alo-patient-portal header.top nav {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .alo-brand-portal header.top nav a,
 .alo-patient-portal header.top nav a {
   color: var(--alo-navy, #062B62);
@@ -347,7 +355,10 @@ body {
 .alo-patient-portal .tabs {
   display: flex;
   gap: 8px;
+  row-gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0 16px;
 }
 
 .alo-brand-portal main.wrap .tabs button,
@@ -355,8 +366,13 @@ body {
   background: var(--alo-white, #FFFFFF);
   color: var(--alo-text-2, #4A5B73);
   border: 1px solid var(--alo-border, #D9E3EF);
+  border-inline-end: 1px solid var(--alo-border, #D9E3EF);
   border-radius: var(--alo-radius-sm, 8px);
-  padding: 7px 14px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .alo-brand-portal main.wrap .tabs button:hover:not(.active),
