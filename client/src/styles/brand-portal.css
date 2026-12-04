@@ -1,0 +1,328 @@
+/* ALO DOCTOR Brand Kit — Scoped Styles for Login & Patient Portal ONLY.
+   Staff, Nurse, Admin, and Hospital portals keep the legacy layout untouched. */
+
+@font-face {
+  font-family: "Noto Kufi Arabic";
+  src: url("/fonts/NotoKufiArabic-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@keyframes alo-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================================
+   1. MAIN LOGIN PAGE (/login — all 3 tabs)
+   ========================================================= */
+.alo-login-shell {
+  min-height: 100vh;
+  background: var(--alo-surface, #F4F8FC);
+  color: var(--alo-text, #062B62);
+  font-family: var(--alo-font, "Noto Kufi Arabic", system-ui, sans-serif);
+  display: flex;
+  flex-direction: column;
+}
+
+.alo-login-banner {
+  background: var(--alo-gradient);
+  height: 6px;
+  width: 100%;
+}
+
+.alo-login-container {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 28px 18px 48px;
+}
+
+.alo-login-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.alo-login-logo {
+  height: 52px;
+  min-width: 180px;
+  max-width: 240px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.alo-login-lang-btn {
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-navy, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.alo-login-lang-btn:hover {
+  border-color: var(--alo-teal-dark, #037B7E);
+  background: var(--alo-ice, #EAF3FF);
+}
+
+.alo-login-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--alo-white, #FFFFFF);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-md, 12px);
+  padding: 5px;
+  margin-bottom: 16px;
+}
+
+.alo-login-tab {
+  background: transparent;
+  color: var(--alo-text-2, #4A5B73);
+  border: none;
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 9px 10px;
+  font-size: 0.86rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.alo-login-tab:hover {
+  color: var(--alo-navy, #062B62);
+  background: var(--alo-surface, #F4F8FC);
+}
+
+.alo-login-tab.active {
+  background: var(--alo-teal-dark, #037B7E);
+  color: var(--alo-white, #FFFFFF);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(3, 123, 126, 0.22);
+}
+
+.alo-login-card {
+  background: var(--alo-white, #FFFFFF);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-lg, 16px);
+  padding: 22px 20px;
+  box-shadow: 0 8px 24px rgba(6, 43, 98, 0.06);
+  animation: alo-fade-up 0.24s ease-out;
+}
+
+.alo-login-card h2,
+.alo-login-card h3 {
+  color: var(--alo-navy, #062B62);
+  font-weight: 700;
+  margin-top: 0;
+  border: none;
+  padding: 0;
+}
+
+.alo-login-card .muted {
+  color: var(--alo-text-muted, #6B7A90);
+}
+
+.alo-login-card label {
+  color: var(--alo-navy, #062B62);
+  font-weight: 500;
+}
+
+.alo-login-card input,
+.alo-login-card select,
+.alo-login-card textarea {
+  font-family: inherit;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 10px 12px;
+  color: var(--alo-navy, #062B62);
+  background: var(--alo-white, #FFFFFF);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alo-login-card input:focus,
+.alo-login-card select:focus,
+.alo-login-card textarea:focus {
+  outline: none;
+  border-color: var(--alo-teal-dark, #037B7E);
+  box-shadow: 0 0 0 3px rgba(3, 123, 126, 0.14);
+}
+
+.alo-login-card button[type="submit"],
+.alo-login-card button:not(.btn):not(.alo-link-btn) {
+  background: var(--alo-teal-dark, #037B7E);
+  border: 1px solid var(--alo-teal-dark, #037B7E);
+  color: var(--alo-white, #FFFFFF);
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 10px 16px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.alo-login-card button[type="submit"]:hover:not(:disabled),
+.alo-login-card button:not(.btn):not(.alo-link-btn):hover:not(:disabled) {
+  background: var(--alo-deep-blue, #00457B);
+  border-color: var(--alo-deep-blue, #00457B);
+}
+
+.alo-login-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.alo-login-card button.btn {
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-navy, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 9px 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.alo-login-card button.btn:hover:not(:disabled) {
+  background: var(--alo-ice, #EAF3FF);
+  border-color: var(--alo-teal-dark, #037B7E);
+}
+
+/* =========================================================
+   2. PATIENT INSIDE PORTAL (.alo-patient-portal)
+   ========================================================= */
+.alo-patient-portal {
+  min-height: 100vh;
+  background: var(--alo-surface, #F4F8FC);
+  color: var(--alo-text, #062B62);
+  font-family: var(--alo-font, "Noto Kufi Arabic", system-ui, sans-serif);
+}
+
+.alo-patient-portal header.top {
+  background: var(--alo-white, #FFFFFF);
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+  padding: 10px 20px;
+  box-shadow: 0 2px 10px rgba(6, 43, 98, 0.04);
+}
+
+.alo-patient-portal header.top .brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  padding: 0;
+}
+
+.alo-patient-portal header.top nav a {
+  color: var(--alo-navy, #062B62);
+  font-weight: 500;
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 6px 10px;
+}
+
+.alo-patient-portal header.top nav a:hover {
+  background: var(--alo-ice, #EAF3FF);
+  color: var(--alo-teal-dark, #037B7E);
+}
+
+.alo-patient-portal header.top button {
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-navy, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.alo-patient-portal header.top button:hover {
+  border-color: var(--alo-teal-dark, #037B7E);
+  background: var(--alo-ice, #EAF3FF);
+}
+
+.alo-patient-portal main.wrap .box {
+  background: var(--alo-white, #FFFFFF);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-md, 12px);
+  box-shadow: 0 4px 14px rgba(6, 43, 98, 0.04);
+  animation: alo-fade-up 0.2s ease-out;
+}
+
+.alo-patient-portal main.wrap h1,
+.alo-patient-portal main.wrap h2,
+.alo-patient-portal main.wrap h3 {
+  color: var(--alo-navy, #062B62);
+  font-weight: 700;
+}
+
+.alo-patient-portal main.wrap button:not(.btn),
+.alo-patient-portal main.wrap .btn-primary {
+  background: var(--alo-teal-dark, #037B7E);
+  border-color: var(--alo-teal-dark, #037B7E);
+  color: var(--alo-white, #FFFFFF);
+  border-radius: var(--alo-radius-sm, 8px);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.alo-patient-portal main.wrap button:not(.btn):hover:not(:disabled) {
+  background: var(--alo-deep-blue, #00457B);
+  border-color: var(--alo-deep-blue, #00457B);
+}
+
+.alo-patient-portal main.wrap input,
+.alo-patient-portal main.wrap select,
+.alo-patient-portal main.wrap textarea {
+  font-family: inherit;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-sm, 8px);
+  color: var(--alo-navy, #062B62);
+}
+
+/* =========================================================
+   3. PATIENT LANDING / HOME (.alo-landing-shell overrides)
+   ========================================================= */
+.alo-landing-shell {
+  background: var(--alo-surface, #F4F8FC);
+  font-family: var(--alo-font, "Noto Kufi Arabic", system-ui, sans-serif);
+  color: var(--alo-navy, #062B62);
+}
+
+.alo-landing-hero {
+  background: var(--alo-gradient);
+}
+
+.alo-landing-card {
+  border-color: var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-lg, 16px);
+}
+
+.alo-landing-card-title {
+  color: var(--alo-navy, #062B62);
+}
+
+.alo-landing-pill-solid {
+  color: var(--alo-teal-dark, #037B7E);
+}
+
+.alo-landing-bottom-nav .active {
+  color: var(--alo-teal-dark, #037B7E);
+}

@@ -1,0 +1,32 @@
+/* ALO DOCTOR — App Brand Tokens v1.0 (2026-12-03) */
+:root {
+  /* Brand */
+  --alo-navy: #062B62;
+  --alo-deep-blue: #00457B;
+  --alo-ocean: #048BA4;
+  --alo-teal: #049A9A;
+  --alo-teal-dark: #037B7E;   /* buttons & links — white text AA */
+  --alo-aqua: #1EEBD5;        /* gradient highlight only */
+  --alo-ice: #EAF3FF;
+  --alo-white: #FFFFFF;
+  /* Neutral */
+  --alo-text: #062B62;
+  --alo-text-2: #4A5B73;
+  --alo-text-muted: #6B7A90;
+  --alo-border: #D9E3EF;
+  --alo-surface: #F4F8FC;
+  /* Status */
+  --alo-success: #187A4C;
+  --alo-warning: #A15C00;
+  --alo-error: #C62828;
+  --alo-info: #0B6FB0;
+  /* Gradients */
+  --alo-gradient: linear-gradient(135deg, #1EEBD5 0%, #08A3B1 40%, #02658E 74%, #062B62 100%);
+  --alo-gradient-alo: linear-gradient(180deg, #14A6A2 0%, #038A8E 100%);
+  /* Type */
+  --alo-font: "Noto Kufi Arabic", system-ui, sans-serif; /* ALL app text - Arabic + English */
+  --alo-font-en-display: "Montserrat", "Noto Kufi Arabic", sans-serif; /* English brand words only */
+  /* Weights: 400 body · 500 labels/buttons · 600 sub-headings · 700 headings */
+  /* Radius */
+  --alo-radius-sm: 8px; --alo-radius-md: 12px; --alo-radius-lg: 16px;
+}

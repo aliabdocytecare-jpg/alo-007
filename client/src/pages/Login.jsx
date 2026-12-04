@@ -4,7 +4,10 @@ import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
-import { Msg, Field, PasswordInput } from '../components/ui';
+import { Msg, Field, PasswordInput, Spinner } from '../components/ui';
+
+// Easy 1-line switch once client confirms slogan vs no-slogan logo variant:
+const BRAND_LOGO_SRC = '/brand/alo-doctor-logo-color.svg';
 
 export default function Login() {
   const { t, toggle } = useI18n();
@@ -276,19 +279,21 @@ export default function Login() {
   };
 
   return (
-    <div className="wrap" style={{ maxWidth: 560 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>{t('app')}</h1>
-        <button onClick={toggle}>{t('language')}</button>
-      </div>
-      <div className="tabs">
-        <button className={tab === 'patient' ? 'active' : ''} onClick={() => { setTab('patient'); setErr(''); setForgotMode(false); setPatientMode('phone'); setIsResetFlow(false); setPatientPassword(''); setNewPassword(''); setConfirmPassword(''); }}>{t('patientLogin')}</button>
-        <button className={tab === 'staff' ? 'active' : ''} onClick={() => { setTab('staff'); setErr(''); setForgotMode(false); }}>{t('staffLogin')}</button>
-        <button className={tab === 'hospital' ? 'active' : ''} onClick={() => { setTab('hospital'); setErr(''); setHospMode('phone'); setHospResetFlow(false); setHospPassword(''); setHospNewPassword(''); setHospConfirmPassword(''); }}>Hospital Clinic</button>
-      </div>
-      <Msg err={err} />
-      {tab === 'hospital' && (
-        <section className="box">
+    <div className="alo-login-shell">
+      <div className="alo-login-banner" />
+      <div className="alo-login-container">
+        <header className="alo-login-header">
+          <img src={BRAND_LOGO_SRC} alt="ALO DOCTOR" className="alo-login-logo" />
+          <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+        </header>
+        <div className="alo-login-tabs">
+          <button type="button" className={`alo-login-tab ${tab === 'patient' ? 'active' : ''}`} onClick={() => { setTab('patient'); setErr(''); setForgotMode(false); setPatientMode('phone'); setIsResetFlow(false); setPatientPassword(''); setNewPassword(''); setConfirmPassword(''); }}>{t('patientLogin')}</button>
+          <button type="button" className={`alo-login-tab ${tab === 'staff' ? 'active' : ''}`} onClick={() => { setTab('staff'); setErr(''); setForgotMode(false); }}>{t('staffLogin')}</button>
+          <button type="button" className={`alo-login-tab ${tab === 'hospital' ? 'active' : ''}`} onClick={() => { setTab('hospital'); setErr(''); setHospMode('phone'); setHospResetFlow(false); setHospPassword(''); setHospNewPassword(''); setHospConfirmPassword(''); }}>Hospital Clinic</button>
+        </div>
+        <Msg err={err} />
+        {tab === 'hospital' && (
+          <section className="alo-login-card">
           <h2>Hospital Clinic & Admin Sign-In</h2>
           <p className="muted">Hospital admins, receptionists, and clinic staff sign in with password or first-time WhatsApp OTP.</p>
 
@@ -447,7 +452,7 @@ export default function Login() {
         </section>
       )}
       {tab === 'patient' && (
-        <section className="box">
+        <section className="alo-login-card">
           {/* State 1: Enter Phone Number */}
           {patientMode === 'phone' && (
             <form onSubmit={handleContinue}>
@@ -463,6 +468,7 @@ export default function Login() {
               <p className="muted" style={{ marginTop: 4 }}>{t('phoneHint')}</p>
               <div className="row" style={{ marginTop: 14, gap: 10 }}>
                 <button type="submit" disabled={busy || !phone.trim()}>
+                  {busy && <Spinner />}
                   {busy ? t('loading') : 'Continue →'}
                 </button>
                 <button
@@ -625,7 +631,7 @@ export default function Login() {
         </section>
       )}
       {tab === 'staff' && !forgotMode && (
-        <section className="box">
+        <section className="alo-login-card">
           <Field label={t('email')}>
             <input
               value={staff.email}
@@ -644,8 +650,9 @@ export default function Login() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
             <button
               type="button"
+              className="alo-link-btn"
               onClick={() => { setForgotMode(true); setErr(''); setForgotSuccess(''); setForgotEmail(staff.email || ''); }}
-              style={{ background: 'none', border: 'none', color: '#0284c7', padding: '4px 0', fontSize: '0.88rem', textDecoration: 'underline', cursor: 'pointer' }}
+              style={{ background: 'none', border: 'none', color: '#037B7E', padding: '4px 0', fontSize: '0.88rem', textDecoration: 'underline', cursor: 'pointer' }}
             >
               {t('forgotPassword')}
             </button>
@@ -656,7 +663,7 @@ export default function Login() {
         </section>
       )}
       {tab === 'staff' && forgotMode && (
-        <section className="box">
+        <section className="alo-login-card">
           <h2>{t('forgotPassword')}</h2>
           <p className="muted" style={{ fontSize: '0.9rem', marginBottom: '1rem' }}>
             Enter your registered staff email address. We will send you a secure link to reset your password.
@@ -694,6 +701,7 @@ export default function Login() {
           )}
         </section>
       )}
+      </div>
     </div>
   );
 }

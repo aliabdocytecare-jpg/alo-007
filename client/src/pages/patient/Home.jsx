@@ -183,8 +183,11 @@ export default function Home() {
       <header className="alo-landing-hero">
         <div className="alo-landing-topbar">
           <div className="alo-landing-brand">
-            <span className="alo-landing-logo-badge">A</span>
-            <span className="alo-landing-brand-name">ALO DOCTOR</span>
+            <img
+              src="/brand/alo-doctor-logo-on-dark.svg"
+              alt="ALO DOCTOR"
+              style={{ height: 40, minWidth: 165, width: 'auto', display: 'block' }}
+            />
           </div>
           <div className="alo-landing-actions">
             <button type="button" className="alo-landing-pill" onClick={toggle}>
