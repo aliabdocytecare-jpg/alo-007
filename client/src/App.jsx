@@ -45,20 +45,17 @@ function Layout({ children }) {
   const tenantName = session?.tenant?.name || session?.hospital?.name || 'Hospital Clinic';
 
   const isPatient = session?.kind === 'patient';
-  const Wrapper = isPatient ? 'div' : 'div';
-  const wrapperProps = isPatient ? { className: 'alo-patient-portal' } : {};
 
   return (
-    <Wrapper {...wrapperProps}>
+    <div className="alo-brand-portal">
       <header className="top">
-        <Link className="brand" to={isPatient ? '/' : hospId ? '/hospital' : '/staff'}>
-          {isPatient ? (
-            <img
-              src="/brand/alo-doctor-logo-color-no-slogan.svg"
-              alt="ALO DOCTOR"
-              style={{ height: 34, minWidth: 140, width: 'auto', display: 'block' }}
-            />
-          ) : t('app')}
+        <Link className="brand" to={isPatient ? '/' : hospId ? '/hospital' : session?.role === 'admin' ? '/admin' : '/staff'}>
+          <img
+            src="/brand/alo-doctor-logo-color-no-slogan.svg"
+            alt="ALO DOCTOR"
+            style={{ height: 34, minWidth: 140, width: 'auto', display: 'block' }}
+          />
+          {hospId && <span className="alo-brand-tenant-pill">{tenantName}</span>}
         </Link>
         <nav>
           {session?.kind === 'patient' && (<><Link to="/">{t('home')}</Link><Link to="/cases">{t('myCases')}</Link></>)}
@@ -86,7 +83,7 @@ function Layout({ children }) {
         {session && <button onClick={doLogout}>{t('logout')}</button>}
       </header>
       <main className="wrap">{children}</main>
-    </Wrapper>
+    </div>
   );
 }
 

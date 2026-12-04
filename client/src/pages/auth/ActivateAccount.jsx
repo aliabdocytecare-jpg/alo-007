@@ -86,13 +86,15 @@ export default function ActivateAccount() {
   };
 
   return (
-    <div className="wrap" style={{ maxWidth: 540, margin: '2rem auto', padding: '0 1rem' }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.6rem' }}>{t('app')}</h1>
-        <button type="button" onClick={toggle} style={{ padding: '4px 10px' }}>{t('language')}</button>
-      </div>
+    <div className="alo-login-shell">
+      <div className="alo-login-banner" />
+      <div className="alo-login-container">
+        <header className="alo-login-header">
+          <img src="/brand/alo-doctor-logo-color.svg" alt="ALO DOCTOR" className="alo-login-logo" />
+          <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+        </header>
 
-      <div className="box" style={{ background: '#ffffff', borderRadius: '8px', padding: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.06)' }}>
+        <div className="alo-login-card">
         <h2 style={{ marginTop: 0, marginBottom: '0.5rem' }}>{t('activateAccount')}</h2>
 
         <Msg err={err} ok={okMsg} />
@@ -195,6 +197,7 @@ export default function ActivateAccount() {
             </form>
           </div>
         )}
+        </div>
       </div>
     </div>
   );
