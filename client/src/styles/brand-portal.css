@@ -305,6 +305,10 @@ body {
   font-weight: 700;
 }
 
+.alo-brand-portal main.wrap {
+  max-width: 1260px;
+}
+
 .alo-brand-portal main.wrap button:not(.btn):not(.alo-link-btn),
 .alo-patient-portal main.wrap button:not(.btn):not(.alo-link-btn),
 .alo-brand-portal .btn-primary {
@@ -339,37 +343,78 @@ body {
   border-color: var(--alo-teal-dark, #037B7E);
 }
 
-.alo-brand-portal .tabs button,
-.alo-patient-portal .tabs button {
+.alo-brand-portal .tabs,
+.alo-patient-portal .tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.alo-brand-portal main.wrap .tabs button,
+.alo-patient-portal main.wrap .tabs button {
   background: var(--alo-white, #FFFFFF);
   color: var(--alo-text-2, #4A5B73);
   border: 1px solid var(--alo-border, #D9E3EF);
   border-radius: var(--alo-radius-sm, 8px);
+  padding: 7px 14px;
 }
 
-.alo-brand-portal .tabs button.active,
-.alo-patient-portal .tabs button.active {
+.alo-brand-portal main.wrap .tabs button:hover:not(.active),
+.alo-patient-portal main.wrap .tabs button:hover:not(.active) {
+  background: var(--alo-ice, #EAF3FF);
+  color: var(--alo-navy, #062B62);
+  border-color: var(--alo-teal-dark, #037B7E);
+}
+
+.alo-brand-portal main.wrap .tabs button.active,
+.alo-patient-portal main.wrap .tabs button.active {
   background: var(--alo-teal-dark, #037B7E);
   border-color: var(--alo-teal-dark, #037B7E);
   color: var(--alo-white, #FFFFFF);
 }
 
+.alo-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .alo-brand-portal table,
 .alo-patient-portal table {
   border-collapse: collapse;
+  width: 100%;
+  font-size: 0.87rem;
 }
 
 .alo-brand-portal th,
 .alo-patient-portal th {
   background: var(--alo-surface, #F4F8FC);
   color: var(--alo-navy, #062B62);
-  border-bottom: 2px solid var(--alo-border, #D9E3EF);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  padding: 10px 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .alo-brand-portal td,
 .alo-patient-portal td {
-  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+.alo-brand-portal .badge,
+.alo-patient-portal .badge {
+  background: var(--alo-ice, #EAF3FF);
+  color: var(--alo-navy, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-block;
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .alo-brand-portal input,

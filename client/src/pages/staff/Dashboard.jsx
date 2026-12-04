@@ -19,51 +19,55 @@ function CaseTable({ rows }) {
   const { t } = useI18n();
   if (!rows.length) return <p className="muted">{t('noItems')}</p>;
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{t('caseId')}</th>
-          <th>{t('patient')}</th>
-          <th>{t('type')}</th>
-          <th>{t('status')}</th>
-          <th>{t('custodian')}</th>
-          <th>{t('nextAction')}</th>
-          <th>{t('scheduledFor')}</th>
-          <th>SLA</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(c => (
-          <tr key={c.id}>
-            <td><strong>{c.case_number}</strong></td>
-            <td>{c.patients?.full_name || '—'}</td>
-            <td>{c.service_type}</td>
-            <td><StatusBadge status={c.status} /></td>
-            <td>
-              <span style={{
-                padding: '3px 8px',
-                borderRadius: '12px',
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                background: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#ecfdf5' : c.workflow?.custodian === 'DOCTOR' ? '#e0f2fe' : '#fef3c7',
-                color: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#047857' : c.workflow?.custodian === 'DOCTOR' ? '#0369a1' : '#b45309'
-              }}>
-                {!c.workflow?.custodian || ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'ALO NURSE' : c.workflow.custodian}
-              </span>
-            </td>
-            <td>
-              <span style={{ fontSize: '0.82rem', color: '#1e293b', fontWeight: 500 }}>
-                {c.workflow?.next_action || '—'}
-              </span>
-            </td>
-            <td>{c.consultations?.scheduled_at ? fmtDate(c.consultations.scheduled_at) : '—'}</td>
-            <td>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{overdueLabel(c)}]</strong> : (c.sla_due_at ? fmtDate(c.sla_due_at) : '—')}</td>
-            <td><Link className="btn" to={`/staff/cases/${c.id}`}>{t('open')}</Link></td>
+    <div className="alo-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{t('caseId')}</th>
+            <th>{t('patient')}</th>
+            <th>{t('type')}</th>
+            <th>{t('status')}</th>
+            <th>{t('custodian')}</th>
+            <th>{t('nextAction')}</th>
+            <th>{t('scheduledFor')}</th>
+            <th>SLA</th>
+            <th></th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map(c => (
+            <tr key={c.id}>
+              <td style={{ whiteSpace: 'nowrap' }}><strong>{c.case_number}</strong></td>
+              <td style={{ minWidth: 110 }}>{c.patients?.full_name || '—'}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{c.service_type}</td>
+              <td style={{ minWidth: 165 }}><StatusBadge status={c.status} /></td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <span style={{
+                  padding: '3px 8px',
+                  borderRadius: '12px',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  display: 'inline-block',
+                  whiteSpace: 'nowrap',
+                  background: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#ecfdf5' : c.workflow?.custodian === 'DOCTOR' ? '#e0f2fe' : '#fef3c7',
+                  color: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#047857' : c.workflow?.custodian === 'DOCTOR' ? '#0369a1' : '#b45309'
+                }}>
+                  {!c.workflow?.custodian || ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'ALO NURSE' : c.workflow.custodian}
+                </span>
+              </td>
+              <td style={{ minWidth: 190 }}>
+                <span style={{ fontSize: '0.82rem', color: '#062B62', fontWeight: 500 }}>
+                  {c.workflow?.next_action || '—'}
+                </span>
+              </td>
+              <td style={{ whiteSpace: 'nowrap' }}>{c.consultations?.scheduled_at ? fmtDate(c.consultations.scheduled_at) : '—'}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{overdueLabel(c)}]</strong> : (c.sla_due_at ? fmtDate(c.sla_due_at) : '—')}</td>
+              <td style={{ whiteSpace: 'nowrap' }}><Link className="btn" to={`/staff/cases/${c.id}`}>{t('open')}</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
