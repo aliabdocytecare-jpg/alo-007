@@ -51,9 +51,9 @@ function Layout({ children }) {
       <header className="top">
         <Link className="brand" to={isPatient ? '/' : hospId ? '/hospital' : session?.role === 'admin' ? '/admin' : '/staff'}>
           <img
-            src="/brand/alo-doctor-logo-color-no-slogan.svg"
+            src="/brand/alo-doctor-new-logo.svg"
             alt="ALO DOCTOR"
-            style={{ height: 34, minWidth: 140, width: 'auto', display: 'block' }}
+            style={{ height: 40, width: 'auto', display: 'block' }}
           />
           {hospId && <span className="alo-brand-tenant-pill">{tenantName}</span>}
         </Link>

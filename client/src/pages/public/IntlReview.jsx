@@ -63,7 +63,7 @@ export default function IntlReview() {
   const header = (
     <div className="alo-public-header">
       <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-        <img src="/brand/alo-doctor-logo-color-no-slogan.svg" alt="ALO DOCTOR" style={{ height: 34, minWidth: 140, width: 'auto', display: 'block' }} />
+        <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" style={{ height: 40, width: 'auto', display: 'block' }} />
         <span className="alo-brand-tenant-pill">INTERNATIONAL SPECIALIST PORTAL</span>
       </div>
       <button type="button" className="btn" onClick={toggle}>{t('language')}</button>

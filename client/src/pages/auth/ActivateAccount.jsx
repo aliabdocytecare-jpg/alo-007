@@ -90,7 +90,7 @@ export default function ActivateAccount() {
       <div className="alo-login-banner" />
       <div className="alo-login-container">
         <header className="alo-login-header">
-          <img src="/brand/alo-doctor-logo-color.svg" alt="ALO DOCTOR" className="alo-login-logo" />
+          <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" className="alo-login-logo" />
           <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
         </header>
 

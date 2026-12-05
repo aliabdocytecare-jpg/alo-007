@@ -7,7 +7,7 @@ import { useI18n } from '../lib/i18n';
 import { Msg, Field, PasswordInput, Spinner } from '../components/ui';
 
 // Easy 1-line switch once client confirms slogan vs no-slogan logo variant:
-const BRAND_LOGO_SRC = '/brand/alo-doctor-logo-color.svg';
+const BRAND_LOGO_SRC = '/brand/alo-doctor-new-logo.svg';
 
 export default function Login() {
   const { t, toggle } = useI18n();
