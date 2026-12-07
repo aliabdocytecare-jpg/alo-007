@@ -324,8 +324,8 @@ body {
   max-width: 1260px;
 }
 
-.alo-brand-portal main.wrap button:not(.btn):not(.alo-link-btn):not(.alo-tab-btn),
-.alo-patient-portal main.wrap button:not(.btn):not(.alo-link-btn):not(.alo-tab-btn),
+.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)),
+.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)),
 .alo-brand-portal .btn-primary {
   background: var(--alo-teal-dark, #037B7E);
   border-color: var(--alo-teal-dark, #037B7E);
@@ -335,8 +335,8 @@ body {
   font-weight: 500;
 }
 
-.alo-brand-portal main.wrap button:not(.btn):not(.alo-link-btn):hover:not(:disabled),
-.alo-patient-portal main.wrap button:not(.btn):not(.alo-link-btn):hover:not(:disabled) {
+.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)):hover:not(:disabled),
+.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)):hover:not(:disabled) {
   background: var(--alo-deep-blue, #00457B);
   border-color: var(--alo-deep-blue, #00457B);
 }
