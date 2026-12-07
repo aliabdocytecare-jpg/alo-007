@@ -508,3 +508,195 @@ body {
   padding-bottom: 10px;
   margin-bottom: 16px;
 }
+
+/* =========================================================
+   4. LEFT SIDEBAR + HAMBURGER LAYOUT (Staff / Nurse / Hospital / Admin)
+   ========================================================= */
+.alo-hamburger-btn {
+  background: var(--alo-white, #FFFFFF) !important;
+  color: var(--alo-navy, #062B62) !important;
+  border: 1px solid var(--alo-border, #D9E3EF) !important;
+  border-radius: var(--alo-radius-sm, 8px) !important;
+  padding: 6px 10px !important;
+  font-size: 1.1rem !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alo-hamburger-btn:hover {
+  background: var(--alo-ice, #EAF3FF) !important;
+  border-color: var(--alo-teal-dark, #037B7E) !important;
+}
+
+.alo-sidebar-shell {
+  display: flex;
+  min-height: calc(100vh - 64px);
+  position: relative;
+}
+
+.alo-sidebar {
+  width: 256px;
+  flex-shrink: 0;
+  background: var(--alo-white, #FFFFFF);
+  border-inline-end: 1px solid var(--alo-border, #D9E3EF);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: width 0.2s ease, transform 0.2s ease;
+}
+
+.alo-sidebar.is-collapsed {
+  display: none;
+}
+
+.alo-sidebar-group-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--alo-text-muted, #6B7A90);
+  padding: 0 10px;
+  margin-bottom: 6px;
+}
+
+.alo-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alo-sidebar-item {
+  width: 100%;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--alo-radius-sm, 8px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--alo-navy, #062B62);
+  font-size: 0.88rem;
+  font-weight: 500;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.alo-sidebar-item:hover {
+  background: var(--alo-ice, #EAF3FF);
+  color: var(--alo-teal-dark, #037B7E);
+}
+
+.alo-sidebar-item.active {
+  background: var(--alo-teal-dark, #037B7E);
+  color: var(--alo-white, #FFFFFF);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(3, 123, 126, 0.22);
+}
+
+.alo-sidebar-main {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px 32px;
+}
+
+.alo-sidebar-main main.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.alo-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .alo-sidebar {
+    position: fixed;
+    top: 60px;
+    bottom: 0;
+    inset-inline-start: 0;
+    z-index: 1100;
+    box-shadow: 4px 0 24px rgba(6, 43, 98, 0.15);
+    overflow-y: auto;
+  }
+
+  .alo-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 60px 0 0 0;
+    background: rgba(6, 43, 98, 0.35);
+    z-index: 1090;
+  }
+}
+
+/* =========================================================
+   5. WIZARD / STEPPER BAR (Patient Booking & Nurse 4-Tab Desk)
+   ========================================================= */
+.alo-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 14px 0 18px;
+}
+
+@media (max-width: 640px) {
+  .alo-wizard-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.alo-wizard-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--alo-radius-md, 12px);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-text-2, #4A5B73);
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: start;
+  transition: all 0.15s ease;
+}
+
+.alo-wizard-step.is-active {
+  background: var(--alo-teal-dark, #037B7E);
+  border-color: var(--alo-teal-dark, #037B7E);
+  color: var(--alo-white, #FFFFFF);
+  font-weight: 600;
+}
+
+.alo-wizard-step.is-done {
+  border-color: #16a34a;
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+.alo-wizard-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(6, 43, 98, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.alo-wizard-step.is-active .alo-wizard-num {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+

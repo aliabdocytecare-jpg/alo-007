@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
+import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, StatusBadge, ActionButton } from '../../components/ui';
 
 export default function HospitalDashboard() {
@@ -329,6 +330,15 @@ export default function HospitalDashboard() {
     return name.includes(q) || mrn.includes(q) || num.includes(q) || code.includes(q);
   };
 
+  const hospSidebarItems = [
+    allowedTabs.includes('reception') && { key: 'reception', label: t('hospitalReception') },
+    allowedTabs.includes('doctor') && { key: 'doctor', label: t('hospitalDoctor') },
+    allowedTabs.includes('lab') && { key: 'lab', label: t('hospitalLab') },
+    allowedTabs.includes('pharmacy') && { key: 'pharmacy', label: t('hospitalPharmacy') },
+    allowedTabs.includes('hospital_admin') && { key: 'hospital_admin', label: t('hospitalAdmin') },
+  ].filter(Boolean);
+  useRegisterSidebar(session?.tenant?.name || t('hospitalClinic'), hospSidebarItems, tab, setTab);
+
   return (
     <div className="wrap">
       <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
@@ -343,16 +353,7 @@ export default function HospitalDashboard() {
         <button onClick={reloadData}>{t('refresh')}</button>
       </div>
 
-      {/* Role Navigation Tabs (DEC-066: isolated by staff role) */}
-      {allowedTabs.length > 1 && (
-        <div className="tabs" style={{ marginTop: 16 }}>
-          {allowedTabs.includes('reception') && <button className={tab === 'reception' ? 'active' : ''} onClick={() => setTab('reception')}>{t('hospitalReception')}</button>}
-          {allowedTabs.includes('doctor') && <button className={tab === 'doctor' ? 'active' : ''} onClick={() => setTab('doctor')}>{t('hospitalDoctor')}</button>}
-          {allowedTabs.includes('lab') && <button className={tab === 'lab' ? 'active' : ''} onClick={() => setTab('lab')}>{t('hospitalLab')}</button>}
-          {allowedTabs.includes('pharmacy') && <button className={tab === 'pharmacy' ? 'active' : ''} onClick={() => setTab('pharmacy')}>{t('hospitalPharmacy')}</button>}
-          {allowedTabs.includes('hospital_admin') && <button className={tab === 'hospital_admin' ? 'active' : ''} onClick={() => setTab('hospital_admin')}>{t('hospitalAdmin')}</button>}
-        </div>
-      )}
+      {/* Role Navigation moved to Left Sidebar */}
 
       <Msg err={err} ok={ok} />
 

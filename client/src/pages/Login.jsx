@@ -1,6 +1,6 @@
 // US-PAT-001/002 (patient OTP) + F-AUTH-03 (staff). Mock hint shown when enabled.
-import { useState } from 'react';
-import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, Navigate, useSearchParams, Link } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useI18n } from '../lib/i18n';
@@ -15,8 +15,15 @@ export default function Login() {
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectPath = searchParams.get('redirect');
-  const initialTab = searchParams.get('tab');
-  const [tab, setTab] = useState(['patient', 'staff', 'hospital'].includes(initialTab) ? initialTab : 'patient');
+  const portalParam = searchParams.get('portal') || searchParams.get('tab');
+  const initialTab = ['patient', 'staff', 'hospital'].includes(portalParam) ? portalParam : 'patient';
+  const [tab, setTab] = useState(initialTab);
+  useEffect(() => {
+    if (['patient', 'staff', 'hospital'].includes(portalParam)) {
+      setTab(portalParam);
+      setErr('');
+    }
+  }, [portalParam]);
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -278,18 +285,31 @@ export default function Login() {
     nav('/hospital', { replace: true });
   };
 
+  const portalBadgeText = tab === 'hospital'
+    ? t('hospitalClinic')
+    : tab === 'staff'
+      ? t('staffLogin')
+      : t('patientLogin');
+
   return (
     <div className="alo-login-shell">
       <div className="alo-login-banner" />
       <div className="alo-login-container">
         <header className="alo-login-header">
-          <img src={BRAND_LOGO_SRC} alt="ALO DOCTOR" className="alo-login-logo" />
-          <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+          <Link to="/" style={{ display: 'inline-block' }}>
+            <img src={BRAND_LOGO_SRC} alt="ALO DOCTOR" className="alo-login-logo" />
+          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Link to="/" className="alo-login-lang-btn" style={{ textDecoration: 'none' }}>
+              ← {t('home')}
+            </Link>
+            <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+          </div>
         </header>
-        <div className="alo-login-tabs">
-          <button type="button" className={`alo-login-tab ${tab === 'patient' ? 'active' : ''}`} onClick={() => { setTab('patient'); setErr(''); setForgotMode(false); setPatientMode('phone'); setIsResetFlow(false); setPatientPassword(''); setNewPassword(''); setConfirmPassword(''); }}>{t('patientLogin')}</button>
-          <button type="button" className={`alo-login-tab ${tab === 'staff' ? 'active' : ''}`} onClick={() => { setTab('staff'); setErr(''); setForgotMode(false); }}>{t('staffLogin')}</button>
-          <button type="button" className={`alo-login-tab ${tab === 'hospital' ? 'active' : ''}`} onClick={() => { setTab('hospital'); setErr(''); setHospMode('phone'); setHospResetFlow(false); setHospPassword(''); setHospNewPassword(''); setHospConfirmPassword(''); }}>{t('hospitalClinic')}</button>
+        <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span className="alo-brand-tenant-pill" style={{ fontSize: '0.88rem', padding: '4px 12px' }}>
+            {portalBadgeText}
+          </span>
         </div>
         <Msg err={err} />
         {tab === 'hospital' && (

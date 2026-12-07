@@ -117,6 +117,7 @@ export default function Home() {
 
   const [cases, setCases] = useState([]);
   const [search, setSearch] = useState('');
+  const [comingSoonCard, setComingSoonCard] = useState(null);
   const [showNurseModal, setShowNurseModal] = useState(false);
   const [enquiry, setEnquiry] = useState({
     full_name: session?.profile?.full_name || '',
@@ -150,7 +151,10 @@ export default function Home() {
   );
 
   const handleCardClick = (card) => {
-    if (!card.active) return;
+    if (!card.active) {
+      setComingSoonCard(card);
+      return;
+    }
     if (card.isNurseEnquiry) {
       setEnquiryErr('');
       setEnquiryDone(null);
@@ -160,7 +164,7 @@ export default function Home() {
     if (session?.kind === 'patient') {
       nav(card.target);
     } else {
-      nav(card.loginUrl || `/login?redirect=${encodeURIComponent(card.target)}`);
+      nav(`/login?portal=patient&redirect=${encodeURIComponent(card.target)}`);
     }
   };
 
@@ -201,9 +205,17 @@ export default function Home() {
                 </button>
               </>
             ) : (
-              <Link className="alo-landing-pill alo-landing-pill-solid" to="/login">
-                {isAr ? 'تسجيل الدخول' : 'Sign In'}
-              </Link>
+              <>
+                <Link className="alo-landing-pill alo-landing-pill-solid" to="/login?portal=patient">
+                  {isAr ? 'دخول المريض' : 'Patient Login'}
+                </Link>
+                <Link className="alo-landing-pill" to="/login?portal=hospital">
+                  {isAr ? 'دخول المستشفى' : 'Hospital Login'}
+                </Link>
+                <Link className="alo-landing-pill" to="/login?portal=staff">
+                  {isAr ? 'دخول طاقم ألو' : 'ALO Staff'}
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -218,6 +230,29 @@ export default function Home() {
         </p>
 
         <div className="alo-landing-search-wrap">
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+            <button
+              type="button"
+              className="alo-landing-pill alo-landing-pill-solid"
+              onClick={() => handleCardClick(SERVICE_CARDS[0])}
+            >
+              💻 {isAr ? 'عن بعد (أونلاين)' : 'Remote (Online)'}
+            </button>
+            <button
+              type="button"
+              className="alo-landing-pill"
+              onClick={() => handleCardClick(SERVICE_CARDS[1])}
+            >
+              🌍 {isAr ? 'رأي طبي دولي' : 'Medical Opinion'}
+            </button>
+            <button
+              type="button"
+              className="alo-landing-pill"
+              onClick={() => setComingSoonCard({ title: 'Home Healthcare', titleAr: 'الرعاية المنزلية', desc: 'Home visits, lab sample collection, and nursing at home.', descAr: 'زيارات منزلية وسحب عينات وتمريض في المنزل.' })}
+            >
+              🏠 {isAr ? 'في المنزل' : 'At Home'}
+            </button>
+          </div>
           <span className="alo-landing-search-icon">🔍</span>
           <input
             type="text"
@@ -251,7 +286,6 @@ export default function Home() {
 
         <div className="alo-landing-grid">
           {visibleCards.map(card => {
-            const disabled = !card.active;
             const isLoggedInPatient = session?.kind === 'patient';
             const cardTitle = card.id === 'doctor-services' && isLoggedInPatient
               ? (isAr ? 'الاستشارة عبر الإنترنت' : 'Online Consultation')
@@ -263,9 +297,8 @@ export default function Home() {
               <button
                 key={card.id}
                 type="button"
-                disabled={disabled}
                 onClick={() => handleCardClick(card)}
-                className={`alo-service-card ${disabled ? 'is-disabled' : 'is-active'}`}
+                className="alo-service-card is-active"
               >
                 <div className="alo-service-card-top">
                   <span
@@ -274,11 +307,6 @@ export default function Home() {
                   >
                     {card.icon}
                   </span>
-                  {disabled && (
-                    <span className="alo-coming-soon-badge">
-                      {isAr ? 'قريبًا' : 'Coming Soon'}
-                    </span>
-                  )}
                 </div>
                 <h2 className="alo-service-title">{cardTitle}</h2>
                 <p className="alo-service-desc">{cardDesc}</p>
@@ -306,6 +334,44 @@ export default function Home() {
           <span>{isAr ? 'الحساب' : 'Profile'}</span>
         </Link>
       </nav>
+
+      {comingSoonCard && (
+        <div className="alo-modal-backdrop" onClick={() => setComingSoonCard(null)}>
+          <div className="alo-modal-card" onClick={e => e.stopPropagation()} style={{ textAlign: 'center', maxWidth: 420 }}>
+            <div style={{ fontSize: 36, marginBottom: 8 }}>{comingSoonCard.icon || '🩺'}</div>
+            <span className="badge" style={{ marginBottom: 8, display: 'inline-block' }}>
+              {isAr ? 'قريبًا' : 'Coming Soon'}
+            </span>
+            <h2 style={{ margin: '6px 0', border: 'none', color: '#062B62' }}>
+              {isAr ? comingSoonCard.titleAr : comingSoonCard.title}
+            </h2>
+            <p className="muted" style={{ fontSize: 13, marginBottom: 16 }}>
+              {isAr
+                ? `${comingSoonCard.descAr} — نعمل على تفعيل هذه الخدمة قريبًا. يمكنك حجز استشارة أو التحدث مع الممرضة الآن.`
+                : `${comingSoonCard.desc} — This service is launching soon. Meanwhile, you can book an Online Consultation or talk to our Nurse.`}
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="alo-landing-btn-teal"
+                onClick={() => { setComingSoonCard(null); handleCardClick(SERVICE_CARDS[0]); }}
+              >
+                {isAr ? 'احجز استشارة الآن' : 'Book Online Consultation'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => { setComingSoonCard(null); handleCardClick(SERVICE_CARDS[5]); }}
+              >
+                {isAr ? 'تحدث مع الممرضة' : 'Talk to Nurse'}
+              </button>
+              <button type="button" className="btn" onClick={() => setComingSoonCard(null)}>
+                {isAr ? 'إغلاق' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showNurseModal && (
         <div className="alo-modal-backdrop" onClick={() => setShowNurseModal(false)}>

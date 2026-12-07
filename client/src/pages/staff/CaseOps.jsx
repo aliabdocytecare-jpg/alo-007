@@ -21,7 +21,7 @@ function useAction(reload) {
 }
 
 function NurseDesk({ c, reload }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [state, run] = useAction(reload);
   const [directory, setDirectory] = useState([]);
   const [staffId, setStaffId] = useState('');
@@ -38,6 +38,11 @@ function NurseDesk({ c, reload }) {
   const [generatedLink, setGeneratedLink] = useState('');
   const [intlConsultants, setIntlConsultants] = useState([]);
   const [manualSpec, setManualSpec] = useState(false);
+  const [deskTab, setDeskTab] = useState(() => {
+    if (['REPORT_SUBMITTED', 'COMPLETED', 'FOLLOW_UP'].includes(c.status)) return 4;
+    if (c.payment_confirmed || c.intake_completed || ['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED', 'UNDER_MEDICAL_REVIEW', 'APPOINTMENT_SCHEDULED', 'IN_PROGRESS'].includes(c.status)) return 3;
+    return 1;
+  });
 
   // De-identification, Translation & 3 Compulsory Questions state
   const [deidConsent, setDeidConsent] = useState(Boolean(c.history?.deidentified_consent));
@@ -164,19 +169,37 @@ function NurseDesk({ c, reload }) {
 
   return (
     <section className="box">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <h2 style={{ margin: 0 }}>{t('nurseDeskTitle')}</h2>
+        <span className="badge" style={{ background: deidConsent && allQuestionsFilled ? '#dcfce7' : '#fef3c7', color: deidConsent && allQuestionsFilled ? '#166534' : '#92400e', padding: '4px 10px', borderRadius: '6px', fontSize: '0.8rem' }}>
+          {deidConsent && allQuestionsFilled ? t('readyForConsultant') : t('actionRequired')}
+        </span>
       </div>
       <ActionMsg state={state} />
 
-      {/* De-Identification, Document Re-Upload, Translation & 3 Compulsory Questions */}
-      <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>{t('nursePrepTitle')}</h3>
-          <span className="badge" style={{ background: deidConsent && allQuestionsFilled ? '#dcfce7' : '#fef3c7', color: deidConsent && allQuestionsFilled ? '#166534' : '#92400e', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem' }}>
-            {deidConsent && allQuestionsFilled ? t('readyForConsultant') : t('actionRequired')}
-          </span>
-        </div>
+      <div className="alo-wizard-steps">
+        {[
+          { num: 1, label: lang === 'ar' ? 'المستندات وإخفاء الهوية' : 'Docs & De-ID' },
+          { num: 2, label: lang === 'ar' ? 'الترجمة و٣ أسئلة' : 'Translation & 3 Qs' },
+          { num: 3, label: lang === 'ar' ? 'الدفع والإسناد والرابط' : 'Payment & Assign' },
+          { num: 4, label: lang === 'ar' ? 'التقرير والإصدار' : 'Report & Release' },
+        ].map(tb => (
+          <button
+            key={tb.num}
+            type="button"
+            className={`alo-wizard-step ${deskTab === tb.num ? 'is-active' : ''}`}
+            onClick={() => setDeskTab(tb.num)}
+          >
+            <span className="alo-wizard-num">{tb.num}</span>
+            <span>{tb.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: Documents & De-Identification */}
+      {deskTab === 1 && (
+        <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem', color: '#0f172a' }}>{t('nursePrepTitle')}</h3>
 
         {/* 1. Patient Documents Download & De-Identified Re-Upload */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
@@ -251,7 +274,15 @@ function NurseDesk({ c, reload }) {
             </div>
           </div>
         )}
+          <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
+            <button type="button" onClick={() => setDeskTab(2)}>{lang === 'ar' ? 'التالي: الترجمة ←' : 'Next: Translation & 3 Qs →'}</button>
+          </div>
+        </div>
+      )}
 
+      {/* TAB 2: Translation & 3 Compulsory Questions */}
+      {deskTab === 2 && (
+        <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
         {/* 2. Arabic -> English Translation for International Consultant */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
           <strong style={{ fontSize: '0.9rem' }}>{t('bilingualTransTitle')}</strong>
@@ -316,19 +347,27 @@ function NurseDesk({ c, reload }) {
           </label>
         </div>
 
-        {!readOnlyIntake && (
-          <div className="row" style={{ marginTop: 10 }}>
-            <ActionButton
-              okText="Nurse review completed!"
-              onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); setTimeout(reload, 850); }}
-              style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
-            >
-              {t('completeNursePrep')}
-            </ActionButton>
+        <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" className="btn" onClick={() => setDeskTab(1)}>{lang === 'ar' ? '→ السابق' : '← Back'}</button>
+          <div className="row" style={{ gap: 8 }}>
+            {!readOnlyIntake && (
+              <ActionButton
+                okText="Nurse review completed!"
+                onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); setTimeout(reload, 850); }}
+                style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
+              >
+                {t('completeNursePrep')}
+              </ActionButton>
+            )}
+            <button type="button" onClick={() => setDeskTab(3)}>{lang === 'ar' ? 'التالي: الإسناد ←' : 'Next: Payment & Assign →'}</button>
           </div>
-        )}
+        </div>
       </div>
+      )}
 
+      {/* TAB 3: Payment, Assignment & Magic Link */}
+      {deskTab === 3 && (
+        <div>
       {/* Case Progression & Actions */}
       <div style={{ background: '#f8f8f8', borderLeft: '4px solid #0284c7', padding: '10px 14px', marginBottom: 12, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
@@ -693,7 +732,22 @@ function NurseDesk({ c, reload }) {
           </ActionButton>
         </div>
       )}
+      {!['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status) && (
+        <div style={{ marginTop: 12 }}>
+          <div className="row" style={{ marginTop: 8 }}>
+            <input style={{ maxWidth: 280 }} placeholder={t('cancelReason')} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
+            <ActionButton disabled={!cancelReason.trim()} okText="Cancelled" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.post(`/cases/${c.id}/cancel`, { reason: cancelReason }); reload(); }}>
+              {t('cancelCase')}
+            </ActionButton>
+          </div>
+        </div>
+      )}
+        </div>
+      )}
 
+      {/* TAB 4: Report Preview & Final Release to Patient */}
+      {deskTab === 4 && (
+        <div>
       {/* Report Preview & Final Release to Patient */}
       {(c.status === 'REPORT_SUBMITTED' || (reportText && !['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status))) && (
         <div style={{ marginTop: 14, border: '2px solid #16a34a', borderRadius: '8px', padding: 14, background: '#f0fdf4' }}>
@@ -778,14 +832,13 @@ function NurseDesk({ c, reload }) {
         </div>
       )}
 
-      {!['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status) && (
-        <div style={{ marginTop: 12 }}>
-          <div className="row" style={{ marginTop: 8 }}>
-            <input style={{ maxWidth: 280 }} placeholder={t('cancelReason')} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
-            <ActionButton disabled={!cancelReason.trim()} okText="Cancelled" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.post(`/cases/${c.id}/cancel`, { reason: cancelReason }); reload(); }}>
-              {t('cancelCase')}
-            </ActionButton>
-          </div>
+      {!(c.status === 'REPORT_SUBMITTED' || (reportText && !['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status)) || ['COMPLETED', 'FOLLOW_UP'].includes(c.status)) && (
+        <div className="box" style={{ textAlign: 'center', padding: 24 }}>
+          <p className="muted" style={{ margin: 0 }}>
+            {lang === 'ar' ? 'التقرير الطبي قيد الانتظار — سيظهر هنا بمجرد إرسال الاستشاري رأيه الطبي.' : 'No specialist report submitted yet. It will appear here once the specialist submits their opinion.'}
+          </p>
+        </div>
+      )}
         </div>
       )}
     </section>

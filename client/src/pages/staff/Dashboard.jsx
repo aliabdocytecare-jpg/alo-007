@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { api, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
+import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, StatusBadge, useAsync } from '../../components/ui';
 
 const isOverdue = c => c.sla_due_at && new Date(c.sla_due_at) < new Date() && !['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status);
@@ -18,6 +19,14 @@ const isToday = d => d && new Date(d).toDateString() === new Date().toDateString
 function CaseTable({ rows }) {
   const { t } = useI18n();
   if (!rows.length) return <p className="muted">{t('noItems')}</p>;
+  const nurseQueueItems = ['nurse', 'coordinator'].includes(role) && data ? [
+    { key: 'action', label: `⚡ ${t('needsMyAction')}`, count: needsAction.length },
+    { key: 'doctor', label: `👨‍⚕️ ${t('withDoctor')}`, count: withDoctor.length },
+    { key: 'patient', label: `⏳ ${t('waitingOnPatient')}`, count: withPatient.length },
+    { key: 'all', label: `📁 ${t('allCases')}`, count: rows.length },
+  ] : [];
+  useRegisterSidebar(t('nurseWorkflowQueues'), nurseQueueItems, coordTab, setCoordTab);
+
   return (
     <div className="alo-table-wrap">
       <table>
@@ -102,6 +111,14 @@ export default function StaffDashboard() {
       : coordTab === 'patient'
         ? withPatient
         : rows;
+
+  const nurseQueueItems = ['nurse', 'coordinator'].includes(role) && data ? [
+    { key: 'action', label: `⚡ ${t('needsMyAction')}`, count: needsAction.length },
+    { key: 'doctor', label: `👨‍⚕️ ${t('withDoctor')}`, count: withDoctor.length },
+    { key: 'patient', label: `⏳ ${t('waitingOnPatient')}`, count: withPatient.length },
+    { key: 'all', label: `📁 ${t('allCases')}`, count: rows.length },
+  ] : [];
+  useRegisterSidebar(t('nurseWorkflowQueues'), nurseQueueItems, coordTab, setCoordTab);
 
   return (
     <div>

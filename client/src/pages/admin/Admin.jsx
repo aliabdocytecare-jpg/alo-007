@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, PasswordInput, ActionButton, useAsync } from '../../components/ui';
 
 function StaffTab() {
@@ -1309,12 +1310,12 @@ export default function Admin() {
     ['whatsapp', 'whatsapp'],
     ['audit', 'auditLog']
   ];
+  const sidebarItems = tabs.map(([key, label]) => ({ key, label: t(label) }));
+  useRegisterSidebar(t('admin'), sidebarItems, tab, setTab);
+
   return (
     <div>
       <h1>{t('admin')}</h1>
-      <div className="tabs">
-        {tabs.map(([key, label]) => <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{t(label)}</button>)}
-      </div>
       {tab === 'staff' && <StaffTab />}
       {tab === 'patients' && <PatientsTab />}
       {tab === 'cases' && <CasesTab />}

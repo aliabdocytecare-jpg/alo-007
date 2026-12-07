@@ -38,6 +38,7 @@ export default function Book() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
+  const [step, setStep] = useState(1);
 
   useEffect(() => {
     api.get('/catalog').then(r => setCatalog(r.data)).catch(e => setErr(errMsg(e)));
@@ -111,184 +112,262 @@ export default function Book() {
   }
 
   const title = type === 'CONSULTATION' ? t('bookFlow') : type === 'GMO' ? t('gmoFlow') : t('serviceFlow');
+  const isAr = lang === 'ar';
+
+  const wizardSteps = [
+    { num: 1, label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
+    { num: 2, label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
+    { num: 3, label: isAr ? 'رفع الملفات' : 'Upload Files' },
+    { num: 4, label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
+  ];
+
+  const goNext = () => {
+    setErr('');
+    if (step === 1) {
+      if (!reason.trim()) return setErr(isAr ? 'يرجى إدخال السبب أو الأعراض أولاً' : 'Please enter your symptoms / reason first.');
+      if (type === 'GMO' && !purpose) return setErr(isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.');
+    }
+    if (step === 2 && type === 'SERVICE' && !serviceCode) {
+      return setErr(t('selectService'));
+    }
+    setStep(s => Math.min(4, s + 1));
+  };
 
   return (
     <div>
       <h1>{title}{parent ? ` — ${t('parentCase')}: ${parent.case_number}` : ''}</h1>
       <Msg err={err} />
-      <section className="box">
-        <h2>{t('patientInfo')} ({t('profile')})</h2>
-        <p className="muted">{p.full_name} · {p.phone} · {p.dob || '—'} · {p.gender === 'FEMALE' ? t('female') : p.gender === 'MALE' ? t('male') : '—'} · {p.nationality || '—'}</p>
-      </section>
 
-      <section className="box">
-        {type === 'CONSULTATION' && (
-          <>
-            <Field label={t('consultationType')}>
-              <select value={subtype} onChange={e => setSubtype(e.target.value)}>
-                <option value="ONLINE">{t('online')}</option>
-                <option value="IN_PERSON" disabled>{t('inPerson')} ({t('comingSoon')})</option>
-                {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
-              </select>
-            </Field>
-            <Field label={t('specialty')}>
-              <select value={specialty} onChange={e => { setSpecialty(e.target.value); setDoctorId(''); }}>
-                <option value="">{t('selectSpecialty')}</option>
-                {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{lang === 'ar' && s.name_ar ? s.name_ar : s.name_en}</option>)}
-              </select>
-            </Field>
-            <Field label={t('doctor')}>
-              <select value={doctorId} onChange={e => setDoctorId(e.target.value)}>
-                <option value="">{t('selectDoctor')}</option>
-                {doctors.map(d => {
-                  const sameName = doctors.filter(x => x.full_name === d.full_name).length > 1;
-                  return <option key={d.id} value={d.id}>{d.full_name} — {d.specialty}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
-                })}
-              </select>
-            </Field>
-            {!doctors.length && specialty && <p className="muted">{t('noDoctor')}</p>}
-            <Field label={t('appointmentTime')}>
-              <input type="datetime-local" value={preferred} onChange={e => setPreferred(e.target.value)} />
-            </Field>
-          </>
-        )}
+      <div className="alo-wizard-steps">
+        {wizardSteps.map(ws => (
+          <button
+            key={ws.num}
+            type="button"
+            className={`alo-wizard-step ${step === ws.num ? 'is-active' : step > ws.num ? 'is-done' : ''}`}
+            onClick={() => { if (ws.num <= step || (step === 1 && reason.trim())) { setErr(''); setStep(ws.num); } }}
+          >
+            <span className="alo-wizard-num">{step > ws.num ? '✓' : ws.num}</span>
+            <span>{ws.label}</span>
+          </button>
+        ))}
+      </div>
 
-        {type === 'GMO' && (
-          <>
-            <Field label={t('specialty')}>
-              <select value={specialty} onChange={e => setSpecialty(e.target.value)}>
-                <option value="">{t('selectSpecialty')}</option>
-                {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{lang === 'ar' && s.name_ar ? s.name_ar : s.name_en}</option>)}
-              </select>
-            </Field>
+      {/* STEP 1: Symptoms & Reason */}
+      {step === 1 && (
+        <section className="box">
+          <h2>1. {isAr ? 'الأعراض والسبب والتاريخ المرضي' : 'Symptoms, Reason & Medical History'}</h2>
+          {type === 'GMO' && (
             <Field label={t('purpose')}>
               <select value={purpose} onChange={e => setPurpose(e.target.value)}>
                 <option value="">—</option>
                 {PURPOSES.map(([val, key]) => <option key={val} value={val}>{t(key)}</option>)}
               </select>
             </Field>
-          </>
-        )}
+          )}
+          <Field label={`${t('reason')} *`}>
+            <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder={isAr ? 'اشرح الأعراض أو سبب الاستشارة...' : 'Describe your symptoms or reason for consultation...'} />
+          </Field>
+          {type !== 'SERVICE' && (
+            <>
+              <h3>{t('historyTitle')}</h3>
+              <div className="grid2">
+                <Field label={t('symptoms')}><input value={history.symptoms} onChange={e => setHistory({ ...history, symptoms: e.target.value })} /></Field>
+                <Field label={t('medications')}><input value={history.medications} onChange={e => setHistory({ ...history, medications: e.target.value })} /></Field>
+                <Field label={t('allergies')}><input value={history.allergies} onChange={e => setHistory({ ...history, allergies: e.target.value })} /></Field>
+                <Field label={t('diagnosis')}><input value={history.diagnosis} onChange={e => setHistory({ ...history, diagnosis: e.target.value })} /></Field>
+              </div>
+            </>
+          )}
+          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+            <Link className="btn" to="/">{t('cancel')}</Link>
+            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
+          </div>
+        </section>
+      )}
 
-        {type === 'SERVICE' && (
-          <>
-            {!liveServices.length && (
-              <p style={{ color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 12px', borderRadius: 6 }}>
-                {lang === 'ar' ? 'جميع الخدمات قيد التجهيز (قريباً).' : 'All services are currently Coming Soon and cannot be booked yet.'}
-              </p>
-            )}
-            <Field label={t('selectService')}>
-              <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
-                <option value="">— {t('comingSoon')} —</option>
-                {(catalog?.services || []).map(s => (
-                  <option key={s.id} value={s.code} disabled={!s.is_active}>
-                    {lang === 'ar' && s.name_ar ? s.name_ar : s.name_en}{!s.is_active ? ` (${t('comingSoon')})` : ''}
-                  </option>
-                ))}
+      {/* STEP 2: Doctor & Specialty */}
+      {step === 2 && (
+        <section className="box">
+          <h2>2. {isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor'}</h2>
+          {type === 'CONSULTATION' && (
+            <>
+              <Field label={t('consultationType')}>
+                <select value={subtype} onChange={e => setSubtype(e.target.value)}>
+                  <option value="ONLINE">{t('online')}</option>
+                  <option value="IN_PERSON" disabled>{t('inPerson')} ({t('comingSoon')})</option>
+                  {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
+                </select>
+              </Field>
+              <Field label={t('specialty')}>
+                <select value={specialty} onChange={e => { setSpecialty(e.target.value); setDoctorId(''); }}>
+                  <option value="">{t('selectSpecialty')}</option>
+                  {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{isAr && s.name_ar ? s.name_ar : s.name_en}</option>)}
+                </select>
+              </Field>
+              <Field label={t('doctor')}>
+                <select value={doctorId} onChange={e => setDoctorId(e.target.value)}>
+                  <option value="">{t('selectDoctor')}</option>
+                  {doctors.map(d => {
+                    const sameName = doctors.filter(x => x.full_name === d.full_name).length > 1;
+                    return <option key={d.id} value={d.id}>{d.full_name} — {d.specialty}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
+                  })}
+                </select>
+              </Field>
+              {!doctors.length && specialty && <p className="muted">{t('noDoctor')}</p>}
+              <Field label={t('appointmentTime')}>
+                <input type="datetime-local" value={preferred} onChange={e => setPreferred(e.target.value)} />
+              </Field>
+            </>
+          )}
+
+          {type === 'GMO' && (
+            <Field label={t('specialty')}>
+              <select value={specialty} onChange={e => setSpecialty(e.target.value)}>
+                <option value="">{t('selectSpecialty')}</option>
+                {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{isAr && s.name_ar ? s.name_ar : s.name_en}</option>)}
               </select>
             </Field>
-          </>
-        )}
+          )}
 
-        <Field label={t('reason')}>
-          <textarea value={reason} onChange={e => setReason(e.target.value)} />
-        </Field>
+          {type === 'SERVICE' && (
+            <>
+              {!liveServices.length && (
+                <p style={{ color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 12px', borderRadius: 6 }}>
+                  {isAr ? 'جميع الخدمات قيد التجهيز (قريباً).' : 'All services are currently Coming Soon and cannot be booked yet.'}
+                </p>
+              )}
+              <Field label={t('selectService')}>
+                <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
+                  <option value="">— {t('comingSoon')} —</option>
+                  {(catalog?.services || []).map(s => (
+                    <option key={s.id} value={s.code} disabled={!s.is_active}>
+                      {isAr && s.name_ar ? s.name_ar : s.name_en}{!s.is_active ? ` (${t('comingSoon')})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
 
-        {type !== 'SERVICE' && (
-          <>
-            <h2>{t('historyTitle')}</h2>
-            <div className="grid2">
-              <Field label={t('symptoms')}><input value={history.symptoms} onChange={e => setHistory({ ...history, symptoms: e.target.value })} /></Field>
-              <Field label={t('medications')}><input value={history.medications} onChange={e => setHistory({ ...history, medications: e.target.value })} /></Field>
-              <Field label={t('allergies')}><input value={history.allergies} onChange={e => setHistory({ ...history, allergies: e.target.value })} /></Field>
-              <Field label={t('diagnosis')}><input value={history.diagnosis} onChange={e => setHistory({ ...history, diagnosis: e.target.value })} /></Field>
-            </div>
-          </>
-        )}
+          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+            <button type="button" className="btn" onClick={() => setStep(1)}>{isAr ? '→ السابق' : '← Back'}</button>
+            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
+          </div>
+        </section>
+      )}
 
-        <h2>{type === 'GMO' ? t('files') : t('optionalFiles')}</h2>
-        <input id="book-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
-          onChange={e => setFiles(Array.from(e.target.files || []))} />
-        <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
-        <span className="muted"> {files.length ? '' : t('noFileChosen')}</span>
-        {files.length > 0 && (
-          <table>
-            <tbody>
-              {files.map((f, i) => (
-                <tr key={i}><td>{f.name}</td><td>{Math.round(f.size / 1024)} KB</td>
-                  <td><button onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></td></tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      {/* STEP 3: Upload Medical Files */}
+      {step === 3 && (
+        <section className="box">
+          <h2>3. {type === 'GMO' ? t('files') : t('optionalFiles')}</h2>
+          <p className="muted" style={{ fontSize: '0.86rem' }}>
+            {isAr ? 'ارفع التقارير الطبية أو التحاليل أو الأشعة (PDF, JPG, PNG, DOCX).' : 'Attach your medical reports, lab results, or scans (PDF, JPG, PNG, DOCX).'}
+          </p>
+          <input id="book-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
+            onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files || [])])} />
+          <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
+          <span className="muted"> {files.length ? `${files.length} file(s)` : t('noFileChosen')}</span>
+          {files.length > 0 && (
+            <table style={{ marginTop: 10 }}>
+              <tbody>
+                {files.map((f, i) => (
+                  <tr key={i}>
+                    <td>{f.name}</td>
+                    <td>{Math.round(f.size / 1024)} KB</td>
+                    <td><button type="button" className="btn" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+            <button type="button" className="btn" onClick={() => setStep(2)}>{isAr ? '→ السابق' : '← Back'}</button>
+            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
+          </div>
+        </section>
+      )}
 
-        {type === 'GMO' && (
-          <label style={{ fontWeight: 400 }}>
-            <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {t('consent')}
-          </label>
-        )}
+      {/* STEP 4: Review & Final Submit */}
+      {step === 4 && (
+        <section className="box">
+          <h2>4. {t('reviewAndSubmit')}</h2>
+          <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: '0.9rem' }}>
+            <div><strong>{t('patientInfo')}:</strong> {p.full_name} · {p.phone}</div>
+            <div style={{ marginTop: 4 }}><strong>{t('specialty')}:</strong> {specialty || '—'}</div>
+            <div style={{ marginTop: 4 }}><strong>{t('reason')}:</strong> {reason}</div>
+            <div style={{ marginTop: 4 }}><strong>{t('documents')}:</strong> {files.length}</div>
+          </div>
 
-        {/* WP4: Emergency 997 Safety Gate */}
-        <div style={{ background: emergencyFlagged ? '#fef2f2' : '#f8fafc', border: `2px solid ${emergencyFlagged ? '#ef4444' : '#e2e8f0'}`, borderRadius: '8px', padding: '14px', marginTop: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <span style={{ fontSize: '1.6rem' }}>🚨</span>
-            <div style={{ flex: 1 }}>
-              <strong style={{ color: '#991b1b', display: 'block', fontSize: '0.98rem' }}>
-                {lang === 'ar' ? 'تنبيه السلامة الطبي — خدمات غير طارئة' : 'Clinical Safety Notice — Non-Emergent Services Only'}
-              </strong>
-              <p style={{ margin: '4px 0 8px', fontSize: '0.88rem', color: '#475569' }}>
-                {lang === 'ar'
-                  ? 'منصة ألو دكتور مخصصة للاستشارات المجدولة والآراء الطبية الثانية. إذا كنت أنت أو المريض تعاني من ألم حاد في الصدر، ضيق تنفس حاد، أعراض سكتة، أو نزيف شديد:'
-                  : 'AloDoc provides scheduled outpatient consultations and expert written opinions. If you or the patient are experiencing acute chest pain, severe shortness of breath, sudden stroke symptoms, or heavy bleeding:'}
-              </p>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <a
-                  href="tel:997"
-                  style={{
-                    background: '#dc2626',
-                    color: '#fff',
-                    padding: '6px 14px',
-                    borderRadius: '6px',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    fontSize: '0.9rem'
-                  }}
-                >
-                  📞 {lang === 'ar' ? 'اتصل بـ 997 (الهلال الأحمر)' : 'Call 997 Immediately'}
-                </a>
+          {type === 'GMO' && (
+            <label style={{ fontWeight: 400, marginBottom: 12 }}>
+              <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {t('consent')}
+            </label>
+          )}
+
+          {/* WP4: Emergency 997 Safety Gate */}
+          <div style={{ background: emergencyFlagged ? '#fef2f2' : '#f8fafc', border: `2px solid ${emergencyFlagged ? '#ef4444' : '#e2e8f0'}`, borderRadius: '8px', padding: '14px', marginTop: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <span style={{ fontSize: '1.6rem' }}>🚨</span>
+              <div style={{ flex: 1 }}>
+                <strong style={{ color: '#991b1b', display: 'block', fontSize: '0.98rem' }}>
+                  {isAr ? 'تنبيه السلامة الطبي — خدمات غير طارئة' : 'Clinical Safety Notice — Non-Emergent Services Only'}
+                </strong>
+                <p style={{ margin: '4px 0 8px', fontSize: '0.88rem', color: '#475569' }}>
+                  {isAr
+                    ? 'منصة ألو دكتور مخصصة للاستشارات المجدولة والآراء الطبية الثانية. إذا كنت أنت أو المريض تعاني من ألم حاد في الصدر، ضيق تنفس حاد، أعراض سكتة، أو نزيف شديد:'
+                    : 'AloDoc provides scheduled outpatient consultations and expert written opinions. If you or the patient are experiencing acute chest pain, severe shortness of breath, sudden stroke symptoms, or heavy bleeding:'}
+                </p>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <a
+                    href="tel:997"
+                    style={{
+                      background: '#dc2626',
+                      color: '#fff',
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      fontSize: '0.9rem'
+                    }}
+                  >
+                    📞 {isAr ? 'اتصل بـ 997 (الهلال الأحمر)' : 'Call 997 Immediately'}
+                  </a>
+                </div>
               </div>
             </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: '0.88rem', fontWeight: 600, color: '#991b1b', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={emergencyFlagged}
+                onChange={e => setEmergencyFlagged(e.target.checked)}
+              />
+              <span>
+                {isAr
+                  ? 'أعاني حالياً من حالة طبية طارئة حادة / ألم شديد'
+                  : 'I am experiencing an acute medical emergency / severe symptoms'}
+              </span>
+            </label>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: '0.88rem', fontWeight: 600, color: '#991b1b', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={emergencyFlagged}
-              onChange={e => setEmergencyFlagged(e.target.checked)}
-            />
-            <span>
-              {lang === 'ar'
-                ? 'أعاني حالياً من حالة طبية طارئة حادة / ألم شديد'
-                : 'I am experiencing an acute medical emergency / severe symptoms'}
-            </span>
-          </label>
-        </div>
 
-        {emergencyFlagged && (
-          <div style={{ background: '#7f1d1d', color: '#fff', padding: '14px', borderRadius: '8px', marginTop: 12, textAlign: 'center' }}>
-            <h3 style={{ margin: '0 0 6px', color: '#fef08a' }}>🛑 {lang === 'ar' ? 'تم إيقاف الحجز للحالات الطارئة' : 'BOOKING HALTED: Call 997 Immediately'}</h3>
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>
-              {lang === 'ar'
-                ? 'سلامتك هي أولويتنا. يرجى الاتصال بالإسعاف (997) أو التوجه فوراً لأقرب قسم طوارئ.'
-                : 'For your safety, booking is suspended. Please contact the Saudi Red Crescent (997) or go to the nearest emergency department right now.'}
-            </p>
+          {emergencyFlagged && (
+            <div style={{ background: '#7f1d1d', color: '#fff', padding: '14px', borderRadius: '8px', marginTop: 12, textAlign: 'center' }}>
+              <h3 style={{ margin: '0 0 6px', color: '#fef08a' }}>🛑 {isAr ? 'تم إيقاف الحجز للحالات الطارئة' : 'BOOKING HALTED: Call 997 Immediately'}</h3>
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>
+                {isAr
+                  ? 'سلامتك هي أولويتنا. يرجى الاتصال بالإسعاف (997) أو التوجه فوراً لأقرب قسم طوارئ.'
+                  : 'For your safety, booking is suspended. Please contact the Saudi Red Crescent (997) or go to the nearest emergency department right now.'}
+              </p>
+            </div>
+          )}
+
+          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+            <button type="button" className="btn" onClick={() => setStep(3)}>{isAr ? '→ السابق' : '← Back'}</button>
+            <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
+              {busy ? t('loading') : `✓ ${t('submit')}`}
+            </button>
           </div>
-        )}
-
-        <div className="row" style={{ marginTop: 12 }}>
-          <button onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>{busy ? t('loading') : t('reviewAndSubmit')}</button>
-          <Link className="btn" to="/">{t('cancel')}</Link>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

@@ -24,12 +24,15 @@ import IntlReview from './pages/public/IntlReview';
 import HospitalDashboard from './pages/hospital/HospitalDashboard';
 import IntlOpinionsQueue from './pages/staff/IntlOpinionsQueue';
 import { ErrorBoundary } from './components/ui';
+import { SidebarProvider, useSidebarMenu } from './lib/sidebar';
 
 function Layout({ children }) {
   const { session, logout } = useAuth();
   const { t, toggle } = useI18n();
   const nav = useNavigate();
   const [unread, setUnread] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 860 : true));
+  const sidebarCtx = useSidebarMenu();
 
   useEffect(() => {
     if (!session) return;
@@ -45,44 +48,119 @@ function Layout({ children }) {
   const tenantName = session?.tenant?.name || session?.hospital?.name || 'Hospital Clinic';
 
   const isPatient = session?.kind === 'patient';
+  const useSideNav = Boolean(session) && !isPatient;
+
+  if (!useSideNav) {
+    return (
+      <div className="alo-brand-portal">
+        <header className="top">
+          <Link className="brand" to={isPatient ? '/' : hospId ? '/hospital' : session?.role === 'admin' ? '/admin' : '/staff'}>
+            <img
+              src="/brand/alo-doctor-new-logo.svg"
+              alt="ALO DOCTOR"
+              style={{ height: 40, width: 'auto', display: 'block' }}
+            />
+            {hospId && <span className="alo-brand-tenant-pill">{tenantName}</span>}
+          </Link>
+          <nav>
+            {isPatient && (<><NavLink to="/" end>{t('home')}</NavLink><NavLink to="/cases">{t('myCases')}</NavLink></>)}
+            {session && <NavLink to="/notifications">{t('notifications')}{unread > 0 ? ` [${unread}]` : ''}</NavLink>}
+          </nav>
+          <span className="spacer" />
+          <button onClick={toggle}>{t('language')}</button>
+          {session && <span className="muted">{session.profile?.full_name || session.email}</span>}
+          {session && <button onClick={doLogout}>{t('logout')}</button>}
+        </header>
+        <main className="wrap">{children}</main>
+      </div>
+    );
+  }
+
+  const pageMenu = sidebarCtx?.menu;
+  const closeOnMobile = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 860) setSidebarOpen(false);
+  };
 
   return (
     <div className="alo-brand-portal">
       <header className="top">
-        <Link className="brand" to={isPatient ? '/' : hospId ? '/hospital' : session?.role === 'admin' ? '/admin' : '/staff'}>
+        <button
+          type="button"
+          className="alo-hamburger-btn"
+          aria-label="Toggle Menu"
+          onClick={() => setSidebarOpen(o => !o)}
+        >
+          ☰
+        </button>
+        <Link className="brand" to={hospId ? '/hospital' : session?.role === 'admin' ? '/admin' : '/staff'}>
           <img
             src="/brand/alo-doctor-new-logo.svg"
             alt="ALO DOCTOR"
-            style={{ height: 40, width: 'auto', display: 'block' }}
+            style={{ height: 38, width: 'auto', display: 'block' }}
           />
           {hospId && <span className="alo-brand-tenant-pill">{tenantName}</span>}
         </Link>
-        <nav>
-          {session?.kind === 'patient' && (<><NavLink to="/" end>{t('home')}</NavLink><NavLink to="/cases">{t('myCases')}</NavLink></>)}
-          {session?.kind === 'staff' && !hospId && session.role !== 'admin' && (
-            <>
-              <NavLink to="/staff" end>{t('dashboard')}</NavLink>
-              {['nurse', 'coordinator'].includes(session.role) && <NavLink to="/staff/intl-opinions">{t('intlQueue')}</NavLink>}
-            </>
-          )}
-          {session?.role === 'admin' && (
-            <>
-              <NavLink to="/staff" end>{t('dashboard')}</NavLink>
-              <NavLink to="/staff/intl-opinions">{t('intlQueue')}</NavLink>
-              <NavLink to="/admin">{t('admin')}</NavLink>
-            </>
-          )}
-          {hospId && (
-            <NavLink to="/hospital" end>{tenantName}</NavLink>
-          )}
-          {session && <NavLink to="/notifications">{t('notifications')}{unread > 0 ? ` [${unread}]` : ''}</NavLink>}
-        </nav>
         <span className="spacer" />
         <button onClick={toggle}>{t('language')}</button>
-        {session && <span className="muted">{session.profile?.full_name || session.email}</span>}
+        {session && <span className="muted">{session.profile?.full_name || session.staff?.full_name || session.email}</span>}
         {session && <button onClick={doLogout}>{t('logout')}</button>}
       </header>
-      <main className="wrap">{children}</main>
+
+      <div className="alo-sidebar-shell">
+        {sidebarOpen && <div className="alo-sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
+        <aside className={`alo-sidebar ${sidebarOpen ? '' : 'is-collapsed'}`}>
+          <div>
+            <div className="alo-sidebar-group-title">{t('dashboard')}</div>
+            <nav className="alo-sidebar-nav">
+              {session?.kind === 'staff' && !hospId && session.role !== 'admin' && (
+                <>
+                  <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
+                  {['nurse', 'coordinator'].includes(session.role) && (
+                    <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
+                  )}
+                </>
+              )}
+              {session?.role === 'admin' && (
+                <>
+                  <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
+                  <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
+                  <NavLink to="/admin" className="alo-sidebar-item" onClick={closeOnMobile}>{t('admin')}</NavLink>
+                </>
+              )}
+              {hospId && (
+                <NavLink to="/hospital" end className="alo-sidebar-item" onClick={closeOnMobile}>{tenantName}</NavLink>
+              )}
+              <NavLink to="/notifications" className="alo-sidebar-item" onClick={closeOnMobile}>
+                <span>{t('notifications')}</span>
+                {unread > 0 && <span className="badge">{unread}</span>}
+              </NavLink>
+            </nav>
+          </div>
+
+          {pageMenu?.items?.length > 0 && (
+            <div>
+              <div className="alo-sidebar-group-title">{pageMenu.title}</div>
+              <div className="alo-sidebar-nav">
+                {pageMenu.items.map(item => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`alo-sidebar-item ${pageMenu.activeKey === item.key ? 'active' : ''}`}
+                    onClick={() => { pageMenu.onSelect(item.key); closeOnMobile(); }}
+                  >
+                    <span>{item.label}</span>
+                    {item.count !== undefined && <span style={{ fontSize: '0.78rem', opacity: 0.85 }}>[{item.count}]</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+
+        <div className="alo-sidebar-main">
+          <main className="wrap">{children}</main>
+        </div>
+      </div>
     </div>
   );
 }
@@ -121,7 +199,8 @@ function PublicOrPatientHome() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <Routes>
+      <SidebarProvider>
+        <Routes>
         {/* Public & Specialist Routes (No Auth Required) */}
         <Route path="/login" element={<Login />} />
         <Route path="/activate-account" element={<ActivateAccount />} />
@@ -154,6 +233,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </SidebarProvider>
     </ErrorBoundary>
   );
 }
