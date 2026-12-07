@@ -289,13 +289,13 @@ export default function Login() {
         <div className="alo-login-tabs">
           <button type="button" className={`alo-login-tab ${tab === 'patient' ? 'active' : ''}`} onClick={() => { setTab('patient'); setErr(''); setForgotMode(false); setPatientMode('phone'); setIsResetFlow(false); setPatientPassword(''); setNewPassword(''); setConfirmPassword(''); }}>{t('patientLogin')}</button>
           <button type="button" className={`alo-login-tab ${tab === 'staff' ? 'active' : ''}`} onClick={() => { setTab('staff'); setErr(''); setForgotMode(false); }}>{t('staffLogin')}</button>
-          <button type="button" className={`alo-login-tab ${tab === 'hospital' ? 'active' : ''}`} onClick={() => { setTab('hospital'); setErr(''); setHospMode('phone'); setHospResetFlow(false); setHospPassword(''); setHospNewPassword(''); setHospConfirmPassword(''); }}>Hospital Clinic</button>
+          <button type="button" className={`alo-login-tab ${tab === 'hospital' ? 'active' : ''}`} onClick={() => { setTab('hospital'); setErr(''); setHospMode('phone'); setHospResetFlow(false); setHospPassword(''); setHospNewPassword(''); setHospConfirmPassword(''); }}>{t('hospitalClinic')}</button>
         </div>
         <Msg err={err} />
         {tab === 'hospital' && (
           <section className="alo-login-card">
-          <h2>Hospital Clinic & Admin Sign-In</h2>
-          <p className="muted">Hospital admins, receptionists, and clinic staff sign in with password or first-time WhatsApp OTP.</p>
+          <h2>{t('hospitalLoginTitle')}</h2>
+          <p className="muted">{t('hospitalLoginDesc')}</p>
 
           {/* State 1: Phone Input */}
           {hospMode === 'phone' && (
@@ -311,7 +311,7 @@ export default function Login() {
               </Field>
               <div className="row" style={{ marginTop: 12, gap: 10 }}>
                 <button type="submit" disabled={busy || !hospPhone.trim()}>
-                  {busy ? t('loading') : 'Continue →'}
+                  {busy ? t('loading') : t('continueBtn')}
                 </button>
                 <button
                   type="button"
@@ -320,7 +320,7 @@ export default function Login() {
                   disabled={busy || !hospPhone.trim()}
                   style={{ fontSize: '0.85rem' }}
                 >
-                  💬 Sign in with OTP
+                  {t('signInWithOtp')}
                 </button>
               </div>
             </form>
@@ -469,7 +469,7 @@ export default function Login() {
               <div className="row" style={{ marginTop: 14, gap: 10 }}>
                 <button type="submit" disabled={busy || !phone.trim()}>
                   {busy && <Spinner />}
-                  {busy ? t('loading') : 'Continue →'}
+                  {busy ? t('loading') : t('continueBtn')}
                 </button>
                 <button
                   type="button"
@@ -478,7 +478,7 @@ export default function Login() {
                   disabled={busy || !phone.trim()}
                   style={{ fontSize: '0.85rem' }}
                 >
-                  💬 Sign in with OTP
+                  {t('signInWithOtp')}
                 </button>
               </div>
             </form>

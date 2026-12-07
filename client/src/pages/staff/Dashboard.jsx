@@ -134,7 +134,7 @@ export default function StaffDashboard() {
             <CaseTable rows={activeCoordRows} />
           </section>
 
-          <h3 style={{ marginTop: '2rem', marginBottom: '0.75rem', color: '#475569' }}>ALO Nurse Workflow Queues</h3>
+          <h3 style={{ marginTop: '2rem', marginBottom: '0.75rem', color: '#475569' }}>{t('nurseWorkflowQueues')}</h3>
           <Section title={t('newCases')} rows={by(c => ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status))} />
           <Section title={t('incomplete')} rows={by(c => c.status === 'ADDITIONAL_INFO_REQUIRED')} />
           <Section title={t('unassigned')} rows={by(c => c.status === 'READY_FOR_ASSIGNMENT')} />

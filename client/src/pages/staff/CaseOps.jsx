@@ -165,24 +165,24 @@ function NurseDesk({ c, reload }) {
   return (
     <section className="box">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <h2 style={{ margin: 0 }}>🩺 ALO Nurse Desk — Unified Care Stream Command</h2>
+        <h2 style={{ margin: 0 }}>{t('nurseDeskTitle')}</h2>
       </div>
       <ActionMsg state={state} />
 
       {/* De-Identification, Document Re-Upload, Translation & 3 Compulsory Questions */}
       <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>🛡️ Nurse Prep: De-Identification, Translation & 3 Questions</h3>
+          <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>{t('nursePrepTitle')}</h3>
           <span className="badge" style={{ background: deidConsent && allQuestionsFilled ? '#dcfce7' : '#fef3c7', color: deidConsent && allQuestionsFilled ? '#166534' : '#92400e', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem' }}>
-            {deidConsent && allQuestionsFilled ? '✓ Ready for Consultant' : 'Action Required'}
+            {deidConsent && allQuestionsFilled ? t('readyForConsultant') : t('actionRequired')}
           </span>
         </div>
 
         {/* 1. Patient Documents Download & De-Identified Re-Upload */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>1. Download Patient Documents & Upload De-Identified Files</strong>
+          <strong style={{ fontSize: '0.9rem' }}>{t('deidSectionTitle')}</strong>
           <p className="muted" style={{ margin: '4px 0 8px', fontSize: '0.82rem' }}>
-            Download the patient&apos;s original documents, hide/redact all patient-identifying information (Name, ID/Iqama, Phone, File No.), and re-upload below. Only de-identified files are sent to the International Consultant.
+            {t('deidSectionDesc')}
           </p>
           {(c.documents || []).length > 0 && (
             <div style={{ marginBottom: 8 }}>
@@ -225,7 +225,7 @@ function NurseDesk({ c, reload }) {
               okText="Uploaded"
               onClick={uploadDeidentifiedDoc}
             >
-              ⬆ Upload De-Identified Document
+              {t('uploadDeidBtn')}
             </ActionButton>
           </div>
         </div>
@@ -233,9 +233,9 @@ function NurseDesk({ c, reload }) {
         {/* Consent Popup Modal right after uploading de-identified file */}
         {showConsentModal && (
           <div style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 8, padding: 14, marginBottom: 12 }}>
-            <h4 style={{ margin: '0 0 6px', color: '#991b1b' }}>⚠️ Saudi Healthcare Privacy Consent (PDPL / MOH)</h4>
+            <h4 style={{ margin: '0 0 6px', color: '#991b1b' }}>{t('privacyConsentTitle')}</h4>
             <p style={{ margin: '0 0 10px', fontSize: '0.88rem', color: '#7f1d1d' }}>
-              Have you hidden/redacted all patient-identifying information (Full Name, Iqama/National ID, Phone Number, Hospital File No.) from the uploaded documents as required by Saudi law?
+              {t('privacyConsentQuestion')}
             </p>
             <div className="row" style={{ gap: 10 }}>
               <button
@@ -243,7 +243,7 @@ function NurseDesk({ c, reload }) {
                 onClick={() => { setDeidConsent(true); setShowConsentModal(false); }}
                 style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff', fontWeight: 600 }}
               >
-                ✓ Yes, Patient Info is Hidden (Confirm Consent)
+                {t('privacyConsentAck')}
               </button>
               <button type="button" className="btn" onClick={() => setShowConsentModal(false)}>
                 Close
@@ -254,10 +254,10 @@ function NurseDesk({ c, reload }) {
 
         {/* 2. Arabic -> English Translation for International Consultant */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>2. Bilingual View & English Translation (Sent to Consultant)</strong>
+          <strong style={{ fontSize: '0.9rem' }}>{t('bilingualTransTitle')}</strong>
           <div className="grid2" style={{ marginTop: 8, gap: 10 }}>
             <div>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>Patient Original Submission (Arabic / English):</label>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>{t('patientReasonOrig')}</label>
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, padding: 8, fontSize: '0.85rem', minHeight: 70 }}>
                 <div><strong>Reason:</strong> {c.reason || '—'}</div>
                 <div className="muted" style={{ marginTop: 4 }}>
@@ -266,7 +266,7 @@ function NurseDesk({ c, reload }) {
               </div>
             </div>
             <div>
-              <Field label="English Clinical Summary for International Consultant">
+              <Field label={t('englishClinicalSummary')}>
                 <textarea
                   value={transEnReason}
                   onChange={e => setTransEnReason(e.target.value)}
@@ -276,7 +276,7 @@ function NurseDesk({ c, reload }) {
               </Field>
             </div>
           </div>
-          <Field label="Additional English Clinical History (Optional)">
+          <Field label={t('additionalEnglishHistory')}>
             <input
               value={transEnHistory}
               onChange={e => setTransEnHistory(e.target.value)}
@@ -287,12 +287,12 @@ function NurseDesk({ c, reload }) {
 
         {/* 3. 3 Compulsory Questions for International Consultant */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>3. Compulsory Clinical Questions for Consultant (All 3 Required) *</strong>
+          <strong style={{ fontSize: '0.9rem' }}>{t('compulsoryQuestionsTitle')}</strong>
           <p className="muted" style={{ margin: '2px 0 8px', fontSize: '0.82rem' }}>
-            The International Consultant must answer all 3 questions before they can submit their opinion.
+            {t('compulsoryQuestionsDesc')}
           </p>
           {[0, 1, 2].map(idx => (
-            <Field key={idx} label={`Question ${idx + 1} *`}>
+            <Field key={idx} label={`${t('questionLabel')} ${idx + 1} *`}>
               <input
                 value={questions[idx] || ''}
                 onChange={e => {
@@ -311,7 +311,7 @@ function NurseDesk({ c, reload }) {
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontWeight: 600, fontSize: '0.88rem', color: deidConsent ? '#166534' : '#991b1b' }}>
             <input type="checkbox" checked={deidConsent} onChange={e => setDeidConsent(e.target.checked)} style={{ marginTop: 3 }} />
             <span>
-              Saudi Law Compliance (PDPL / MOH): I confirm that all patient-identifying information has been hidden/redacted from the documents before sending to the International Consultant. *
+              {t('saudiComplianceCheck')}
             </span>
           </label>
         </div>
@@ -323,7 +323,7 @@ function NurseDesk({ c, reload }) {
               onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); setTimeout(reload, 850); }}
               style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
             >
-              ✓ Complete Nurse Prep
+              {t('completeNursePrep')}
             </ActionButton>
           </div>
         )}
@@ -332,7 +332,7 @@ function NurseDesk({ c, reload }) {
       {/* Case Progression & Actions */}
       <div style={{ background: '#f8f8f8', borderLeft: '4px solid #0284c7', padding: '10px 14px', marginBottom: 12, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <strong>Case Status:</strong> <StatusBadge status={c.status} />
+          <strong>{t('caseStatusLabel')}</strong> <StatusBadge status={c.status} />
         </div>
         {c.status === 'INITIAL_REVIEW' && (
           <p style={{ margin: '4px 0 0' }}>Review initial documents and clinical history. Click <strong>"{t('unassigned')} →"</strong> to mark ready for staff assignment, or request additional documents.</p>
@@ -371,7 +371,7 @@ function NurseDesk({ c, reload }) {
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600 }}
             onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); setTimeout(reload, 850); }}
           >
-            ✓ Approve Docs &amp; Move to Assignment →
+            {t('approveMoveAssignment')}
           </ActionButton>
         </div>
       )}
@@ -379,7 +379,7 @@ function NurseDesk({ c, reload }) {
       {['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <select data-testid="assign-staff" style={{ maxWidth: 360 }} value={staffId} onChange={e => setStaffId(e.target.value)}>
-            <option value="">Assign Doctor — SCFHS Privileged Specialist</option>
+            <option value="">{t('assignDoctorOption')}</option>
             {directory.filter(s => ['doctor', 'nurse'].includes(s.role)).map(s => (
               <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · SCFHS: ${s.specialty}` : ''})</option>
             ))}
@@ -490,7 +490,7 @@ function NurseDesk({ c, reload }) {
 
       {c.service_type === 'GMO' && ['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status) && (
         <div style={{ marginTop: 12, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', background: '#fdfdfe' }}>
-          <h4 style={{ margin: '0 0 8px' }}>🌍 Stream 1: Written Second Opinion (Select International Consultant{c.specialty ? ` · ${c.specialty}` : ''})</h4>
+          <h4 style={{ margin: '0 0 8px' }}>{t('stream1Title')}{c.specialty ? ` · ${c.specialty}` : ''}</h4>
           {!canDispatchToConsultant && (
             <p style={{ color: '#dc2626', fontSize: '0.82rem', margin: '0 0 8px' }}>
               ⚠ Complete all 3 compulsory questions & tick the Saudi Privacy Consent box above to unlock sending the Magic Link.
@@ -559,7 +559,7 @@ function NurseDesk({ c, reload }) {
                 reload();
               }}
             >
-              🔗 Send Magic Link
+              {t('sendMagicLink')}
             </ActionButton>
           </div>
         </div>

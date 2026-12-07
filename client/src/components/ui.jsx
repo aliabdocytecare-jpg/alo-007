@@ -243,6 +243,7 @@ export function Spinner() {
 }
 
 export function ActionButton({ onClick, disabled, children, style, className = '', type = 'button', okText = 'Done' }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({ ok: '', err: '' });
 
@@ -286,7 +287,7 @@ export function ActionButton({ onClick, disabled, children, style, className = '
         }}
       >
         {busy && <Spinner />}
-        {isDone ? '✓ Done' : children}
+        {isDone ? t('doneLabel') : children}
       </button>
       {busy && <Spinner />}
       {status.ok && status.ok !== 'Done' && (

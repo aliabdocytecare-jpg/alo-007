@@ -173,7 +173,7 @@ export default function IntlOpinionsQueue() {
                   }}
                 >
                   {busy && <Spinner />}
-                  {done ? '✓ Done' : busy ? 'Sending...' : 'Generate Magic Link & Send WhatsApp'}
+                  {done ? t('doneLabel') : busy ? t('loading') : t('generateMagicLinkSendWa')}
                 </button>
                 {busy && <Spinner />}
                 <button type="button" disabled={busy} onClick={() => setSelectedReq(null)}>Cancel</button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, Link, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, NavLink, useNavigate } from 'react-router-dom';
 import { api } from './lib/api';
 import { useAuth } from './lib/auth';
 import { useI18n } from './lib/i18n';
@@ -58,24 +58,24 @@ function Layout({ children }) {
           {hospId && <span className="alo-brand-tenant-pill">{tenantName}</span>}
         </Link>
         <nav>
-          {session?.kind === 'patient' && (<><Link to="/">{t('home')}</Link><Link to="/cases">{t('myCases')}</Link></>)}
+          {session?.kind === 'patient' && (<><NavLink to="/" end>{t('home')}</NavLink><NavLink to="/cases">{t('myCases')}</NavLink></>)}
           {session?.kind === 'staff' && !hospId && session.role !== 'admin' && (
             <>
-              <Link to="/staff">{t('dashboard')}</Link>
-              {['nurse', 'coordinator'].includes(session.role) && <Link to="/staff/intl-opinions">{t('intlQueue')}</Link>}
+              <NavLink to="/staff" end>{t('dashboard')}</NavLink>
+              {['nurse', 'coordinator'].includes(session.role) && <NavLink to="/staff/intl-opinions">{t('intlQueue')}</NavLink>}
             </>
           )}
           {session?.role === 'admin' && (
             <>
-              <Link to="/staff">{t('dashboard')}</Link>
-              <Link to="/staff/intl-opinions">{t('intlQueue')}</Link>
-              <Link to="/admin">{t('admin')}</Link>
+              <NavLink to="/staff" end>{t('dashboard')}</NavLink>
+              <NavLink to="/staff/intl-opinions">{t('intlQueue')}</NavLink>
+              <NavLink to="/admin">{t('admin')}</NavLink>
             </>
           )}
           {hospId && (
-            <Link to="/hospital">{tenantName}</Link>
+            <NavLink to="/hospital" end>{tenantName}</NavLink>
           )}
-          {session && <Link to="/notifications">{t('notifications')}{unread > 0 ? ` [${unread}]` : ''}</Link>}
+          {session && <NavLink to="/notifications">{t('notifications')}{unread > 0 ? ` [${unread}]` : ''}</NavLink>}
         </nav>
         <span className="spacer" />
         <button onClick={toggle}>{t('language')}</button>

@@ -334,10 +334,10 @@ export default function HospitalDashboard() {
       <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
         <div>
           <h1 style={{ margin: 0, border: 'none', padding: 0 }}>
-            {session?.tenant?.name || 'Saudi Clinic'} · Day-Clinic Operations
+            {session?.tenant?.name || 'Saudi Clinic'} · {t('dayClinicOps')}
           </h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            Logged in as <strong>{session?.staff?.full_name || session?.email}</strong> ({userRole})
+            {t('loggedInAs')} <strong>{session?.staff?.full_name || session?.email}</strong> ({userRole})
           </p>
         </div>
         <button onClick={reloadData}>{t('refresh')}</button>
@@ -874,7 +874,7 @@ export default function HospitalDashboard() {
         <div>
           <section className="box">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 style={{ margin: 0 }}>Hospital Staff Members ({staffList.length})</h2>
+              <h2 style={{ margin: 0 }}>{t('hospitalStaffMembers')} ({staffList.length})</h2>
               <button className="btn" onClick={() => setShowAddStaff(true)}>
                 + {t('addStaffMember')}
               </button>
@@ -882,12 +882,12 @@ export default function HospitalDashboard() {
             <table>
               <thead>
                 <tr>
-                  <th>Full Name</th>
-                  <th>Role</th>
-                  <th>Phone (E.164)</th>
-                  <th>Specialty</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th>{t('fullName')}</th>
+                  <th>{t('roleCol') || 'Role'}</th>
+                  <th>{t('phoneE164')}</th>
+                  <th>{t('specialty')}</th>
+                  <th>{t('status')}</th>
+                  <th>{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -895,19 +895,19 @@ export default function HospitalDashboard() {
                   <tr key={s.id}>
                     <td><strong>{s.full_name}</strong></td>
                     <td>{s.role}</td>
-                    <td>{s.phone_e164 || s.phone}</td>
+                    <td dir="ltr">{s.phone_e164 || s.phone}</td>
                     <td>{s.specialty || '—'}</td>
-                    <td><span className="badge">{s.is_active ? 'Active' : 'Inactive'}</span></td>
+                    <td><span className="badge">{s.is_active ? t('activeLabel') : t('inactiveLabel')}</span></td>
                     <td>
                       {s.id !== session?.staff?.id ? (
                         <button
                           style={{ fontSize: 11, padding: '2px 8px' }}
                           onClick={() => toggleStaffActive(s)}
                         >
-                          {s.is_active ? t('deactivate') : t('activate')}
+                          {s.is_active ? t('deactivateBtn') : t('activateBtn')}
                         </button>
                       ) : (
-                        <span className="muted" style={{ fontSize: 12 }}>Current User</span>
+                        <span className="muted" style={{ fontSize: 12 }}>{t('currentUserLabel')}</span>
                       )}
                     </td>
                   </tr>
@@ -984,19 +984,19 @@ export default function HospitalDashboard() {
           )}
 
           <section className="box">
-            <h2>Doctor Slot Templates ({slotTemplates.length})</h2>
+            <h2>{t('doctorSlotTemplates')} ({slotTemplates.length})</h2>
             <table>
               <thead>
-                <tr><th>Doctor</th><th>Weekdays</th><th>Times</th><th>Duration</th><th>Active</th></tr>
+                <tr><th>{t('doctor')}</th><th>{t('weekdaysCol')}</th><th>{t('timesCol')}</th><th>{t('durationCol')}</th><th>{t('activeCol')}</th></tr>
               </thead>
               <tbody>
-                {slotTemplates.map(t => (
-                  <tr key={t.id}>
-                    <td>{t.doctor?.full_name || t.doctor_id}</td>
-                    <td>{t.weekdays?.join(', ')}</td>
-                    <td>{t.times?.join(', ')}</td>
-                    <td>{t.duration_min} min</td>
-                    <td>{t.active ? 'Yes' : 'No'}</td>
+                {slotTemplates.map(slot => (
+                  <tr key={slot.id}>
+                    <td>{slot.doctor?.full_name || slot.doctor_id}</td>
+                    <td>{slot.weekdays?.join(', ')}</td>
+                    <td>{slot.times?.join(', ')}</td>
+                    <td>{slot.duration_min} min</td>
+                    <td>{slot.active ? t('activeLabel') : t('inactiveLabel')}</td>
                   </tr>
                 ))}
               </tbody>
