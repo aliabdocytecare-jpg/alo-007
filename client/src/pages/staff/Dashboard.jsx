@@ -19,13 +19,6 @@ const isToday = d => d && new Date(d).toDateString() === new Date().toDateString
 function CaseTable({ rows }) {
   const { t } = useI18n();
   if (!rows.length) return <p className="muted">{t('noItems')}</p>;
-  const nurseQueueItems = ['nurse', 'coordinator'].includes(role) && data ? [
-    { key: 'action', label: `⚡ ${t('needsMyAction')}`, count: needsAction.length },
-    { key: 'doctor', label: `👨‍⚕️ ${t('withDoctor')}`, count: withDoctor.length },
-    { key: 'patient', label: `⏳ ${t('waitingOnPatient')}`, count: withPatient.length },
-    { key: 'all', label: `📁 ${t('allCases')}`, count: rows.length },
-  ] : [];
-  useRegisterSidebar(t('nurseWorkflowQueues'), nurseQueueItems, coordTab, setCoordTab);
 
   return (
     <div className="alo-table-wrap">
