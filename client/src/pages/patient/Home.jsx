@@ -235,9 +235,8 @@ export default function Home() {
             </button>
             <button
               type="button"
-              disabled
               className="alo-landing-pill"
-              style={{ opacity: 0.6, cursor: 'default' }}
+              onClick={() => {}}
             >
               🏠 {isAr ? 'في المنزل' : 'At Home'}
             </button>
@@ -275,7 +274,6 @@ export default function Home() {
 
         <div className="alo-landing-grid">
           {visibleCards.map(card => {
-            const disabled = !card.active;
             const isLoggedInPatient = session?.kind === 'patient';
             const cardTitle = card.id === 'doctor-services' && isLoggedInPatient
               ? (isAr ? 'الاستشارة عبر الإنترنت' : 'Online Consultation')
@@ -287,9 +285,8 @@ export default function Home() {
               <button
                 key={card.id}
                 type="button"
-                disabled={disabled}
                 onClick={() => handleCardClick(card)}
-                className={`alo-service-card ${disabled ? 'is-disabled' : 'is-active'}`}
+                className="alo-service-card is-active"
               >
                 <div className="alo-service-card-top">
                   <span

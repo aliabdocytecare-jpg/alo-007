@@ -19,7 +19,7 @@ export const create = ah(async (req, res) => {
   if (service_type === 'CONSULTATION' && !['ONLINE', 'IN_PERSON', 'FOLLOW_UP'].includes(service_subtype)) throw httpError(400, 'Invalid consultation type.');
   if (service_type === 'SERVICE' && service_subtype !== 'NURSE_ENQUIRY') {
     const { data: svc } = await db.from('services').select('is_active').eq('code', service_subtype || '').maybeSingle();
-    if (!svc?.is_active) throw httpError(409, 'This service is currently Coming Soon and cannot be booked yet.');
+    if (!svc?.is_active) throw httpError(409, 'This service is currently unavailable.');
   }
   const { data: patient } = await db.from('patients').select().eq('id', req.session.sub).single();
   const c = await createCase({ patient, service_type, service_subtype, specialty, purpose, reason, history, parent_case_id }, req);

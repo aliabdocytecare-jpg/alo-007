@@ -268,7 +268,7 @@ function ServicesTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <table>
-        <thead><tr><th>Code</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>{t('comingSoon')}</th><th>{t('actions')}</th></tr></thead>
+        <thead><tr><th>Code</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>Catalog</th><th>{t('actions')}</th></tr></thead>
         <tbody>
           {(data || []).map(s => (
             <tr key={s.id}>
@@ -294,7 +294,7 @@ function ServicesTab() {
           <Field label="Service Name (Arabic)"><input dir="rtl" placeholder="e.g. التحاليل المخبرية" value={form.name_ar} onChange={e => setForm({ ...form, name_ar: e.target.value })} /></Field>
           <Field label="Status">
             <select value={form.is_active ? 'active' : 'coming_soon'} onChange={e => setForm({ ...form, is_active: e.target.value === 'active' })}>
-              <option value="coming_soon">Coming Soon (OFF)</option>
+              <option value="coming_soon">Inactive (OFF)</option>
               <option value="active">Active (ON)</option>
             </select>
           </Field>

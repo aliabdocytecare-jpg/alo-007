@@ -32,7 +32,7 @@ const DICT = {
     files: 'Medical files (PDF, JPG, PNG, DOCX — max 50MB each)',
     consent: 'I consent to sharing my medical records with the assigned international specialist for review.',
     paymentTitle: 'Payment instructions', caseCreated: 'Case created', selectDoctor: 'Select doctor',
-    selectSpecialty: 'Select specialty', selectService: 'Select service', comingSoon: 'Coming Soon',
+    selectSpecialty: 'Select specialty', selectService: 'Select service', comingSoon: 'Unavailable',
     historyTitle: 'Medical history', reviewAndSubmit: 'Review & Submit',
     purposeDiagnosis: 'Diagnosis Confirmation', purposeTreatment: 'Treatment Plan Review',
     purposeSurgery: 'Surgery Assessment', purposeOptions: 'Treatment Options Review',
@@ -195,7 +195,7 @@ const DICT = {
     hospitalStaffMembers: 'Hospital Staff Members', phoneE164: 'Phone (E.164)',
     activeLabel: 'Active', inactiveLabel: 'Inactive', activateBtn: 'Activate', deactivateBtn: 'Deactivate', currentUserLabel: 'Current User',
     doctorSlotTemplates: 'Doctor Slot Templates', weekdaysCol: 'Weekdays', timesCol: 'Times', durationCol: 'Duration', activeCol: 'Active',
-    nurseWorkflowQueues: 'ALO Nurse Workflow Queues', allCases: 'All Cases',
+    nurseWorkflowQueues: 'ALO Nurse Workflow Queues',
     generateMagicLinkSendWa: 'Generate Magic Link & Send WhatsApp'
   },
   ar: {
@@ -228,7 +228,7 @@ const DICT = {
     files: 'الملفات الطبية (PDF، JPG، PNG، DOCX — بحد أقصى 50MB لكل ملف)',
     consent: 'أوافق على مشاركة سجلاتي الطبية مع المختص الدولي المعيّن للمراجعة.',
     paymentTitle: 'تعليمات الدفع', caseCreated: 'تم إنشاء الحالة', selectDoctor: 'اختر الطبيب',
-    selectSpecialty: 'اختر التخصص', selectService: 'اختر الخدمة', comingSoon: 'قريبًا',
+    selectSpecialty: 'اختر التخصص', selectService: 'اختر الخدمة', comingSoon: 'غير متاح',
     historyTitle: 'التاريخ المرضي', reviewAndSubmit: 'مراجعة وإرسال',
     purposeDiagnosis: 'تأكيد التشخيص', purposeTreatment: 'مراجعة خطة العلاج',
     purposeSurgery: 'تقييم الجراحة', purposeOptions: 'مراجعة خيارات العلاج',
@@ -391,7 +391,7 @@ const DICT = {
     hospitalStaffMembers: 'أعضاء طاقم المستشفى', phoneE164: 'رقم الجوال (E.164)',
     activeLabel: 'نشط', inactiveLabel: 'غير نشط', activateBtn: 'تفعيل', deactivateBtn: 'تعطيل', currentUserLabel: 'المستخدم الحالي',
     doctorSlotTemplates: 'قوالب مواعيد الأطباء', weekdaysCol: 'أيام الأسبوع', timesCol: 'الأوقات', durationCol: 'المدة', activeCol: 'نشط',
-    nurseWorkflowQueues: 'قوائم سير عمل ممرضة ألو', allCases: 'جميع الحالات',
+    nurseWorkflowQueues: 'قوائم سير عمل ممرضة ألو',
     generateMagicLinkSendWa: 'إنشاء الرابط السحري وإرسال واتساب'
   }
 };

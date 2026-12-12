@@ -194,7 +194,7 @@ export default function Book() {
               <Field label={t('consultationType')}>
                 <select value={subtype} onChange={e => setSubtype(e.target.value)}>
                   <option value="ONLINE">{t('online')}</option>
-                  <option value="IN_PERSON" disabled>{t('inPerson')} ({t('comingSoon')})</option>
+                  <option value="IN_PERSON" disabled>{t('inPerson')}</option>
                   {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
                 </select>
               </Field>
@@ -233,15 +233,15 @@ export default function Book() {
             <>
               {!liveServices.length && (
                 <p style={{ color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 12px', borderRadius: 6 }}>
-                  {isAr ? 'جميع الخدمات قيد التجهيز (قريباً).' : 'All services are currently Coming Soon and cannot be booked yet.'}
+                  {isAr ? 'لا توجد خدمات متاحة حاليًا.' : 'No additional services are currently active for booking.'}
                 </p>
               )}
               <Field label={t('selectService')}>
                 <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
-                  <option value="">— {t('comingSoon')} —</option>
+                  <option value="">— {t('selectService')} —</option>
                   {(catalog?.services || []).map(s => (
                     <option key={s.id} value={s.code} disabled={!s.is_active}>
-                      {isAr && s.name_ar ? s.name_ar : s.name_en}{!s.is_active ? ` (${t('comingSoon')})` : ''}
+                      {isAr && s.name_ar ? s.name_ar : s.name_en}
                     </option>
                   ))}
                 </select>
