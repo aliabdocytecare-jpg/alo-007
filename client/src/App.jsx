@@ -203,6 +203,8 @@ export default function App() {
         <Routes>
         {/* Public & Specialist Routes (No Auth Required) */}
         <Route path="/login" element={<Login />} />
+        <Route path="/staff-login" element={<Login forcedPortal="staff" />} />
+        <Route path="/hospital-login" element={<Login forcedPortal="hospital" />} />
         <Route path="/activate-account" element={<ActivateAccount />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/kiosk" element={<Kiosk />} />

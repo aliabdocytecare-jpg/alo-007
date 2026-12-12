@@ -9,13 +9,13 @@ import { Msg, Field, PasswordInput, Spinner } from '../components/ui';
 // Easy 1-line switch once client confirms slogan vs no-slogan logo variant:
 const BRAND_LOGO_SRC = '/brand/alo-doctor-new-logo.svg';
 
-export default function Login() {
+export default function Login({ forcedPortal = null }) {
   const { t, toggle } = useI18n();
   const { session, refresh } = useAuth();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectPath = searchParams.get('redirect');
-  const portalParam = searchParams.get('portal') || searchParams.get('tab');
+  const portalParam = forcedPortal || searchParams.get('portal') || searchParams.get('tab');
   const initialTab = ['patient', 'staff', 'hospital'].includes(portalParam) ? portalParam : 'patient';
   const [tab, setTab] = useState(initialTab);
   useEffect(() => {
