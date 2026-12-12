@@ -26,6 +26,27 @@ body {
   font-family: var(--alo-font, "Noto Kufi Arabic", system-ui, sans-serif);
 }
 
+/* Error & Success Alerts across all portals */
+.msg {
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 10px 14px;
+  margin: 10px 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.msg.err {
+  background: #fef2f2;
+  border: 1.5px solid #ef4444;
+  color: #b91c1c;
+}
+
+.msg.ok {
+  background: #f0fdf4;
+  border: 1.5px solid #22c55e;
+  color: #15803d;
+}
+
 /* =========================================================
    1. MAIN LOGIN PAGE & AUTH PAGES (/login, /activate-account, /reset-password)
    ========================================================= */
