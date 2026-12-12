@@ -47,6 +47,7 @@ export const checkPhone = ah(async (req, res) => {
     throw httpError(400, 'Enter a valid phone number in international format, e.g. +9665XXXXXXXX', 'INVALID_PHONE');
   }
   const phone = toE164(rawPhone);
+  await assertIdentityAvailable(db, { phone, excludeTable: 'patients' });
   const { data: patient } = await db.from('patients').select('id, phone, full_name, password_hash').eq('phone', phone).maybeSingle();
   res.json({
     ok: true,
@@ -144,6 +145,7 @@ export const sendOtp = ah(async (req, res) => {
     throw httpError(400, 'Enter a valid phone number in international format, e.g. +9665XXXXXXXX', 'INVALID_PHONE');
   }
   const phone = toE164(rawPhone);
+  await assertIdentityAvailable(db, { phone, excludeTable: 'patients' });
   const e = otpEntry(phone);
   assertNotLocked(e);
   const hourAgo = Date.now() - 3600_000;

@@ -26,7 +26,7 @@ export async function assertIdentityAvailable(db, { phone = null, email = null, 
   const [{ data: patients, error: pe }, { data: staff, error: se }, { data: intl, error: ie }] = await Promise.all([
     db.from('patients').select('id, phone, email'),
     db.from('staff_users').select('id, role, hospital_id, phone, phone_e164, email'),
-    db.from('international_specialists').select('id, phone, phone_e164, email')
+    db.from('international_specialists').select('id, phone_e164, email')
   ]);
 
   if (pe || se || ie) {
@@ -41,15 +41,15 @@ export async function assertIdentityAvailable(db, { phone = null, email = null, 
   const findPhoneConflict = () => {
     if (!cleanPhone) return null;
     for (const p of patients || []) {
-      if (excludeTable === 'patients' && excludeId === p.id) continue;
+      if (excludeTable === 'patients' && (!excludeId || excludeId === p.id)) continue;
       if (safeNormPhone(p.phone) === cleanPhone) return { en: 'Patient', ar: 'مريض' };
     }
     for (const s of staff || []) {
-      if (excludeTable === 'staff_users' && excludeId === s.id) continue;
+      if (excludeTable === 'staff_users' && (!excludeId || excludeId === s.id)) continue;
       if (safeNormPhone(s.phone_e164 || s.phone) === cleanPhone) return formatStaffCategory(s);
     }
     for (const sp of intl || []) {
-      if (excludeTable === 'international_specialists' && excludeId === sp.id) continue;
+      if (excludeTable === 'international_specialists' && (!excludeId || excludeId === sp.id)) continue;
       if (safeNormPhone(sp.phone_e164 || sp.phone) === cleanPhone) return { en: 'International Consultant', ar: 'استشاري دولي' };
     }
     return null;
@@ -58,15 +58,15 @@ export async function assertIdentityAvailable(db, { phone = null, email = null, 
   const findEmailConflict = () => {
     if (!cleanEmail) return null;
     for (const p of patients || []) {
-      if (excludeTable === 'patients' && excludeId === p.id) continue;
+      if (excludeTable === 'patients' && (!excludeId || excludeId === p.id)) continue;
       if (p.email && p.email.trim().toLowerCase() === cleanEmail) return { en: 'Patient', ar: 'مريض' };
     }
     for (const s of staff || []) {
-      if (excludeTable === 'staff_users' && excludeId === s.id) continue;
+      if (excludeTable === 'staff_users' && (!excludeId || excludeId === s.id)) continue;
       if (s.email && s.email.trim().toLowerCase() === cleanEmail) return formatStaffCategory(s);
     }
     for (const sp of intl || []) {
-      if (excludeTable === 'international_specialists' && excludeId === sp.id) continue;
+      if (excludeTable === 'international_specialists' && (!excludeId || excludeId === sp.id)) continue;
       if (sp.email && sp.email.trim().toLowerCase() === cleanEmail) return { en: 'International Consultant', ar: 'استشاري دولي' };
     }
     return null;

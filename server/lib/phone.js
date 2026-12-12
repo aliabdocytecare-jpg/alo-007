@@ -20,22 +20,29 @@ export function toE164(input, defaultCountry = 'SA') {
     cleaned = '+' + cleaned.slice(2);
   }
 
-  if (defaultCountry === 'SA') {
-    if (cleaned.startsWith('05') && cleaned.length === 10) {
-      cleaned = '+966' + cleaned.slice(1);
-    } else if (cleaned.startsWith('5') && cleaned.length === 9) {
-      cleaned = '+966' + cleaned;
-    } else if (cleaned.startsWith('9665') && cleaned.length === 12) {
-      cleaned = '+' + cleaned;
+  const hasPlus = cleaned.startsWith('+');
+  const digits = hasPlus ? cleaned.slice(1) : cleaned;
+
+  if (!hasPlus) {
+    if (/^05\d{8}$/.test(digits)) {
+      cleaned = '+966' + digits.slice(1);
+    } else if (/^5\d{8}$/.test(digits)) {
+      cleaned = '+966' + digits;
+    } else if (/^9665\d{8}$/.test(digits)) {
+      cleaned = '+' + digits;
+    } else if (/^0[6-9]\d{9}$/.test(digits)) {
+      cleaned = '+91' + digits.slice(1);
+    } else if (/^[6-9]\d{9}$/.test(digits)) {
+      cleaned = '+91' + digits;
+    } else if (/^91[6-9]\d{9}$/.test(digits)) {
+      cleaned = '+' + digits;
+    } else {
+      cleaned = '+' + digits;
     }
   }
 
-  if (!cleaned.startsWith('+')) {
-    cleaned = '+' + cleaned;
-  }
-
   if (!PHONE_E164_RE.test(cleaned)) {
-    throw httpError(400, 'Enter a valid mobile number in international format, e.g. +9665XXXXXXXX');
+    throw httpError(400, 'Enter a valid mobile number (Saudi +9665XXXXXXXX or India +91XXXXXXXXXX)');
   }
 
   return cleaned;
