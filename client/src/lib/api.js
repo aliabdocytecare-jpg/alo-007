@@ -18,7 +18,13 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const errMsg = e => e.response?.data?.error || e.message || 'Something went wrong';
+export const errMsg = e => {
+  const d = e.response?.data;
+  if (typeof window !== 'undefined' && localStorage.getItem('alodoc_lang') === 'ar' && d?.message_ar) {
+    return d.message_ar;
+  }
+  return d?.error || e.message || 'Something went wrong';
+};
 export const errCode = e => e.response?.data?.code || null;
 export const fmtDate = d => (d ? new Date(d).toLocaleString() : '—');
 export const fmtDay = d => (d ? new Date(d).toLocaleDateString() : '—');

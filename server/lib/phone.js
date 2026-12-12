@@ -1,5 +1,6 @@
 // DEC-056: Canonical phone normalization and staff phone availability verification
 import { httpError } from './helpers.js';
+import { assertIdentityAvailable } from './identity.js';
 
 export const PHONE_E164_RE = /^\+[1-9]\d{7,14}$/;
 export const SAUDI_MOBILE_RE = /^\+9665\d{8}$/;
@@ -57,23 +58,10 @@ export function isValidPhone(input) {
  * Throws HTTP 409 with the locked multi-tenant protection message if taken.
  */
 export async function assertStaffPhoneAvailable(db, phoneE164, excludeStaffId = null) {
-  let query = db.from('staff_users').select('id, hospital_id, is_active').eq('phone_e164', phoneE164);
-  if (excludeStaffId) {
-    query = query.neq('id', excludeStaffId);
-  }
-
-  const { data: existing, error } = await query.maybeSingle();
-  if (error) {
-    throw httpError(500, `Database error during phone availability check: ${error.message}`);
-  }
-
-  if (existing) {
-    // D10: Message must never name the other hospital, identical for active and inactive holders
-    throw httpError(409, 'This number is already part of our system, please provide a different number.', {
-      code: 'phone_taken',
-      message_ar: 'هذا الرقم مسجل بالفعل في النظام، يرجى استخدام رقم آخر.'
-    });
-  }
-
+  await assertIdentityAvailable(db, {
+    phone: phoneE164,
+    excludeTable: excludeStaffId ? 'staff_users' : null,
+    excludeId: excludeStaffId
+  });
   return true;
 }

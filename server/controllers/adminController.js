@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { db, MOCK_WHATSAPP } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
+import { assertIdentityAvailable } from '../lib/identity.js';
 import { sendStaffActivationEmail } from '../services/mailService.js';
 import { getWhatsAppConfig, whatsappMode, isConfigured, sendOtpTemplate, listTemplates, validateConfiguredTemplates } from '../services/whatsappService.js';
 
@@ -25,11 +26,11 @@ export const createStaff = ah(async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw httpError(400, 'Enter a valid email address.', 'INVALID_EMAIL');
   if (!['nurse', 'coordinator', 'doctor', 'admin'].includes(role)) throw httpError(400, 'Invalid staff role.', 'INVALID_ROLE');
 
-  // Check for duplicate staff email
-  const { data: existing } = await db.from('staff_users').select('id, email, email_verified').eq('email', cleanEmail).maybeSingle();
-  if (existing) {
-    throw httpError(409, 'A staff account with this email already exists.', 'EMAIL_EXISTS');
-  }
+  // Cross-table duplicate check for email & phone across patients, staff, and consultants
+  const { cleanPhone } = await assertIdentityAvailable(db, {
+    phone: phone?.trim() || null,
+    email: cleanEmail
+  });
 
   // Generate 32-byte cryptographic token (24-hour expiration)
   const rawToken = crypto.randomBytes(32).toString('hex');
@@ -40,7 +41,8 @@ export const createStaff = ah(async (req, res) => {
     full_name: full_name.trim(),
     role,
     email: cleanEmail,
-    phone: phone?.trim() || null,
+    phone: cleanPhone,
+    phone_e164: cleanPhone,
     specialty: specialty || null,
     password_hash: 'PENDING_ACTIVATION',
     email_verified: false,

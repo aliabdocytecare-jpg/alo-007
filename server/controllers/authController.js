@@ -9,6 +9,7 @@ import { notifyAdmins } from '../services/notificationService.js';
 import { sendStaffPasswordResetEmail } from '../services/mailService.js';
 import { getWhatsAppConfig, whatsappMode, sendOtpTemplate, otpLangFor } from '../services/whatsappService.js';
 import { notifyTelegramOtp } from '../services/telegramDebugService.js';
+import { assertIdentityAvailable } from '../lib/identity.js';
 
 const PW_RE = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/;
 const otpStore = new Map();   // phone -> { code, expiresAt, attempts, lockedUntil, resends[] }
@@ -224,8 +225,10 @@ export const register = ah(async (req, res) => {
   if (dob && new Date(dob) >= new Date()) throw httpError(400, 'Date of birth must be in the past.', 'INVALID_DOB');
   if (gender && !['MALE', 'FEMALE'].includes(gender)) throw httpError(400, 'Gender must be MALE or FEMALE.', 'INVALID_GENDER');
   checkOtp(phone, otp);
-  const { data: existing } = await db.from('patients').select().eq('phone', phone).maybeSingle();
-  if (existing) throw httpError(409, 'An account already exists for this phone number. Please sign in.', 'ACCOUNT_EXISTS');
+  const { cleanEmail } = await assertIdentityAvailable(db, {
+    phone,
+    email: email || null
+  });
 
   let passwordHash = null;
   if (password && String(password).trim().length >= 6) {
@@ -239,7 +242,7 @@ export const register = ah(async (req, res) => {
       dob: dob || null,
       gender: gender || null,
       nationality: nationality || null,
-      email: email || null,
+      email: cleanEmail,
       password_hash: passwordHash
     })
     .select().single();

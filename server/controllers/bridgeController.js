@@ -7,6 +7,7 @@ import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
 import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
+import { assertIdentityAvailable } from '../lib/identity.js';
 
 export const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -613,14 +614,19 @@ export const createSpecialistDirectoryItem = ah(async (req, res) => {
     normalizedPhone = normalizedPhone.length === 10 ? `+91${normalizedPhone}` : `+${normalizedPhone}`;
   }
 
+  const { cleanPhone, cleanEmail } = await assertIdentityAvailable(db, {
+    phone: normalizedPhone,
+    email: email || null
+  });
+
   const payload = {
     full_name: String(full_name).trim(),
     specialty: specialty?.trim() || 'General Medicine',
     sub_specialty: sub_specialty ? String(sub_specialty).trim() : null,
     institution: institution ? String(institution).trim() : null,
     country: country?.trim() || 'India',
-    phone_e164: normalizedPhone,
-    email: email ? String(email).trim() : null,
+    phone_e164: cleanPhone,
+    email: cleanEmail,
     languages: Array.isArray(languages) ? languages : ['en'],
     notes: notes || null,
     is_active: true
