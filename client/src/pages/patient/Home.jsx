@@ -36,8 +36,21 @@ const SERVICE_CARDS = [
     loginUrl: '/login?tab=patient&redirect=%2Fbook%3Ftype%3DGMO'
   },
   {
-    id: 'tests-diagnostics',
+    id: 'talk-to-nurse',
     num: 3,
+    title: 'Not sure? Talk to the nurse',
+    titleAr: 'لست متأكدًا؟ تحدث مع الممرضة',
+    desc: 'We call you and choose for you',
+    descAr: 'نتصل بك ونختار الخدمة المناسبة لك',
+    icon: '📞',
+    iconBg: '#fce7f3',
+    iconColor: '#be185d',
+    active: true,
+    isNurseEnquiry: true
+  },
+  {
+    id: 'tests-diagnostics',
+    num: 4,
     title: 'Tests & Diagnostics',
     titleAr: 'الفحوصات والتشخيص',
     desc: 'Lab tests, scans and diagnosis',
@@ -49,7 +62,7 @@ const SERVICE_CARDS = [
   },
   {
     id: 'home-tests',
-    num: 4,
+    num: 5,
     title: 'Home Tests',
     titleAr: 'الفحوصات المنزلية',
     desc: 'Tests and nursing at home',
@@ -61,7 +74,7 @@ const SERVICE_CARDS = [
   },
   {
     id: 'therapy-rehab',
-    num: 5,
+    num: 6,
     title: 'Therapy & Rehabilitation',
     titleAr: 'العلاج الطبيعي والتأهيل',
     desc: 'Physiotherapy, recovery and hijama',
@@ -70,19 +83,6 @@ const SERVICE_CARDS = [
     iconBg: '#f3e8ff',
     iconColor: '#7e22ce',
     active: false
-  },
-  {
-    id: 'talk-to-nurse',
-    num: 6,
-    title: 'Not sure? Talk to the nurse',
-    titleAr: 'لست متأكدًا؟ تحدث مع الممرضة',
-    desc: 'We call you and choose for you',
-    descAr: 'نتصل بك ونختار الخدمة المناسبة لك',
-    icon: '📞',
-    iconBg: '#fce7f3',
-    iconColor: '#be185d',
-    active: true,
-    isNurseEnquiry: true
   },
   {
     id: 'skin-dermatology',
