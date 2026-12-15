@@ -113,25 +113,95 @@ export default function Book() {
 
   const title = type === 'CONSULTATION' ? t('bookFlow') : type === 'GMO' ? t('gmoFlow') : t('serviceFlow');
   const isAr = lang === 'ar';
+  const isGmo = type === 'GMO';
 
-  const wizardSteps = [
-    { num: 1, label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
-    { num: 2, label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
-    { num: 3, label: isAr ? 'رفع الملفات' : 'Upload Files' },
-    { num: 4, label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
+  const wizardSteps = isGmo ? [
+    { num: 1, key: 'doctor', label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
+    { num: 2, key: 'symptoms', label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
+    { num: 3, key: 'files', label: isAr ? 'رفع الملفات' : 'Upload Files' },
+    { num: 4, key: 'review', label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
+  ] : [
+    { num: 1, key: 'symptoms', label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
+    { num: 2, key: 'doctor', label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
+    { num: 3, key: 'files', label: isAr ? 'رفع الملفات' : 'Upload Files' },
+    { num: 4, key: 'review', label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
   ];
+
+  const activeStep = wizardSteps[step - 1] || wizardSteps[0];
+  const activeKey = activeStep.key;
+  const selectedDoctor = (catalog?.doctors || []).find(d => String(d.id) === String(doctorId));
+  const purposeEntry = PURPOSES.find(([val]) => val === purpose);
+  const hasHistoryValues = Boolean(history.symptoms || history.medications || history.allergies || history.diagnosis);
+
+  const validateStepKey = (key) => {
+    if (key === 'symptoms') {
+      if (!reason.trim()) return isAr ? 'يرجى إدخال السبب أو الأعراض أولاً' : 'Please enter your symptoms / reason first.';
+      if (isGmo && !purpose) return isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.';
+    }
+    if (key === 'doctor' && type === 'SERVICE' && !serviceCode) {
+      return t('selectService');
+    }
+    return '';
+  };
 
   const goNext = () => {
     setErr('');
-    if (step === 1) {
-      if (!reason.trim()) return setErr(isAr ? 'يرجى إدخال السبب أو الأعراض أولاً' : 'Please enter your symptoms / reason first.');
-      if (type === 'GMO' && !purpose) return setErr(isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.');
-    }
-    if (step === 2 && type === 'SERVICE' && !serviceCode) {
-      return setErr(t('selectService'));
-    }
+    const validationErr = validateStepKey(activeKey);
+    if (validationErr) return setErr(validationErr);
     setStep(s => Math.min(4, s + 1));
   };
+
+  const jumpToStep = (targetNum) => {
+    if (targetNum === step) return;
+    if (targetNum < step) {
+      setErr('');
+      setStep(targetNum);
+      return;
+    }
+    for (let s = step; s < targetNum; s++) {
+      const k = wizardSteps[s - 1]?.key;
+      const vErr = validateStepKey(k);
+      if (vErr) return setErr(vErr);
+    }
+    setErr('');
+    setStep(targetNum);
+  };
+
+  const renderStepFooter = () => (
+    <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+      {step === 1
+        ? <Link className="btn" to="/">{t('cancel')}</Link>
+        : <button type="button" className="btn" onClick={() => { setErr(''); setStep(s => Math.max(1, s - 1)); }}>{isAr ? '→ السابق' : '← Back'}</button>}
+      {step < 4 ? (
+        <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
+      ) : (
+        <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
+          {busy ? t('loading') : `✓ ${t('submit')}`}
+        </button>
+      )}
+    </div>
+  );
+
+  const renderSpecialtyAndDoctor = () => (
+    <>
+      <Field label={t('specialty')}>
+        <select value={specialty} onChange={e => { setSpecialty(e.target.value); setDoctorId(''); }}>
+          <option value="">{t('selectSpecialty')}</option>
+          {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{isAr && s.name_ar ? s.name_ar : s.name_en}</option>)}
+        </select>
+      </Field>
+      <Field label={t('doctor')}>
+        <select value={doctorId} onChange={e => setDoctorId(e.target.value)}>
+          <option value="">{t('selectDoctor')}</option>
+          {doctors.map(d => {
+            const sameName = doctors.filter(x => x.full_name === d.full_name).length > 1;
+            return <option key={d.id} value={d.id}>{d.full_name} — {translateDynamic(d.specialty, lang)}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
+          })}
+        </select>
+      </Field>
+      {!doctors.length && specialty && <p className="muted">{t('noDoctor')}</p>}
+    </>
+  );
 
   return (
     <div>
@@ -144,7 +214,7 @@ export default function Book() {
             key={ws.num}
             type="button"
             className={`alo-wizard-step ${step === ws.num ? 'is-active' : step > ws.num ? 'is-done' : ''}`}
-            onClick={() => { if (ws.num <= step || (step === 1 && reason.trim())) { setErr(''); setStep(ws.num); } }}
+            onClick={() => jumpToStep(ws.num)}
           >
             <span className="alo-wizard-num">{step > ws.num ? '✓' : ws.num}</span>
             <span>{ws.label}</span>
@@ -152,20 +222,20 @@ export default function Book() {
         ))}
       </div>
 
-      {/* STEP 1: Symptoms & Reason */}
-      {step === 1 && (
+      {/* STEP: Symptoms & Reason */}
+      {activeKey === 'symptoms' && (
         <section className="box">
-          <h2>1. {isAr ? 'الأعراض والسبب والتاريخ المرضي' : 'Symptoms, Reason & Medical History'}</h2>
+          <h2>{step}. {isAr ? 'الأعراض والسبب والتاريخ المرضي' : 'Symptoms, Reason & Medical History'}</h2>
           {type === 'GMO' && (
-            <Field label={t('purpose')}>
-              <select value={purpose} onChange={e => setPurpose(e.target.value)}>
+            <Field label={`${t('purpose')} *`}>
+              <select value={purpose} onChange={e => { setErr(''); setPurpose(e.target.value); }}>
                 <option value="">—</option>
                 {PURPOSES.map(([val, key]) => <option key={val} value={val}>{t(key)}</option>)}
               </select>
             </Field>
           )}
           <Field label={`${t('reason')} *`}>
-            <textarea value={reason} onChange={e => setReason(e.target.value)} placeholder={isAr ? 'اشرح الأعراض أو سبب الاستشارة...' : 'Describe your symptoms or reason for consultation...'} />
+            <textarea value={reason} onChange={e => { setErr(''); setReason(e.target.value); }} placeholder={isAr ? 'اشرح الأعراض أو سبب الاستشارة...' : 'Describe your symptoms or reason for consultation...'} />
           </Field>
           {type !== 'SERVICE' && (
             <>
@@ -178,17 +248,14 @@ export default function Book() {
               </div>
             </>
           )}
-          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-            <Link className="btn" to="/">{t('cancel')}</Link>
-            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
-          </div>
+          {renderStepFooter()}
         </section>
       )}
 
-      {/* STEP 2: Doctor & Specialty */}
-      {step === 2 && (
+      {/* STEP: Doctor & Specialty */}
+      {activeKey === 'doctor' && (
         <section className="box">
-          <h2>2. {isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor'}</h2>
+          <h2>{step}. {isGmo ? (isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty') : (isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor')}</h2>
           {type === 'CONSULTATION' && (
             <>
               <Field label={t('consultationType')}>
@@ -198,36 +265,14 @@ export default function Book() {
                   {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
                 </select>
               </Field>
-              <Field label={t('specialty')}>
-                <select value={specialty} onChange={e => { setSpecialty(e.target.value); setDoctorId(''); }}>
-                  <option value="">{t('selectSpecialty')}</option>
-                  {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{isAr && s.name_ar ? s.name_ar : s.name_en}</option>)}
-                </select>
-              </Field>
-              <Field label={t('doctor')}>
-                <select value={doctorId} onChange={e => setDoctorId(e.target.value)}>
-                  <option value="">{t('selectDoctor')}</option>
-                  {doctors.map(d => {
-                    const sameName = doctors.filter(x => x.full_name === d.full_name).length > 1;
-                    return <option key={d.id} value={d.id}>{d.full_name} — {translateDynamic(d.specialty, lang)}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
-                  })}
-                </select>
-              </Field>
-              {!doctors.length && specialty && <p className="muted">{t('noDoctor')}</p>}
+              {renderSpecialtyAndDoctor()}
               <Field label={t('appointmentTime')}>
                 <input type="datetime-local" value={preferred} onChange={e => setPreferred(e.target.value)} />
               </Field>
             </>
           )}
 
-          {type === 'GMO' && (
-            <Field label={t('specialty')}>
-              <select value={specialty} onChange={e => setSpecialty(e.target.value)}>
-                <option value="">{t('selectSpecialty')}</option>
-                {(catalog?.specialties || []).map(s => <option key={s.id} value={s.name_en}>{isAr && s.name_ar ? s.name_ar : s.name_en}</option>)}
-              </select>
-            </Field>
-          )}
+          {type === 'GMO' && renderSpecialtyAndDoctor()}
 
           {type === 'SERVICE' && (
             <>
@@ -249,17 +294,14 @@ export default function Book() {
             </>
           )}
 
-          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-            <button type="button" className="btn" onClick={() => setStep(1)}>{isAr ? '→ السابق' : '← Back'}</button>
-            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
-          </div>
+          {renderStepFooter()}
         </section>
       )}
 
-      {/* STEP 3: Upload Medical Files */}
-      {step === 3 && (
+      {/* STEP: Upload Medical Files */}
+      {activeKey === 'files' && (
         <section className="box">
-          <h2>3. {type === 'GMO' ? t('files') : t('optionalFiles')}</h2>
+          <h2>{step}. {type === 'GMO' ? t('files') : t('optionalFiles')}</h2>
           <p className="muted" style={{ fontSize: '0.86rem' }}>
             {isAr ? 'ارفع التقارير الطبية أو التحاليل أو الأشعة (PDF, JPG, PNG, DOCX).' : 'Attach your medical reports, lab results, or scans (PDF, JPG, PNG, DOCX).'}
           </p>
@@ -268,34 +310,54 @@ export default function Book() {
           <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
           <span className="muted"> {files.length ? t('filesCount', { count: files.length }) : t('noFileChosen')}</span>
           {files.length > 0 && (
-            <table style={{ marginTop: 10 }}>
-              <tbody>
-                {files.map((f, i) => (
-                  <tr key={i}>
-                    <td>{f.name}</td>
-                    <td>{Math.round(f.size / 1024)} KB</td>
-                    <td><button type="button" className="btn" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="alo-table-wrap">
+              <table style={{ marginTop: 10 }}>
+                <tbody>
+                  {files.map((f, i) => (
+                    <tr key={i}>
+                      <td>{f.name}</td>
+                      <td>{Math.round(f.size / 1024)} KB</td>
+                      <td><button type="button" className="btn" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-            <button type="button" className="btn" onClick={() => setStep(2)}>{isAr ? '→ السابق' : '← Back'}</button>
-            <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
-          </div>
+          {renderStepFooter()}
         </section>
       )}
 
-      {/* STEP 4: Review & Final Submit */}
-      {step === 4 && (
+      {/* STEP: Review & Final Submit */}
+      {activeKey === 'review' && (
         <section className="box">
-          <h2>4. {t('reviewAndSubmit')}</h2>
+          <h2>{step}. {t('reviewAndSubmit')}</h2>
           <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: '0.9rem' }}>
             <div><strong>{t('patientInfo')}:</strong> {p.full_name} · {p.phone}</div>
             <div style={{ marginTop: 4 }}><strong>{t('specialty')}:</strong> {specialty ? translateDynamic(specialty, lang) : '—'}</div>
+            {(isGmo || type === 'CONSULTATION') && (
+              <div style={{ marginTop: 4 }}><strong>{t('doctor')}:</strong> {selectedDoctor ? selectedDoctor.full_name : '—'}</div>
+            )}
+            {isGmo && (
+              <div style={{ marginTop: 4 }}><strong>{t('purpose')}:</strong> {purposeEntry ? t(purposeEntry[1]) : (purpose || '—')}</div>
+            )}
             <div style={{ marginTop: 4 }}><strong>{t('reason')}:</strong> {reason}</div>
-            <div style={{ marginTop: 4 }}><strong>{t('documents')}:</strong> {files.length}</div>
+            {type !== 'SERVICE' && (isGmo || hasHistoryValues) && (
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #D9E3EF' }}>
+                <div><strong>{t('symptoms')}:</strong> {history.symptoms || '—'}</div>
+                <div style={{ marginTop: 4 }}><strong>{t('medications')}:</strong> {history.medications || '—'}</div>
+                <div style={{ marginTop: 4 }}><strong>{t('allergies')}:</strong> {history.allergies || '—'}</div>
+                <div style={{ marginTop: 4 }}><strong>{t('diagnosis')}:</strong> {history.diagnosis || '—'}</div>
+              </div>
+            )}
+            <div style={{ marginTop: 8, paddingTop: files.length > 0 ? 8 : 0, borderTop: files.length > 0 ? '1px solid #D9E3EF' : 'none' }}>
+              <strong>{t('documents')}:</strong> {files.length}
+              {files.length > 0 && (
+                <div className="muted" style={{ marginTop: 4 }}>
+                  {files.map(f => f.name).join(isAr ? '، ' : ', ')}
+                </div>
+              )}
+            </div>
           </div>
 
           {type === 'GMO' && (
@@ -360,12 +422,7 @@ export default function Book() {
             </div>
           )}
 
-          <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
-            <button type="button" className="btn" onClick={() => setStep(3)}>{isAr ? '→ السابق' : '← Back'}</button>
-            <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
-              {busy ? t('loading') : `✓ ${t('submit')}`}
-            </button>
-          </div>
+          {renderStepFooter()}
         </section>
       )}
     </div>
