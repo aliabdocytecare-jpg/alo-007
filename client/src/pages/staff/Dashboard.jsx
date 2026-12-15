@@ -88,7 +88,8 @@ export default function StaffDashboard() {
   const role = session?.role;
   const { data, err, loading, reload } = useAsync(() => api.get('/cases').then(r => r.data));
   const [coordTab, setCoordTab] = useState('action');
-  const rows = data || [];
+  // Keep Talk-to-Nurse enquiries strictly separate from clinical case queues
+  const rows = (data || []).filter(c => c.service_subtype !== 'NURSE_ENQUIRY');
 
   const by = fn => rows.filter(fn);
   const overdue = by(isOverdue);

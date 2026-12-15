@@ -23,6 +23,7 @@ import ReportsUpload from './pages/public/ReportsUpload';
 import IntlReview from './pages/public/IntlReview';
 import HospitalDashboard from './pages/hospital/HospitalDashboard';
 import IntlOpinionsQueue from './pages/staff/IntlOpinionsQueue';
+import NurseChats from './pages/staff/NurseChats';
 import { ErrorBoundary } from './components/ui';
 import { SidebarProvider, useSidebarMenu } from './lib/sidebar';
 
@@ -45,6 +46,7 @@ function Layout({ children }) {
   const { lang, t, toggle } = useI18n();
   const nav = useNavigate();
   const [unread, setUnread] = useState(0);
+  const [nurseChatBadge, setNurseChatBadge] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 860 : true));
   const sidebarCtx = useSidebarMenu();
 
@@ -52,10 +54,38 @@ function Layout({ children }) {
     if (!session) return;
     try { sessionStorage.setItem(LOGIN_PATH_KEY, loginPathForSession(session)); } catch {}
     let live = true;
-    const poll = () => api.get('/notifications').then(r => { if (live) setUnread(r.data.unread); }).catch(() => {});
+    const isNurseNav = !session.hospital_id && ['nurse', 'coordinator', 'admin'].includes(session.role);
+    const refreshNurseBadge = () => {
+      if (!isNurseNav) return;
+      api.get('/staff/nurse-chats?status=open').then(r => {
+        if (live) setNurseChatBadge(r.data.total_unread || r.data.open_count || 0);
+      }).catch(() => {});
+    };
+    const poll = () => {
+      api.get('/notifications').then(r => { if (live) setUnread(r.data.unread); }).catch(() => {});
+      refreshNurseBadge();
+    };
     poll();
     const iv = setInterval(poll, 30_000);
-    return () => { live = false; clearInterval(iv); };
+    let es = null;
+    if (isNurseNav && typeof EventSource !== 'undefined') {
+      es = new EventSource('/api/v1/staff/nurse-chats/stream', { withCredentials: true });
+      es.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.type === 'init') {
+            if (live) setNurseChatBadge(data.total_unread || data.open_count || 0);
+          } else {
+            refreshNurseBadge();
+          }
+        } catch {}
+      };
+    }
+    return () => {
+      live = false;
+      clearInterval(iv);
+      if (es) es.close();
+    };
   }, [session]);
 
   const doLogout = async () => {
@@ -136,13 +166,23 @@ function Layout({ children }) {
                 <>
                   <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
                   {['nurse', 'coordinator'].includes(session.role) && (
-                    <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
+                    <>
+                      <NavLink to="/staff/nurse-chats" className="alo-sidebar-item" onClick={closeOnMobile}>
+                        <span>💬 {t('talkToNurse')}</span>
+                        {nurseChatBadge > 0 && <span className="badge">{nurseChatBadge}</span>}
+                      </NavLink>
+                      <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
+                    </>
                   )}
                 </>
               )}
               {session?.role === 'admin' && (
                 <>
                   <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
+                  <NavLink to="/staff/nurse-chats" className="alo-sidebar-item" onClick={closeOnMobile}>
+                    <span>💬 {t('talkToNurse')}</span>
+                    {nurseChatBadge > 0 && <span className="badge">{nurseChatBadge}</span>}
+                  </NavLink>
                   <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
                   <NavLink to="/admin" className="alo-sidebar-item" onClick={closeOnMobile}>{t('admin')}</NavLink>
                 </>
@@ -250,6 +290,7 @@ export default function App() {
         <Route path="/notifications" element={<Guard><Notifications /></Guard>} />
         <Route path="/staff" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']} loginPath="/staff-login"><StaffDashboard /></Guard>} />
         <Route path="/staff/cases/:id" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']} loginPath="/staff-login"><CaseOps /></Guard>} />
+        <Route path="/staff/nurse-chats" element={<Guard roles={['nurse', 'coordinator', 'admin']} loginPath="/staff-login"><NurseChats /></Guard>} />
         <Route path="/staff/intl-opinions" element={<Guard roles={['nurse', 'coordinator', 'admin']} loginPath="/staff-login"><IntlOpinionsQueue /></Guard>} />
         <Route path="/admin" element={<Guard roles={['admin']} loginPath="/staff-login"><Admin /></Guard>} />
 

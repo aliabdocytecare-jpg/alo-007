@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, errMsg } from '../../lib/api';
+import { api, errMsg, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n, translateDynamic, dirArrow } from '../../lib/i18n';
-import { ActionButton, Msg } from '../../components/ui';
+import { Msg } from '../../components/ui';
 import CaseStepper from '../../components/CaseStepper';
+
+const NURSE_CHAT_TOKEN_KEY = 'alodoc_nurse_chat_token';
 
 const SERVICE_CARDS = [
   {
@@ -124,7 +126,61 @@ export default function Home() {
     question: ''
   });
   const [enquiryErr, setEnquiryErr] = useState('');
-  const [enquiryDone, setEnquiryDone] = useState(null);
+  const [chatToken, setChatToken] = useState(() => localStorage.getItem(NURSE_CHAT_TOKEN_KEY) || '');
+  const [liveChat, setLiveChat] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatBusy, setChatBusy] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages.length, showNurseModal]);
+
+  useEffect(() => {
+    if (!chatToken) {
+      setLiveChat(null);
+      setChatMessages([]);
+      return;
+    }
+    let cancelled = false;
+    api.get(`/public/nurse-chat/${chatToken}`)
+      .then(r => {
+        if (cancelled) return;
+        setLiveChat(r.data.chat);
+        setChatMessages(r.data.messages || []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        localStorage.removeItem(NURSE_CHAT_TOKEN_KEY);
+        setChatToken('');
+        setLiveChat(null);
+        setChatMessages([]);
+      });
+    return () => { cancelled = true; };
+  }, [chatToken]);
+
+  useEffect(() => {
+    if (!chatToken) return;
+    const es = new EventSource(`/api/v1/public/nurse-chat/${chatToken}/stream`);
+    es.onmessage = (e) => {
+      try {
+        const payload = JSON.parse(e.data);
+        if (payload.type === 'snapshot') {
+          if (payload.chat) setLiveChat(payload.chat);
+          if (Array.isArray(payload.messages)) setChatMessages(payload.messages);
+          return;
+        }
+        if (payload.chat) setLiveChat(payload.chat);
+        if (payload.message) {
+          setChatMessages(prev => (
+            prev.some(m => m.id === payload.message.id) ? prev : [...prev, payload.message]
+          ));
+        }
+      } catch { /* ignore */ }
+    };
+    return () => es.close();
+  }, [chatToken]);
 
   useEffect(() => {
     if (session?.kind === 'patient') {
@@ -153,7 +209,6 @@ export default function Home() {
     if (!card.active) return;
     if (card.isNurseEnquiry) {
       setEnquiryErr('');
-      setEnquiryDone(null);
       setShowNurseModal(true);
       return;
     }
@@ -164,16 +219,55 @@ export default function Home() {
     }
   };
 
-  const submitNurseEnquiry = async () => {
+  const startLiveNurseChat = async (e) => {
+    e?.preventDefault();
     setEnquiryErr('');
+    setChatBusy(true);
     try {
-      const { data } = await api.post('/public/nurse-enquiry', enquiry);
-      setEnquiryDone(data);
+      const { data } = await api.post('/public/nurse-chat/start', {
+        full_name: enquiry.full_name,
+        phone: enquiry.phone,
+        message: enquiry.question
+      });
+      localStorage.setItem(NURSE_CHAT_TOKEN_KEY, data.chat_token);
+      setChatToken(data.chat_token);
+      setLiveChat(data.chat);
+      setChatMessages(data.messages || []);
       setEnquiry(prev => ({ ...prev, question: '' }));
-    } catch (e) {
-      setEnquiryErr(errMsg(e));
-      throw e;
+    } catch (e2) {
+      setEnquiryErr(errMsg(e2));
+    } finally {
+      setChatBusy(false);
     }
+  };
+
+  const sendLiveNurseMessage = async (e) => {
+    e?.preventDefault();
+    const text = chatInput.trim();
+    if (!text || !chatToken || chatBusy) return;
+    setEnquiryErr('');
+    setChatBusy(true);
+    try {
+      const { data } = await api.post(`/public/nurse-chat/${chatToken}/messages`, { body: text });
+      setChatInput('');
+      if (data.chat) setLiveChat(data.chat);
+      if (data.message) {
+        setChatMessages(prev => (prev.some(m => m.id === data.message.id) ? prev : [...prev, data.message]));
+      }
+    } catch (e2) {
+      setEnquiryErr(errMsg(e2));
+    } finally {
+      setChatBusy(false);
+    }
+  };
+
+  const resetNurseChat = () => {
+    localStorage.removeItem(NURSE_CHAT_TOKEN_KEY);
+    setChatToken('');
+    setLiveChat(null);
+    setChatMessages([]);
+    setChatInput('');
+    setEnquiryErr('');
   };
 
   const isAr = lang === 'ar';
@@ -323,78 +417,151 @@ export default function Home() {
         </Link>
       </nav>
 
+      {!showNurseModal && liveChat && liveChat.status !== 'closed' && (
+        <button
+          type="button"
+          className="alo-chat-fab"
+          onClick={() => setShowNurseModal(true)}
+        >
+          💬 {isAr ? 'استكمال المحادثة مع الممرضة' : 'Resume Nurse Chat'}
+        </button>
+      )}
+
       {showNurseModal && (
         <div className="alo-modal-backdrop" onClick={() => setShowNurseModal(false)}>
-          <div className="alo-modal-card" onClick={e => e.stopPropagation()}>
+          <div className="alo-modal-card" style={{ maxWidth: liveChat ? 540 : 480 }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <h2 style={{ margin: 0, border: 'none', color: '#0d3b3e' }}>
-                📞 {isAr ? 'تحدث مع الممرضة' : 'Not sure? Talk to the nurse'}
+                💬 {isAr ? 'تحدث مع الممرضة (محادثة مباشرة)' : 'Talk to the Nurse — Live Chat'}
               </h2>
               <button type="button" className="alo-modal-close" onClick={() => setShowNurseModal(false)}>✕</button>
             </div>
-            <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
-              {isAr
-                ? 'أدخل اسمك ورقم جوالك وسؤالك، وسيتواصل معك فريق التمريض في ألو دكتور.'
-                : 'Enter your name, mobile number, and question. Our ALO Nurse team will review it and contact you.'}
-            </p>
 
-            {enquiryDone ? (
-              <div className="alo-enquiry-success">
-                <div style={{ fontSize: 28, marginBottom: 6 }}>✓</div>
-                <strong>{isAr ? 'تم إرسال استفسارك بنجاح' : 'Your enquiry has been submitted!'}</strong>
-                <p style={{ margin: '8px 0' }}>
-                  {isAr ? 'رقم الحالة:' : 'Case ID:'} <strong style={{ color: '#0d3b3e' }}>{enquiryDone.case_number}</strong>
-                </p>
-                <p className="muted" style={{ fontSize: 13, marginBottom: 14 }}>
-                  {isAr
-                    ? 'تم إرسال سؤالك إلى بوابة الممرضة. سيتصل بك فريقنا قريبًا.'
-                    : 'Your question is now visible in the ALO Nurse portal. A nurse will call you shortly.'}
-                </p>
-                <button
-                  type="button"
-                  className="alo-landing-btn-teal"
-                  onClick={() => setShowNurseModal(false)}
-                >
-                  {isAr ? 'إغلاق' : 'Done'}
-                </button>
+            {liveChat ? (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '10px 12px', marginBottom: 10 }}>
+                  <div style={{ fontSize: 13 }}>
+                    <strong style={{ color: '#0f172a' }}>{liveChat.patient_name}</strong> · <span dir="ltr" style={{ color: '#475569' }}>{liveChat.patient_phone}</span>
+                    <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                      {liveChat.chat_number} · {liveChat.status === 'closed'
+                        ? (isAr ? 'تم إغلاق المحادثة' : 'Closed')
+                        : liveChat.assigned_nurse_name
+                          ? (isAr ? `متصل مع: ${liveChat.assigned_nurse_name}` : `Connected with ${liveChat.assigned_nurse_name}`)
+                          : (isAr ? 'بانتظار رد الممرضة أو اتصالها…' : 'Waiting for nurse reply or call…')}
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    background: liveChat.status === 'closed' ? '#e2e8f0' : '#eff6ff',
+                    color: liveChat.status === 'closed' ? '#475569' : '#1d4ed8'
+                  }}>
+                    {liveChat.status === 'closed' ? (isAr ? 'مغلقة' : 'Closed') : (isAr ? '● مباشر' : '● Live')}
+                  </span>
+                </div>
+
+                <Msg err={enquiryErr} />
+
+                <div className="alo-chat-messages" style={{ maxHeight: 320, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                  {chatMessages.map(m => {
+                    const cls = m.sender_type === 'patient' ? 'is-outgoing' : m.sender_type === 'nurse' ? 'is-incoming' : 'is-system';
+                    return (
+                      <div key={m.id} className={`alo-chat-bubble ${cls}`}>
+                        <div>{m.body}</div>
+                        {m.sender_type !== 'system' && (
+                          <div className="alo-chat-meta">
+                            {m.sender_name || m.sender_type} · {fmtDate(m.created_at)}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {liveChat.status !== 'closed' ? (
+                  <form className="alo-chat-composer" style={{ paddingLeft: 0, paddingRight: 0, marginTop: 8 }} onSubmit={sendLiveNurseMessage}>
+                    <input
+                      value={chatInput}
+                      onChange={e => setChatInput(e.target.value)}
+                      placeholder={isAr ? 'اكتب رسالتك للممرضة...' : 'Type your message...'}
+                      disabled={chatBusy}
+                      autoFocus
+                    />
+                    <button type="submit" className="alo-chat-send" disabled={!chatInput.trim() || chatBusy}>
+                      {chatBusy ? '…' : (isAr ? 'إرسال' : 'Send')}
+                    </button>
+                  </form>
+                ) : (
+                  <div style={{ marginTop: 12, display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="muted" style={{ fontSize: 13 }}>
+                      {isAr ? 'انتهت هذه المحادثة.' : 'This live chat has been closed.'}
+                    </span>
+                    <button type="button" className="alo-chat-send" onClick={resetNurseChat}>
+                      {isAr ? 'بدء محادثة جديدة' : 'Start New Chat'}
+                    </button>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px solid #eef2f6', fontSize: 12 }}>
+                  <span className="muted">
+                    {isAr ? 'تحتاج حجز استشارة؟' : 'Ready to book a consultation?'}{' '}
+                    <Link to="/book?type=CONSULTATION" onClick={() => setShowNurseModal(false)}>
+                      {isAr ? 'احجز الآن' : 'Book Consultation'}
+                    </Link>
+                  </span>
+                  {liveChat.status !== 'closed' && (
+                    <button type="button" onClick={resetNurseChat} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 12, textDecoration: 'underline', padding: 0 }}>
+                      {isAr ? 'محادثة جديدة' : 'New Chat'}
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
-              <div>
+              <form onSubmit={startLiveNurseChat}>
+                <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+                  {isAr
+                    ? 'أدخل اسمك ورقم جوالك لبدء محادثة مباشرة هنا مع ممرضة ألو دكتور أو لتتصل بك.'
+                    : 'Enter your name and mobile number. You can chat live right here with our ALO Nurse or receive a phone call.'}
+                </p>
                 <Msg err={enquiryErr} />
                 <label>{isAr ? 'اسم المريض *' : 'Patient Name *'}</label>
                 <input
+                  required
                   value={enquiry.full_name}
                   onChange={e => setEnquiry({ ...enquiry, full_name: e.target.value })}
                   placeholder={isAr ? 'الاسم الكامل' : 'Enter your full name'}
                 />
                 <label>{isAr ? 'رقم الجوال *' : 'Mobile Number *'}</label>
                 <input
+                  required
                   dir="ltr"
                   value={enquiry.phone}
                   onChange={e => setEnquiry({ ...enquiry, phone: e.target.value })}
                   placeholder="+9665XXXXXXXX or +91XXXXXXXXXX"
                 />
-                <label>{isAr ? 'سؤالك للممرضة *' : 'Your Question for the Nurse *'}</label>
+                <label>{isAr ? 'رسالتك أو استفسارك للممرضة (اختياري)' : 'Your Message / Question (Optional)'}</label>
                 <textarea
                   value={enquiry.question}
                   onChange={e => setEnquiry({ ...enquiry, question: e.target.value })}
-                  placeholder={isAr ? 'اكتب سؤالك أو الأعراض التي تشعر بها...' : 'Describe your question or symptoms...'}
-                  style={{ minHeight: 90 }}
+                  placeholder={isAr ? 'اكتب سؤالك أو الأعراض التي تشعر بها، أو ابدأ المحادثة مباشرة...' : 'Describe your question or symptoms, or start chatting right away...'}
+                  style={{ minHeight: 80 }}
                 />
                 <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
-                  <ActionButton
-                    onClick={submitNurseEnquiry}
-                    okText={t('submittedOk')}
-                    disabled={!enquiry.full_name.trim() || !enquiry.phone.trim() || !enquiry.question.trim()}
+                  <button
+                    type="submit"
+                    disabled={chatBusy || !enquiry.full_name.trim() || !enquiry.phone.trim()}
                     className="alo-landing-btn-teal"
                   >
-                    {isAr ? 'إرسال للممرضة' : 'Submit to Nurse'}
-                  </ActionButton>
+                    {chatBusy ? t('loading') : (isAr ? '💬 بدء المحادثة المباشرة' : '💬 Start Live Chat')}
+                  </button>
                   <button type="button" onClick={() => setShowNurseModal(false)}>
                     {isAr ? 'إلغاء' : 'Cancel'}
                   </button>
                 </div>
-              </div>
+              </form>
             )}
           </div>
         </div>

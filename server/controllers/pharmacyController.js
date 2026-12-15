@@ -52,15 +52,11 @@ export const getPharmacyQueue = ah(async (req, res) => {
 
 /**
  * POST /api/v1/hospital/cases/:id/medications
- * Doctor writes a prescription for a hospital case
+ * Doctor writes one or multiple prescriptions for a hospital case
  */
 export const prescribeMedication = ah(async (req, res) => {
   const { id: caseId } = req.params;
-  const { drug_name, dosage, frequency, duration_days, instructions } = req.body;
-
-  if (!drug_name || !dosage) {
-    throw httpError(400, 'drug_name and dosage are required');
-  }
+  const rawItems = Array.isArray(req.body.medications) ? req.body.medications : [req.body];
 
   const { data: c, error: caseErr } = await db
     .from('hospital_cases')
@@ -71,23 +67,33 @@ export const prescribeMedication = ah(async (req, res) => {
 
   if (caseErr || !c) throw httpError(404, 'Case not found');
 
-  const medPayload = {
-    hospital_id: req.tenant.id,
-    hospital_case_id: caseId,
-    drug_name: String(drug_name).trim(),
-    dosage: String(dosage).trim(),
-    frequency: frequency ? String(frequency).trim() : 'Once daily',
-    duration_days: duration_days ? parseInt(duration_days, 10) : 7,
-    instructions: instructions ? String(instructions).trim() : null,
-    dispense_status: 'prescribed',
-    doctor_id: req.staff.id
-  };
+  const payloads = rawItems
+    .map(item => {
+      const drugName = String(item?.drug_name || '').trim();
+      const dosage = String(item?.dosage || '').trim();
+      if (!drugName || !dosage) return null;
+      return {
+        hospital_id: req.tenant.id,
+        hospital_case_id: caseId,
+        drug_name: drugName,
+        dosage,
+        frequency: item?.frequency ? String(item.frequency).trim() : 'Once daily',
+        duration_days: item?.duration_days ? parseInt(item.duration_days, 10) : 7,
+        instructions: item?.instructions ? String(item.instructions).trim() : null,
+        dispense_status: 'prescribed',
+        doctor_id: req.staff.id
+      };
+    })
+    .filter(Boolean);
 
-  const { data: created, error } = await db
+  if (!payloads.length) {
+    throw httpError(400, 'At least one medication with drug_name and dosage is required');
+  }
+
+  const { data: createdList, error } = await db
     .from('hospital_medications')
-    .insert(medPayload)
-    .select()
-    .single();
+    .insert(payloads)
+    .select();
 
   if (error) throw httpError(500, error.message);
 
@@ -96,7 +102,7 @@ export const prescribeMedication = ah(async (req, res) => {
     await db.from('hospital_cases').update({ status: 'pending_pharmacy' }).eq('id', caseId);
   }
 
-  // Timeline
+  const summaryMeds = (createdList || []).map(m => `${m.drug_name} ${m.dosage}`).join(', ');
   await db.from('hospital_case_timeline').insert({
     hospital_id: req.tenant.id,
     hospital_case_id: caseId,
@@ -104,10 +110,14 @@ export const prescribeMedication = ah(async (req, res) => {
     to_status: 'pending_pharmacy',
     actor_id: req.staff.id,
     actor_role: req.staff.role,
-    note: `Prescription issued: ${created.drug_name} ${created.dosage}`
+    note: `Prescription(s) issued: ${summaryMeds}`
   });
 
-  res.status(201).json({ ok: true, medication: created });
+  res.status(201).json({
+    ok: true,
+    medication: createdList[0],
+    medications: createdList
+  });
 });
 
 /**

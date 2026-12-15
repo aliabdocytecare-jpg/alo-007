@@ -61,8 +61,8 @@ export const schedule = ah(async (req, res) => {
       throw httpError(400, 'Saudi Privacy Law compliance: You must confirm that all patient-identifying information has been hidden/redacted.');
     }
     const cleanQuestions = Array.isArray(questions) ? questions.map(q => String(q || '').trim()).filter(Boolean) : [];
-    if (cleanQuestions.length < 3) {
-      throw httpError(400, 'All 3 compulsory clinical questions for the International Consultant are required.');
+    if (cleanQuestions.length < 1) {
+      throw httpError(400, 'At least 1 clinical question for the International Consultant is required.');
     }
     const updatedHistory = {
       ...(typeof c.history === 'object' && c.history ? c.history : {}),
@@ -288,20 +288,42 @@ export const listFormulary = ah(async (req, res) => {
   res.json(data || []);
 });
 
-// F-RX-02 / BR-021: prescriptions attach to the case; multiple allowed.
+// F-RX-02 / BR-021: prescriptions attach to the case; single or batch supported.
 export const addPrescription = ah(async (req, res) => {
-  const { drug_name, dosage, frequency, duration, route, special_instructions, source, formulary_id } = req.body;
-  if (!drug_name?.trim()) throw httpError(400, 'Drug name is required.');
-  if (!['FORMULARY', 'FREE_TEXT'].includes(source)) throw httpError(400, 'Invalid prescription source.');
-  const { data, error } = await db.from('prescriptions').insert({
-    case_id: req.case.id, doctor_id: req.session.sub,
-    drug_name: drug_name.trim(), dosage: dosage || null, frequency: frequency || null,
-    duration: duration || null, route: route || null, special_instructions: special_instructions || null,
-    source, formulary_id: formulary_id || null
-  }).select().single();
+  const items = Array.isArray(req.body.prescriptions) ? req.body.prescriptions : [req.body];
+  const rows = items
+    .map(item => {
+      const drugName = String(item?.drug_name || '').trim();
+      if (!drugName) return null;
+      const src = ['FORMULARY', 'FREE_TEXT'].includes(item?.source) ? item.source : 'FREE_TEXT';
+      return {
+        case_id: req.case.id,
+        doctor_id: req.session.sub,
+        drug_name: drugName,
+        dosage: item?.dosage ? String(item.dosage).trim() : null,
+        frequency: item?.frequency ? String(item.frequency).trim() : null,
+        duration: item?.duration ? String(item.duration).trim() : null,
+        route: item?.route ? String(item.route).trim() : null,
+        special_instructions: item?.special_instructions ? String(item.special_instructions).trim() : null,
+        source: src,
+        formulary_id: item?.formulary_id || null
+      };
+    })
+    .filter(Boolean);
+
+  if (!rows.length) throw httpError(400, 'At least one drug name is required.');
+
+  const { data, error } = await db.from('prescriptions').insert(rows).select();
   if (error) throw httpError(500, error.message);
-  await audit(req, 'PRESCRIPTION_ISSUED', { resourceType: 'case', resourceId: req.case.id, detail: { prescription_id: data.id } });
-  res.status(201).json(data);
+
+  for (const row of data || []) {
+    await audit(req, 'PRESCRIPTION_ISSUED', { resourceType: 'case', resourceId: req.case.id, detail: { prescription_id: row.id } });
+  }
+
+  if (Array.isArray(req.body.prescriptions)) {
+    return res.status(201).json({ ok: true, prescriptions: data || [] });
+  }
+  res.status(201).json(data[0]);
 });
 
 // Test C2 / US-DOC-002 AC3: prior consultation context for follow-up cases.

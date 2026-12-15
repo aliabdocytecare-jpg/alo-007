@@ -325,8 +325,8 @@ export const dispatchCaseReview = ah(async (req, res) => {
     throw httpError(400, 'Saudi Privacy Law compliance: You must confirm that all patient-identifying information has been hidden/redacted.');
   }
   const cleanQuestions = Array.isArray(questions) ? questions.map(q => String(q || '').trim()).filter(Boolean) : [];
-  if (cleanQuestions.length < 3) {
-    throw httpError(400, 'All 3 compulsory clinical questions for the International Consultant are required.');
+  if (cleanQuestions.length < 1) {
+    throw httpError(400, 'At least 1 clinical question for the International Consultant is required.');
   }
 
   const validTypes = ['fresh_case', 'additional_reports', 'second_review', 'meeting_request', 'post_meeting_review', 'follow_up'];

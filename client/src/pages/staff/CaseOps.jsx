@@ -51,15 +51,16 @@ function NurseDesk({ c, reload }) {
   const [deidFile, setDeidFile] = useState(null);
   const [deidUploading, setDeidUploading] = useState(false);
   const [questions, setQuestions] = useState(
-    Array.isArray(c.history?.nurse_questions) && c.history.nurse_questions.length === 3
+    Array.isArray(c.history?.nurse_questions) && c.history.nurse_questions.length >= 1
       ? c.history.nurse_questions
-      : ['', '', '']
+      : ['']
   );
   const [transEnReason, setTransEnReason] = useState(c.history?.translated_reason_en || c.reason || '');
   const [transEnHistory, setTransEnHistory] = useState(c.history?.translated_history_en || '');
   const [finalReportAr, setFinalReportAr] = useState(c.final_report_ar || '');
 
-  const allQuestionsFilled = questions.every(q => String(q || '').trim().length > 0);
+  const cleanQuestions = questions.map(q => String(q || '').trim()).filter(Boolean);
+  const allQuestionsFilled = String(questions[0] || '').trim().length > 0;
   const canDispatchToConsultant = deidConsent && allQuestionsFilled;
 
   // Sort International Consultants so matching case specialty appears first
@@ -181,7 +182,7 @@ function NurseDesk({ c, reload }) {
       <div className="alo-wizard-steps">
         {[
           { num: 1, label: lang === 'ar' ? 'المستندات وإخفاء الهوية' : 'Docs & De-ID' },
-          { num: 2, label: lang === 'ar' ? 'الترجمة و٣ أسئلة' : 'Translation & 3 Qs' },
+          { num: 2, label: lang === 'ar' ? 'الترجمة والأسئلة' : 'Translation & Questions' },
           { num: 3, label: lang === 'ar' ? 'الدفع والإسناد والرابط' : 'Payment & Assign' },
           { num: 4, label: lang === 'ar' ? 'التقرير والإصدار' : 'Report & Release' },
         ].map(tb => (
@@ -278,7 +279,7 @@ function NurseDesk({ c, reload }) {
           </div>
         )}
           <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
-            <button type="button" onClick={() => setDeskTab(2)}>{lang === 'ar' ? 'التالي: الترجمة ←' : 'Next: Translation & 3 Qs →'}</button>
+            <button type="button" onClick={() => setDeskTab(2)}>{lang === 'ar' ? 'التالي: الترجمة والأسئلة ←' : 'Next: Translation & Questions →'}</button>
           </div>
         </div>
       )}
@@ -321,25 +322,50 @@ function NurseDesk({ c, reload }) {
           </Field>
         </div>
 
-        {/* 3. 3 Compulsory Questions for International Consultant */}
+        {/* 3. Clinical Questions for International Consultant (Question 1 required, add more as needed) */}
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>{t('compulsoryQuestionsTitle')}</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '0.9rem' }}>{t('compulsoryQuestionsTitle')}</strong>
+            <button
+              type="button"
+              className="btn"
+              style={{ fontSize: '0.78rem', padding: '4px 10px' }}
+              onClick={() => setQuestions([...questions, ''])}
+            >
+              + {lang === 'ar' ? 'إضافة سؤال' : 'Add Question'}
+            </button>
+          </div>
           <p className="muted" style={{ margin: '2px 0 8px', fontSize: '0.82rem' }}>
             {t('compulsoryQuestionsDesc')}
           </p>
-          {[0, 1, 2].map(idx => (
-            <Field key={idx} label={`${t('questionLabel')} ${idx + 1} *`}>
-              <input
-                dir="ltr"
-                value={questions[idx] || ''}
-                onChange={e => {
-                  const next = [...questions];
-                  next[idx] = e.target.value;
-                  setQuestions(next);
-                }}
-                placeholder={t('compulsoryQuestionPlaceholder', { n: idx + 1 })}
-              />
-            </Field>
+          {questions.map((qVal, idx) => (
+            <div key={idx} style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginBottom: 6 }}>
+              <div style={{ flex: 1 }}>
+                <Field label={`${t('questionLabel')} ${idx + 1}${idx === 0 ? ' *' : ''}`}>
+                  <input
+                    dir="ltr"
+                    value={qVal || ''}
+                    onChange={e => {
+                      const next = [...questions];
+                      next[idx] = e.target.value;
+                      setQuestions(next);
+                    }}
+                    placeholder={t('compulsoryQuestionPlaceholder', { n: idx + 1 })}
+                  />
+                </Field>
+              </div>
+              {idx > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  title={lang === 'ar' ? 'حذف السؤال' : 'Remove question'}
+                  style={{ marginBottom: 10, padding: '6px 10px', lineHeight: 1, color: '#dc2626', borderColor: '#fca5a5' }}
+                  onClick={() => setQuestions(questions.filter((_, i) => i !== idx))}
+                >
+                  ×
+                </button>
+              )}
+            </div>
           ))}
         </div>
 
@@ -505,7 +531,7 @@ function NurseDesk({ c, reload }) {
                   specialist_name: triSpecialist.name,
                   specialist_phone: triSpecialist.phone,
                   deidentified_consent: deidConsent,
-                  questions,
+                  questions: cleanQuestions,
                   translated_reason_en: transEnReason,
                   translated_history_en: transEnHistory
                 });
@@ -591,7 +617,7 @@ function NurseDesk({ c, reload }) {
                   specialist_phone: spec.phone,
                   request_type: spec.request_type || 'fresh_case',
                   deidentified_consent: deidConsent,
-                  questions,
+                  questions: cleanQuestions,
                   translated_reason_en: transEnReason,
                   translated_history_en: transEnHistory
                 });
@@ -864,9 +890,9 @@ function DoctorPanel({ c, reload }) {
   const dirty = useRef(false);
   const [report, setReport] = useState('');
   const [fu, setFu] = useState({ on: false, timeframe: '', type: 'ONLINE', reason: '' });
-  const [rxTab, setRxTab] = useState('FORMULARY');
+  const emptyRxRow = () => ({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
   const [formulary, setFormulary] = useState([]);
-  const [rx, setRx] = useState({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
+  const [rxRows, setRxRows] = useState([emptyRxRow()]);
   const [parentCtx, setParentCtx] = useState(null);
 
   useEffect(() => {
@@ -900,11 +926,24 @@ function DoctorPanel({ c, reload }) {
   const setNote = (k, val) => { dirty.current = true; setNotes({ ...notes, [k]: val }); };
   const saveNotes = () => run(async () => { const r = await api.post(`/cases/${c.id}/notes`, notes); dirty.current = false; setSavedAt(r.data.saved_at); }, t('autosaved'));
 
-  const pickDrug = id => {
-    const d = formulary.find(x => x.id === id);
-    if (!d) return setRx({ ...rx, formulary_id: '', drug_name: '' });
-    setRx({ ...rx, formulary_id: d.id, drug_name: d.generic_name, dosage: d.common_dosages?.[0] || '', route: d.route || '' });
+  const updateRxRow = (idx, field, value) => {
+    setRxRows(prev => prev.map((row, i) => {
+      if (i !== idx) return row;
+      const updated = { ...row, [field]: value };
+      if (field === 'drug_name') {
+        const match = formulary.find(d => d.generic_name.toLowerCase() === String(value || '').trim().toLowerCase());
+        if (match) {
+          updated.formulary_id = match.id;
+          if (!updated.dosage && match.common_dosages?.[0]) updated.dosage = match.common_dosages[0];
+          if (!updated.route && match.route) updated.route = match.route;
+        } else {
+          updated.formulary_id = '';
+        }
+      }
+      return updated;
+    }));
   };
+  const validRxRows = rxRows.filter(r => r.drug_name.trim().length > 0);
 
   const joinable = c.consultation?.meet_url && c.consultation.scheduled_at && Date.now() >= new Date(c.consultation.scheduled_at).getTime() - 15 * 60_000;
   // DEC-072: Allow doctor to write and report directly on assigned cases (written opinion / consultation)
@@ -1026,32 +1065,70 @@ function DoctorPanel({ c, reload }) {
 
       {canWrite && (
         <div style={{ marginTop: 12 }}>
-          <h3>{t('prescriptions')}</h3>
-          <div className="tabs">
-            <button className={rxTab === 'FORMULARY' ? 'active' : ''} onClick={() => setRxTab('FORMULARY')}>{t('formulary')}</button>
-            <button className={rxTab === 'FREE_TEXT' ? 'active' : ''} onClick={() => setRxTab('FREE_TEXT')}>{t('freeText')}</button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <h3 style={{ margin: 0 }}>{t('prescriptions')}</h3>
+            <button
+              type="button"
+              className="btn"
+              style={{ fontSize: '0.82rem', padding: '4px 10px' }}
+              onClick={() => setRxRows(prev => [...prev, emptyRxRow()])}
+            >
+              + {lang === 'ar' ? 'إضافة دواء' : 'Add Medicine'}
+            </button>
           </div>
-          {rxTab === 'FORMULARY' && (
-            <Field label={t('formulary')}>
-              <select value={rx.formulary_id} onChange={e => pickDrug(e.target.value)}>
-                <option value="">—</option>
-                {formulary.map(d => <option key={d.id} value={d.id}>{d.generic_name}{d.brand_name ? ` (${d.brand_name})` : ''}</option>)}
-              </select>
-            </Field>
-          )}
-          <div className="grid2">
-            <Field label={t('drugName')}><input value={rx.drug_name} onChange={e => setRx({ ...rx, drug_name: e.target.value })} /></Field>
-            <Field label={t('dosage')}><input value={rx.dosage} onChange={e => setRx({ ...rx, dosage: e.target.value })} /></Field>
-            <Field label={t('frequency')}><input value={rx.frequency} onChange={e => setRx({ ...rx, frequency: e.target.value })} /></Field>
-            <Field label={t('duration')}><input value={rx.duration} onChange={e => setRx({ ...rx, duration: e.target.value })} /></Field>
-            <Field label={t('route')}><input value={rx.route} onChange={e => setRx({ ...rx, route: e.target.value })} /></Field>
-            <Field label={t('instructions')}><input value={rx.special_instructions} onChange={e => setRx({ ...rx, special_instructions: e.target.value })} /></Field>
-          </div>
-          <ActionButton disabled={!rx.drug_name.trim()} okText={t('addedOk')} onClick={async () => {
-            await api.post(`/cases/${c.id}/prescriptions`, { ...rx, source: rxTab });
-            setRx({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
+          <datalist id="doctor-formulary-list">
+            {formulary.map(d => (
+              <option key={d.id} value={d.generic_name}>
+                {d.brand_name ? `${d.generic_name} (${d.brand_name})` : d.generic_name}
+              </option>
+            ))}
+          </datalist>
+          {rxRows.map((row, idx) => (
+            <div key={idx} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <strong style={{ fontSize: '0.85rem' }}>{lang === 'ar' ? `دواء ${idx + 1}` : `Medicine ${idx + 1}`}</strong>
+                {rxRows.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ fontSize: '0.78rem', padding: '2px 8px', lineHeight: 1.2, color: '#dc2626', borderColor: '#fca5a5' }}
+                    onClick={() => setRxRows(prev => prev.filter((_, i) => i !== idx))}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <div className="grid2">
+                <Field label={t('drugName')}>
+                  <input
+                    list="doctor-formulary-list"
+                    value={row.drug_name}
+                    onChange={e => updateRxRow(idx, 'drug_name', e.target.value)}
+                    placeholder={lang === 'ar' ? 'اكتب اسم الدواء...' : 'Type drug name...'}
+                  />
+                </Field>
+                <Field label={t('dosage')}><input value={row.dosage} onChange={e => updateRxRow(idx, 'dosage', e.target.value)} /></Field>
+                <Field label={t('frequency')}><input value={row.frequency} onChange={e => updateRxRow(idx, 'frequency', e.target.value)} /></Field>
+                <Field label={t('duration')}><input value={row.duration} onChange={e => updateRxRow(idx, 'duration', e.target.value)} /></Field>
+                <Field label={t('route')}><input value={row.route} onChange={e => updateRxRow(idx, 'route', e.target.value)} /></Field>
+                <Field label={t('instructions')}><input value={row.special_instructions} onChange={e => updateRxRow(idx, 'special_instructions', e.target.value)} /></Field>
+              </div>
+            </div>
+          ))}
+          <ActionButton disabled={validRxRows.length === 0} okText={t('addedOk')} onClick={async () => {
+            await api.post(`/cases/${c.id}/prescriptions`, {
+              prescriptions: validRxRows.map(r => ({
+                ...r,
+                source: r.formulary_id ? 'FORMULARY' : 'FREE_TEXT'
+              }))
+            });
+            setRxRows([emptyRxRow()]);
             reload();
-          }}>{t('addRx')}</ActionButton>
+          }}>
+            {validRxRows.length > 1
+              ? (lang === 'ar' ? `إضافة جميع الوصفات (${validRxRows.length})` : `Add All Prescriptions (${validRxRows.length})`)
+              : t('addRx')}
+          </ActionButton>
         </div>
       )}
 

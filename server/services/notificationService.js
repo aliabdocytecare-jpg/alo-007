@@ -82,9 +82,10 @@ export async function notify({ event, caseId = null, recipientType, recipientId 
 }
 
 export async function notifyStaffRole(role, payload) {
-  const { data: staff } = await db.from('staff_users').select().eq('role', role).eq('is_active', true);
+  const roles = Array.isArray(role) ? role : [role];
+  const { data: staff } = await db.from('staff_users').select().in('role', roles).eq('is_active', true);
   for (const s of staff || []) await notify({ ...payload, recipientType: 'staff', recipientId: s.id });
 }
 
-export const notifyCoordinators = payload => notifyStaffRole('coordinator', payload);
+export const notifyCoordinators = payload => notifyStaffRole(['coordinator', 'nurse'], payload);
 export const notifyAdmins = payload => notifyStaffRole('admin', payload);

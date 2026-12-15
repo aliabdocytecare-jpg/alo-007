@@ -40,8 +40,10 @@ export default function HospitalDashboard() {
   const [activeCase, setActiveCase] = useState(null);
   const [doctorOpinion, setDoctorOpinion] = useState('');
   const [testCatalogue, setTestCatalogue] = useState([]);
-  const [selectedTestId, setSelectedTestId] = useState('');
-  const [newMed, setNewMed] = useState({ drug_name: '', dosage: '', frequency: '', duration_days: 7 });
+  const emptyLabRow = () => ({ test_name: '', specimen_type: 'Blood', priority: 'routine', test_catalogue_id: '' });
+  const emptyMedRow = () => ({ drug_name: '', dosage: '', frequency: '', duration_days: 7 });
+  const [labRows, setLabRows] = useState([emptyLabRow()]);
+  const [medRows, setMedRows] = useState([emptyMedRow()]);
   const [intlOpinionForm, setIntlOpinionForm] = useState({ specialty: '', clinical_question: '', consented_by_name: '', patient_consent: false, urgency: 'routine' });
   const [showIntlModal, setShowIntlModal] = useState(false);
 
@@ -197,33 +199,73 @@ export default function HospitalDashboard() {
     } catch (e) { setErr(errMsg(e)); throw e; }
   };
 
-  // Doctor: Order Lab Test
+  const updateLabRow = (idx, field, value) => {
+    setLabRows(prev => prev.map((row, i) => {
+      if (i !== idx) return row;
+      const next = { ...row, [field]: value };
+      if (field === 'test_name') {
+        const match = testCatalogue.find(item => item.name.toLowerCase() === value.trim().toLowerCase());
+        if (match) {
+          next.test_catalogue_id = match.id;
+          if (match.specimen_type) next.specimen_type = match.specimen_type;
+        } else {
+          next.test_catalogue_id = '';
+        }
+      }
+      return next;
+    }));
+  };
+
+  const updateMedRow = (idx, field, value) => {
+    setMedRows(prev => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+  };
+
+  const validLabRows = labRows.filter(r => r.test_name.trim());
+  const validMedRows = medRows.filter(r => r.drug_name.trim() && r.dosage.trim());
+
+  // Doctor: Order Multiple Lab Tests in one click
   const orderLab = async () => {
-    if (!activeCase || !selectedTestId) return;
+    if (!activeCase || !validLabRows.length) return;
     setErr(''); setOk('');
     try {
       const { data } = await api.post('/hospital/lab/tests', {
         hospital_case_id: activeCase.id,
-        test_catalogue_id: selectedTestId,
-        priority: 'routine'
+        tests: validLabRows.map(r => ({
+          test_catalogue_id: r.test_catalogue_id || null,
+          test_name: r.test_name.trim(),
+          specimen_type: r.specimen_type || 'Blood',
+          priority: r.priority || 'routine'
+        }))
       });
-      setOk(t('labOrderedMsg', { specimen: data.test.specimen_id }));
-      setSelectedTestId('');
+      const count = (data.tests || []).length || 1;
+      setOk(lang === 'ar'
+        ? `تم طلب ${count} فحص مخبري بنجاح`
+        : `${count} lab test(s) ordered (${(data.tests || [data.test]).map(x => x?.specimen_id).filter(Boolean).join(', ')})`);
+      setLabRows([emptyLabRow()]);
       const cRes = await api.get(`/hospital/cases/${activeCase.id}`);
       setActiveCase(cRes.data.case);
     } catch (e) { setErr(errMsg(e)); throw e; }
   };
 
-  // Doctor: Prescribe Medication
+  // Doctor: Prescribe Multiple Medications in one click
   const addPrescription = async (e) => {
     e?.preventDefault();
-    if (!activeCase || !newMed.drug_name) return;
+    if (!activeCase || !validMedRows.length) return;
     setErr(''); setOk('');
     try {
-      const medPayload = { ...newMed, frequency: newMed.frequency.trim() || (lang === 'ar' ? 'مرة واحدة يوميًا' : 'Once daily') };
-      await api.post(`/hospital/cases/${activeCase.id}/medications`, medPayload);
-      setOk(t('prescribedMsg', { drug: newMed.drug_name }));
-      setNewMed({ drug_name: '', dosage: '', frequency: '', duration_days: 7 });
+      const defaultFreq = lang === 'ar' ? 'مرة واحدة يوميًا' : 'Once daily';
+      await api.post(`/hospital/cases/${activeCase.id}/medications`, {
+        medications: validMedRows.map(m => ({
+          drug_name: m.drug_name.trim(),
+          dosage: m.dosage.trim(),
+          frequency: m.frequency.trim() || defaultFreq,
+          duration_days: m.duration_days || 7
+        }))
+      });
+      setOk(lang === 'ar'
+        ? `تم إرسال ${validMedRows.length} وصفة دوائية للصيدلية`
+        : `${validMedRows.length} medication(s) sent to pharmacy`);
+      setMedRows([emptyMedRow()]);
       const cRes = await api.get(`/hospital/cases/${activeCase.id}`);
       setActiveCase(cRes.data.case);
     } catch (e) { setErr(errMsg(e)); }
@@ -734,31 +776,108 @@ export default function HospitalDashboard() {
                 )}
               </section>
 
-              {/* Order Lab & Rx */}
+              {/* Order Lab & Rx (Batch Add, Add, Add — No Dropdowns) */}
               <div className="grid2">
                 <section className="box">
                   <h3>{t('orderLabTestTitle')}</h3>
-                  <Field label={t('selectTestCatalogue')}>
-                    <select value={selectedTestId} onChange={e => setSelectedTestId(e.target.value)}>
-                      <option value="">{t('chooseCatalogueItem')}</option>
-                      {testCatalogue.map(item => (
-                        <option key={item.id} value={item.id}>{item.name} ({translateDynamic(item.category, lang)} - {translateDynamic(item.specimen_type, lang)})</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <ActionButton onClick={orderLab} disabled={!selectedTestId} style={{ marginTop: 8 }} okText={t('orderedOk')}>{t('placeLabOrder')}</ActionButton>
+                  <datalist id="hosp-test-catalogue-list">
+                    {testCatalogue.map(item => (
+                      <option key={item.id} value={item.name}>
+                        {item.name} ({translateDynamic(item.category, lang)} - {translateDynamic(item.specimen_type, lang)})
+                      </option>
+                    ))}
+                  </datalist>
+                  {labRows.map((row, idx) => (
+                    <div key={idx} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 10, background: '#f8fafc' }}>
+                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <strong style={{ fontSize: '0.84rem' }}>{lang === 'ar' ? `فحص ${idx + 1}` : `Test #${idx + 1}`}</strong>
+                        {labRows.length > 1 && (
+                          <button type="button" className="btn" style={{ padding: '2px 8px', color: '#dc2626', borderColor: '#fca5a5' }} onClick={() => setLabRows(labRows.filter((_, j) => j !== idx))}>
+                            ×
+                          </button>
+                        )}
+                      </div>
+                      <Field label={lang === 'ar' ? 'اسم الفحص *' : 'Test Name *'}>
+                        <input
+                          list="hosp-test-catalogue-list"
+                          value={row.test_name}
+                          onChange={e => updateLabRow(idx, 'test_name', e.target.value)}
+                          placeholder={lang === 'ar' ? 'مثال: صورة دم كاملة (CBC)' : 'e.g. Complete Blood Count (CBC)'}
+                        />
+                      </Field>
+                      <div className="grid2">
+                        <Field label={lang === 'ar' ? 'نوع العينة' : 'Specimen Type'}>
+                          <input
+                            value={row.specimen_type}
+                            onChange={e => updateLabRow(idx, 'specimen_type', e.target.value)}
+                            placeholder="Blood / Urine / Imaging"
+                          />
+                        </Field>
+                        <Field label={lang === 'ar' ? 'الأولوية' : 'Priority'}>
+                          <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                            {['routine', 'urgent', 'stat'].map(pr => (
+                              <button
+                                key={pr}
+                                type="button"
+                                className={row.priority === pr ? '' : 'btn'}
+                                style={{ padding: '4px 8px', fontSize: '0.76rem', textTransform: 'capitalize' }}
+                                onClick={() => updateLabRow(idx, 'priority', pr)}
+                              >
+                                {pr}
+                              </button>
+                            ))}
+                          </div>
+                        </Field>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                    <button type="button" className="btn" onClick={() => setLabRows([...labRows, emptyLabRow()])}>
+                      + {lang === 'ar' ? 'إضافة فحص آخر' : 'Add Test'}
+                    </button>
+                    <ActionButton onClick={orderLab} disabled={!validLabRows.length} okText={t('orderedOk')}>
+                      {lang === 'ar' ? `طلب الفحوصات (${validLabRows.length})` : `Order All Tests (${validLabRows.length})`}
+                    </ActionButton>
+                  </div>
                 </section>
 
                 <section className="box">
                   <h3>{t('prescribeMedTitle')}</h3>
                   <form onSubmit={addPrescription}>
-                    <Field label={t('drugName')}><input required value={newMed.drug_name} onChange={e => setNewMed({ ...newMed, drug_name: e.target.value })} placeholder={t('drugNamePlaceholder')} /></Field>
-                    <Field label={t('dosage')}><input required value={newMed.dosage} onChange={e => setNewMed({ ...newMed, dosage: e.target.value })} placeholder={t('dosagePlaceholder')} /></Field>
-                    <div className="grid2">
-                      <Field label={t('frequency')}><input placeholder={lang === 'ar' ? 'مثال: مرة واحدة يوميًا' : 'e.g. Once daily'} value={newMed.frequency} onChange={e => setNewMed({ ...newMed, frequency: e.target.value })} /></Field>
-                      <Field label={t('durationDaysLabel')}><input type="number" value={newMed.duration_days} onChange={e => setNewMed({ ...newMed, duration_days: e.target.value })} /></Field>
+                    {medRows.map((row, idx) => (
+                      <div key={idx} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginBottom: 10, background: '#f8fafc' }}>
+                        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <strong style={{ fontSize: '0.84rem' }}>{lang === 'ar' ? `دواء ${idx + 1}` : `Medicine #${idx + 1}`}</strong>
+                          {medRows.length > 1 && (
+                            <button type="button" className="btn" style={{ padding: '2px 8px', color: '#dc2626', borderColor: '#fca5a5' }} onClick={() => setMedRows(medRows.filter((_, j) => j !== idx))}>
+                              ×
+                            </button>
+                          )}
+                        </div>
+                        <Field label={`${t('drugName')} *`}>
+                          <input value={row.drug_name} onChange={e => updateMedRow(idx, 'drug_name', e.target.value)} placeholder={t('drugNamePlaceholder')} />
+                        </Field>
+                        <Field label={`${t('dosage')} *`}>
+                          <input value={row.dosage} onChange={e => updateMedRow(idx, 'dosage', e.target.value)} placeholder={t('dosagePlaceholder')} />
+                        </Field>
+                        <div className="grid2">
+                          <Field label={t('frequency')}>
+                            <input placeholder={lang === 'ar' ? 'مثال: مرة واحدة يوميًا' : 'e.g. Once daily'} value={row.frequency} onChange={e => updateMedRow(idx, 'frequency', e.target.value)} />
+                          </Field>
+                          <Field label={t('durationDaysLabel')}>
+                            <input type="number" value={row.duration_days} onChange={e => updateMedRow(idx, 'duration_days', e.target.value)} />
+                          </Field>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <button type="button" className="btn" onClick={() => setMedRows([...medRows, emptyMedRow()])}>
+                        + {lang === 'ar' ? 'إضافة دواء آخر' : 'Add Medicine'}
+                      </button>
+                      <button type="submit" disabled={!validMedRows.length}>
+                        {lang === 'ar' ? `إرسال للصيدلية (${validMedRows.length})` : `Send All to Pharmacy (${validMedRows.length})`}
+                      </button>
                     </div>
-                    <button type="submit" style={{ marginTop: 8 }}>{t('sendToPharmacy')}</button>
                   </form>
                 </section>
               </div>

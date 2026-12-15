@@ -31,6 +31,7 @@ import * as lab from './controllers/labController.js';
 import * as pharmacy from './controllers/pharmacyController.js';
 import * as caseEnhancements from './controllers/caseEnhancementsController.js';
 import * as bridge from './controllers/bridgeController.js';
+import * as nurseChat from './controllers/nurseChatController.js';
 import { releaseExpiredFreeSlots } from './services/hospitalSlotService.js';
 import { transition } from './services/caseService.js';
 import { notify, notifyCoordinators, notifyAdmins } from './services/notificationService.js';
@@ -38,7 +39,12 @@ import { getWhatsAppConfig, whatsappMode, checkTemplateDrift } from './services/
 import { TERMINAL } from './services/stateMachine.js';
 
 export const app = express();
-app.use(compression());
+app.use(compression({
+  filter: (req, res) => {
+    if (req.headers.accept && req.headers.accept.includes('text/event-stream')) return false;
+    return compression.filter(req, res);
+  }
+}));
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 app.set('trust proxy', 1); // Nginx/Traefik reverse proxy (Blueprint §6)
 // DEC-049: CSP tuned so the same-origin React SPA works (inline styles/scripts, self API/PDF).
@@ -292,6 +298,19 @@ api.get('/public/screen/:pin/waiting/stream', publicHosp.streamWaitingScreen);
 api.get('/public/reports-request/:token', reviewLimiter, caseEnhancements.getPublicReportsRequest);
 api.post('/public/reports-request/:token/upload', reviewLimiter, docs.upload.single('file'), caseEnhancements.uploadPublicReportsRequest);
 api.post('/public/nurse-enquiry', authLimiter, cases.createPublicNurseEnquiry);
+
+// ---- Talk to Nurse Live Chat (Patient <-> ALO Nurse, separate from cases) ----
+api.post('/public/nurse-chat/start', authLimiter, nurseChat.startNurseChat);
+api.get('/public/nurse-chat/:token', nurseChat.getPublicNurseChat);
+api.post('/public/nurse-chat/:token/messages', reviewLimiter, nurseChat.sendPublicNurseMessage);
+api.get('/public/nurse-chat/:token/stream', nurseChat.streamPublicNurseChat);
+
+api.get('/staff/nurse-chats', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.listNurseChats);
+api.get('/staff/nurse-chats/stream', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.streamNurseChats);
+api.get('/staff/nurse-chats/:id', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.getNurseChatDetail);
+api.post('/staff/nurse-chats/:id/messages', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.sendNurseChatMessage);
+api.post('/staff/nurse-chats/:id/call-status', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.updateNurseChatCallStatus);
+api.post('/staff/nurse-chats/:id/close', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, nurseChat.closeNurseChat);
 
 // ---- Bridge 2: Saudi Hospital ➔ Global Specialist Second Opinion (DEC-056) ----
 api.get('/staff/intl-opinions', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.listIntlOpinionsForStaff);

@@ -91,10 +91,10 @@ export const listLabTests = ah(async (req, res) => {
 
 /**
  * POST /api/v1/hospital/lab/tests
- * Doctor requests a lab test for a patient
+ * Doctor requests one or multiple lab tests for a patient
  */
 export const requestLabTest = ah(async (req, res) => {
-  const { hospital_case_id, test_catalogue_id, test_name, specimen_type, priority, parameters, notes } = req.body;
+  const { hospital_case_id, tests } = req.body;
 
   if (!hospital_case_id) throw httpError(400, 'hospital_case_id is required');
 
@@ -107,29 +107,45 @@ export const requestLabTest = ah(async (req, res) => {
 
   if (caseErr || !c) throw httpError(404, 'Case not found');
 
-  const specimenId = generateSpecimenId(req.tenant.short_name);
+  const rawItems = Array.isArray(tests) ? tests : [req.body];
+  const catIds = [...new Set(rawItems.map(i => i?.test_catalogue_id).filter(Boolean))];
+  const { data: catRows } = catIds.length
+    ? await db.from('hospital_test_catalogue').select('id, name, specimen_type').in('id', catIds).eq('hospital_id', req.tenant.id)
+    : { data: [] };
+  const catMap = Object.fromEntries((catRows || []).map(item => [item.id, item]));
 
-  const testPayload = {
-    hospital_id: req.tenant.id,
-    hospital_case_id,
-    hospital_patient_id: c.hospital_patient_id,
-    test_catalogue_id: test_catalogue_id || null,
-    test_name: test_name || 'Lab Panel',
-    specimen_type: specimen_type || 'Blood',
-    specimen_id: specimenId,
-    priority: ['routine', 'urgent', 'stat'].includes(priority) ? priority : 'routine',
-    parameters: Array.isArray(parameters) ? parameters : [],
-    status: 'requested',
-    result_status: 'normal',
-    notes: notes || null,
-    requested_by: req.staff.id
-  };
+  const payloads = rawItems
+    .map(item => {
+      const cat = item?.test_catalogue_id ? catMap[item.test_catalogue_id] : null;
+      const resolvedName = String(item?.test_name || cat?.name || '').trim();
+      if (!resolvedName) return null;
+      const specimenId = generateSpecimenId(req.tenant.short_name);
+      return {
+        hospital_id: req.tenant.id,
+        hospital_case_id,
+        hospital_patient_id: c.hospital_patient_id,
+        test_catalogue_id: item?.test_catalogue_id || null,
+        test_name: resolvedName,
+        specimen_type: String(item?.specimen_type || cat?.specimen_type || 'Blood').trim(),
+        specimen_id: specimenId,
+        priority: ['routine', 'urgent', 'stat'].includes(item?.priority) ? item.priority : 'routine',
+        parameters: Array.isArray(item?.parameters) ? item.parameters : [],
+        status: 'requested',
+        result_status: 'normal',
+        notes: item?.notes || null,
+        requested_by: req.staff.id
+      };
+    })
+    .filter(Boolean);
 
-  const { data: created, error } = await db
+  if (!payloads.length) {
+    throw httpError(400, 'At least one lab test name is required');
+  }
+
+  const { data: createdList, error } = await db
     .from('hospital_lab_tests')
-    .insert(testPayload)
-    .select()
-    .single();
+    .insert(payloads)
+    .select();
 
   if (error) throw httpError(500, error.message);
 
@@ -138,7 +154,7 @@ export const requestLabTest = ah(async (req, res) => {
     await db.from('hospital_cases').update({ status: 'pending_lab' }).eq('id', c.id);
   }
 
-  // Timeline
+  const summaryNames = (createdList || []).map(t => `${t.test_name} (${t.specimen_id})`).join(', ');
   await db.from('hospital_case_timeline').insert({
     hospital_id: req.tenant.id,
     hospital_case_id,
@@ -146,23 +162,28 @@ export const requestLabTest = ah(async (req, res) => {
     to_status: 'pending_lab',
     actor_id: req.staff.id,
     actor_role: req.staff.role,
-    note: `Lab test ordered: ${created.test_name} (${created.specimen_id})`
+    note: `Lab test(s) ordered: ${summaryNames}`
   });
 
-  await audit(req, 'LAB_REQUESTED', {
-    resourceType: 'hospital_lab_test',
-    resourceId: created.id,
-    detail: { test_name: created.test_name, specimen_id: specimenId, priority: created.priority },
-    hospitalId: req.tenant.id
-  });
+  for (const created of createdList || []) {
+    await audit(req, 'LAB_REQUESTED', {
+      resourceType: 'hospital_lab_test',
+      resourceId: created.id,
+      detail: { test_name: created.test_name, specimen_id: created.specimen_id, priority: created.priority },
+      hospitalId: req.tenant.id
+    });
+  }
+
+  const enriched = (createdList || []).map(created => ({
+    ...created,
+    barcode_svg: generateBarcode128Svg(created.specimen_id),
+    barcode_encoded: encodeCode128B(created.specimen_id)
+  }));
 
   res.status(201).json({
     ok: true,
-    test: {
-      ...created,
-      barcode_svg: generateBarcode128Svg(specimenId),
-      barcode_encoded: encodeCode128B(specimenId)
-    }
+    test: enriched[0],
+    tests: enriched
   });
 });
 
