@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, errMsg } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateDynamic, dirArrow } from '../../lib/i18n';
 import { ActionButton, Msg } from '../../components/ui';
 import CaseStepper from '../../components/CaseStepper';
 
@@ -261,11 +261,11 @@ export default function Home() {
                   {isAr ? 'متابعة الحالة الجارية' : 'Active Case Live Tracking'}
                 </div>
                 <strong style={{ fontSize: 16 }}>
-                  {activeCase.case_number} {activeCase.specialty ? `· ${activeCase.specialty}` : ''}
+                  <span dir="ltr">{activeCase.case_number}</span> {activeCase.specialty ? `· ${translateDynamic(activeCase.specialty, lang)}` : ''}
                 </strong>
               </div>
               <Link to={`/cases/${activeCase.id}`} className="alo-landing-btn-teal">
-                {isAr ? 'عرض الحالة ←' : 'View Full Case →'}
+                {isAr ? 'عرض الحالة' : 'View Full Case'} {dirArrow('next', lang)}
               </Link>
             </div>
             <CaseStepper workflow={activeCase.workflow} status={activeCase.status} compact={false} />
@@ -384,7 +384,7 @@ export default function Home() {
                 <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center' }}>
                   <ActionButton
                     onClick={submitNurseEnquiry}
-                    okText="Submitted"
+                    okText={t('submittedOk')}
                     disabled={!enquiry.full_name.trim() || !enquiry.phone.trim() || !enquiry.question.trim()}
                     className="alo-landing-btn-teal"
                   >

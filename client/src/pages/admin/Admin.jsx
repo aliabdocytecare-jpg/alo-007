@@ -2,12 +2,12 @@
 // DEC-051: WhatsApp provider config (sending OFF by default).
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateRole, translateDynamic } from '../../lib/i18n';
 import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, PasswordInput, ActionButton, useAsync } from '../../components/ui';
 
 function StaffTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/staff').then(r => r.data));
   const { data: specData } = useAsync(() => api.get('/specialties').then(r => r.data || []));
   const [form, setForm] = useState({ full_name: '', role: 'nurse', email: '', phone: '', specialty: '' });
@@ -17,11 +17,11 @@ function StaffTab() {
   const create = async () => {
     setState({ err: '', ok: '' });
     if (!form.full_name?.trim()) {
-      setState({ err: 'Full name is required.', ok: '' });
+      setState({ err: t('fullNameRequiredErr'), ok: '' });
       return;
     }
     if (!form.email?.trim()) {
-      setState({ err: 'Email is required. An invitation email will be sent to activate the account.', ok: '' });
+      setState({ err: t('emailInviteRequiredErr'), ok: '' });
       return;
     }
     setBusy(true);
@@ -31,7 +31,7 @@ function StaffTab() {
         payload.specialty = specData[0].name_en;
       }
       await api.post('/admin/staff', payload);
-      setState({ ok: `Invitation email sent to ${payload.email}. Staff member can now activate their account.`, err: '' });
+      setState({ ok: t('inviteSentMsg', { email: payload.email }), err: '' });
       setForm({ full_name: '', role: 'nurse', email: '', phone: '', specialty: '' });
       reload();
     }
@@ -52,19 +52,19 @@ function StaffTab() {
     setState({ err: '', ok: '' });
     try {
       const res = await api.post(`/admin/staff/${s.id}/resend-invite`);
-      setState({ ok: res.data?.message || `Activation email resent to ${s.email}.`, err: '' });
+      setState({ ok: lang === 'ar' ? t('inviteResentMsg', { email: s.email }) : (res.data?.message || t('inviteResentMsg', { email: s.email })), err: '' });
     } catch (e) {
       setState({ err: errMsg(e), ok: '' });
     }
   };
 
   const deleteStaffMember = async s => {
-    const msg = `Are you sure you want to permanently delete staff member "${s.full_name}" (${s.email})?\n\nThis will remove their profile from the database. This action cannot be undone.`;
+    const msg = t('confirmDeleteStaff', { name: s.full_name, email: s.email });
     if (!window.confirm(msg)) return;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/staff/${s.id}`);
-      setState({ ok: res.data?.message || 'Staff member permanently deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('staffDeletedMsg') : (res.data?.message || t('staffDeletedMsg')), err: '' });
       reload();
     } catch (e) {
       setState({ err: errMsg(e), ok: '' });
@@ -74,66 +74,68 @@ function StaffTab() {
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <table>
-        <thead>
-          <tr>
-            <th>{t('name')}</th>
-            <th>{t('role')}</th>
-            <th>{t('email')}</th>
-            <th>{t('specialty')}</th>
-            <th>{t('status')}</th>
-            <th>{t('emailVerification')}</th>
-            <th>{t('actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(data || []).filter(s => !s.hospital_id && ['nurse', 'admin', 'coordinator'].includes(s.role)).map(s => (
-            <tr key={s.id}>
-              <td>{s.full_name}</td>
-              <td>{t(s.role)}</td>
-              <td dir="ltr">{s.email}</td>
-              <td>{s.specialty || '—'}</td>
-              <td>{s.is_active ? t('active') : t('inactive')}</td>
-              <td>
-                {s.email_verified ? (
-                  <span style={{ color: '#059669', backgroundColor: '#ecfdf5', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
-                    {t('verified')}
-                  </span>
-                ) : (
-                  <span style={{ color: '#d97706', backgroundColor: '#fffbeb', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
-                    {t('pendingActivation')}
-                  </span>
-                )}
-              </td>
-              <td>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                  <button onClick={() => toggle(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
-                    {s.is_active ? t('deactivate') : t('activate')}
-                  </button>
-                  {!s.email_verified && (
-                    <button onClick={() => resendInvite(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }} title="Resend invitation email">
-                      {t('resendInvite')}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => deleteStaffMember(s)}
-                    style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
-                    title="Permanently delete staff user"
-                  >
-                    {t('deleteStaff')}
-                  </button>
-                </div>
-              </td>
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('name')}</th>
+              <th>{t('role')}</th>
+              <th>{t('email')}</th>
+              <th>{t('specialty')}</th>
+              <th>{t('status')}</th>
+              <th>{t('emailVerification')}</th>
+              <th>{t('actions')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(data || []).filter(s => !s.hospital_id && ['nurse', 'admin', 'coordinator'].includes(s.role)).map(s => (
+              <tr key={s.id}>
+                <td>{s.full_name}</td>
+                <td>{translateRole(s.role, lang)}</td>
+                <td dir="ltr">{s.email}</td>
+                <td>{s.specialty ? translateDynamic(s.specialty, lang) : '—'}</td>
+                <td>{s.is_active ? t('active') : t('inactive')}</td>
+                <td>
+                  {s.email_verified ? (
+                    <span style={{ color: '#059669', backgroundColor: '#ecfdf5', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
+                      {t('verified')}
+                    </span>
+                  ) : (
+                    <span style={{ color: '#d97706', backgroundColor: '#fffbeb', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
+                      {t('pendingActivation')}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button onClick={() => toggle(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
+                      {s.is_active ? t('deactivate') : t('activate')}
+                    </button>
+                    {!s.email_verified && (
+                      <button onClick={() => resendInvite(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }} title={t('resendInvite')}>
+                        {t('resendInvite')}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => deleteStaffMember(s)}
+                      style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
+                      title={t('deleteStaff')}
+                    >
+                      {t('deleteStaff')}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h2>{t('inviteStaff')}</h2>
       <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '1rem', marginTop: '-0.25rem' }}>
         {t('inviteStaffNotice')}
       </p>
       <div className="grid2">
-        <Field label={t('fullName')}><input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. Dr. Sarah Jenkins" /></Field>
+        <Field label={t('fullName')}><input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} placeholder={t('staffNamePlaceholder')} /></Field>
         <Field label={t('role')}>
           <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
             {['nurse', 'admin'].map(r => <option key={r} value={r}>{t(r)}</option>)}
@@ -148,21 +150,21 @@ function StaffTab() {
               onChange={e => setForm({ ...form, specialty: e.target.value })}
             >
               {(specData || []).map(s => (
-                <option key={s.id} value={s.name_en}>{s.name_en} {s.name_ar ? `(${s.name_ar})` : ''}</option>
+                <option key={s.id} value={s.name_en}>{lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : `${s.name_en}${s.name_ar ? ` (${s.name_ar})` : ''}`}</option>
               ))}
             </select>
           </Field>
         ) : (
-          <Field label={t('specialty')}><input value={form.specialty} onChange={e => setForm({ ...form, specialty: e.target.value })} placeholder="Optional" /></Field>
+          <Field label={t('specialty')}><input value={form.specialty} onChange={e => setForm({ ...form, specialty: e.target.value })} placeholder={t('optional')} /></Field>
         )}
       </div>
-      <button onClick={create} disabled={busy}>{busy ? '...' : `+ ${t('inviteStaff')}`}</button>
+      <button onClick={create} disabled={busy}>{busy ? '…' : `+ ${t('inviteStaff')}`}</button>
     </div>
   );
 }
 
 function FormularyTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/formulary').then(r => r.data));
   const [form, setForm] = useState({ generic_name: '', brand_name: '', dosages: '', route: '' });
   const [state, setState] = useState({ err: '', ok: '' });
@@ -170,17 +172,17 @@ function FormularyTab() {
     setState({ err: '', ok: '' });
     try {
       await api.post('/admin/formulary', { generic_name: form.generic_name, brand_name: form.brand_name, route: form.route, common_dosages: form.dosages.split(',').map(s => s.trim()).filter(Boolean) });
-      setForm({ generic_name: '', brand_name: '', dosages: '', route: '' }); setState({ ok: 'OK', err: '' }); reload();
+      setForm({ generic_name: '', brand_name: '', dosages: '', route: '' }); setState({ ok: t('savedOk'), err: '' }); reload();
     } catch (e) { setState({ err: errMsg(e), ok: '' }); }
   };
   const toggle = async d => { await api.patch(`/admin/formulary/${d.id}`, { is_active: !d.is_active }); reload(); };
   const deleteDrug = async d => {
     const drugName = d.generic_name + (d.brand_name ? ` (${d.brand_name})` : '');
-    if (!window.confirm(`Are you sure you want to permanently delete drug "${drugName}" from the formulary? This cannot be undone.`)) return;
+    if (!window.confirm(t('confirmDeleteDrug', { name: drugName }))) return;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/formulary/${d.id}`);
-      setState({ ok: res.data?.message || 'Drug permanently deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('drugDeletedMsg') : (res.data?.message || t('drugDeletedMsg')), err: '' });
       reload();
     } catch (e) {
       setState({ err: errMsg(e), ok: '' });
@@ -189,36 +191,38 @@ function FormularyTab() {
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <table>
-        <thead><tr><th>{t('genericName')}</th><th>{t('brandName')}</th><th>{t('dosage')}</th><th>{t('route')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr></thead>
-        <tbody>
-          {(data || []).map(d => (
-            <tr key={d.id}>
-              <td>{d.generic_name}</td><td>{d.brand_name || '—'}</td><td>{(d.common_dosages || []).join(', ')}</td><td>{d.route || '—'}</td>
-              <td>{d.is_active ? t('active') : t('inactive')}</td>
-              <td>
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <button onClick={() => toggle(d)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
-                    {d.is_active ? t('deactivate') : t('activate')}
-                  </button>
-                  <button
-                    onClick={() => deleteDrug(d)}
-                    style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
-                    title="Permanently delete drug"
-                  >
-                    {t('deleteStaff') || 'Delete'}
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="alo-table-wrap">
+        <table>
+          <thead><tr><th>{t('genericName')}</th><th>{t('brandName')}</th><th>{t('dosage')}</th><th>{t('route')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr></thead>
+          <tbody>
+            {(data || []).map(d => (
+              <tr key={d.id}>
+                <td>{d.generic_name}</td><td>{d.brand_name || '—'}</td><td dir="ltr">{(d.common_dosages || []).join(', ')}</td><td>{translateDynamic(d.route, lang) || '—'}</td>
+                <td>{d.is_active ? t('active') : t('inactive')}</td>
+                <td>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <button onClick={() => toggle(d)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
+                      {d.is_active ? t('deactivate') : t('activate')}
+                    </button>
+                    <button
+                      onClick={() => deleteDrug(d)}
+                      style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
+                      title={t('deleteStaff')}
+                    >
+                      {t('deleteStaff')}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h2>{t('addDrug')}</h2>
       <div className="grid2">
         <Field label={t('genericName')}><input value={form.generic_name} onChange={e => setForm({ ...form, generic_name: e.target.value })} /></Field>
         <Field label={t('brandName')}><input value={form.brand_name} onChange={e => setForm({ ...form, brand_name: e.target.value })} /></Field>
-        <Field label={t('dosages')}><input value={form.dosages} onChange={e => setForm({ ...form, dosages: e.target.value })} /></Field>
+        <Field label={t('dosages')}><input dir="ltr" value={form.dosages} onChange={e => setForm({ ...form, dosages: e.target.value })} /></Field>
         <Field label={t('route')}><input value={form.route} onChange={e => setForm({ ...form, route: e.target.value })} /></Field>
       </div>
       <button onClick={create}>{t('addDrug')}</button>
@@ -227,7 +231,7 @@ function FormularyTab() {
 }
 
 function ServicesTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/services').then(r => r.data));
   const [form, setForm] = useState({ code: '', name_en: '', name_ar: '', is_active: false });
   const [state, setState] = useState({ err: '', ok: '' });
@@ -249,17 +253,17 @@ function ServicesTab() {
         coming_soon: !form.is_active
       });
       setForm({ code: '', name_en: '', name_ar: '', is_active: false });
-      setState({ ok: 'Service added.', err: '' });
+      setState({ ok: t('serviceAddedMsg'), err: '' });
       reload();
     } catch (e2) { setState({ err: errMsg(e2), ok: '' }); throw e2; }
   };
 
   const deleteSvc = async (s) => {
-    if (!window.confirm(`Delete service "${s.name_en}" (${s.code})?`)) return false;
+    if (!window.confirm(t('confirmDeleteService', { name: lang === 'ar' && s.name_ar ? s.name_ar : s.name_en, code: s.code }))) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/services/${s.id}`);
-      setState({ ok: res.data?.message || 'Service deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('serviceDeletedMsg') : (res.data?.message || t('serviceDeletedMsg')), err: '' });
       reload();
     } catch (e2) { setState({ err: errMsg(e2), ok: '' }); throw e2; }
   };
@@ -267,46 +271,48 @@ function ServicesTab() {
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <table>
-        <thead><tr><th>Code</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>Catalog</th><th>{t('actions')}</th></tr></thead>
-        <tbody>
-          {(data || []).map(s => (
-            <tr key={s.id}>
-              <td><code>{s.code}</code></td>
-              <td>{s.name_en} / {s.name_ar || '—'}</td>
-              <td><button onClick={() => patch(s, { is_active: !s.is_active, coming_soon: !s.is_active ? false : s.coming_soon })}>{s.is_active ? t('on') : t('off')}</button></td>
-              <td><button onClick={() => patch(s, { coming_soon: !s.coming_soon, is_active: !s.coming_soon ? false : s.is_active })}>{s.coming_soon ? t('on') : t('off')}</button></td>
-              <td>
-                <ActionButton okText="Deleted" onClick={() => deleteSvc(s)} style={{ color: '#b91c1c', borderColor: '#fca5a5' }}>
-                  {t('deleteStaff') || 'Delete'}
-                </ActionButton>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="alo-table-wrap">
+        <table>
+          <thead><tr><th>{t('codeCol')}</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>{t('catalogCol')}</th><th>{t('actions')}</th></tr></thead>
+          <tbody>
+            {(data || []).map(s => (
+              <tr key={s.id}>
+                <td><code dir="ltr">{s.code}</code></td>
+                <td>{s.name_en} / {s.name_ar || '—'}</td>
+                <td><button onClick={() => patch(s, { is_active: !s.is_active, coming_soon: !s.is_active ? false : s.coming_soon })}>{s.is_active ? t('on') : t('off')}</button></td>
+                <td><button onClick={() => patch(s, { coming_soon: !s.coming_soon, is_active: !s.coming_soon ? false : s.is_active })}>{s.coming_soon ? t('on') : t('off')}</button></td>
+                <td>
+                  <ActionButton okText={t('deletedOk')} onClick={() => deleteSvc(s)} style={{ color: '#b91c1c', borderColor: '#fca5a5' }}>
+                    {t('deleteStaff')}
+                  </ActionButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      <h3>Add New Service</h3>
+      <h3>{t('addNewService')}</h3>
       <form onSubmit={addService}>
         <div className="grid2">
-          <Field label="Service Code *"><input required placeholder="e.g. LAB_TEST" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
-          <Field label="Service Name (English) *"><input required placeholder="e.g. Lab Tests" value={form.name_en} onChange={e => setForm({ ...form, name_en: e.target.value })} /></Field>
-          <Field label="Service Name (Arabic)"><input dir="rtl" placeholder="e.g. التحاليل المخبرية" value={form.name_ar} onChange={e => setForm({ ...form, name_ar: e.target.value })} /></Field>
-          <Field label="Status">
+          <Field label={t('serviceCodeReq')}><input required dir="ltr" placeholder="e.g. LAB_TEST" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></Field>
+          <Field label={t('serviceNameEnReq')}><input required dir="ltr" placeholder="e.g. Lab Tests" value={form.name_en} onChange={e => setForm({ ...form, name_en: e.target.value })} /></Field>
+          <Field label={t('serviceNameArLabel')}><input dir="rtl" placeholder="مثال: التحاليل المخبرية" value={form.name_ar} onChange={e => setForm({ ...form, name_ar: e.target.value })} /></Field>
+          <Field label={t('status')}>
             <select value={form.is_active ? 'active' : 'coming_soon'} onChange={e => setForm({ ...form, is_active: e.target.value === 'active' })}>
-              <option value="coming_soon">Inactive (OFF)</option>
-              <option value="active">Active (ON)</option>
+              <option value="coming_soon">{t('inactiveOffOption')}</option>
+              <option value="active">{t('activeOnOption')}</option>
             </select>
           </Field>
         </div>
-        <button type="submit" style={{ marginTop: 8 }}>+ Add Service</button>
+        <button type="submit" style={{ marginTop: 8 }}>{t('addServiceBtn')}</button>
       </form>
     </div>
   );
 }
 
 function SlaTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/sla').then(r => r.data));
   const [vals, setVals] = useState({});
   const [state, setState] = useState({ err: '', ok: '' });
@@ -315,31 +321,33 @@ function SlaTab() {
     setState({ err: '', ok: '' });
     try {
       await api.patch(`/admin/sla/${status}`, { target_minutes: Number(vals[status] ?? data.find(x => x.status === status).target_minutes) });
-      setState({ ok: 'OK', err: '' });
+      setState({ ok: t('savedOk'), err: '' });
       reload();
     } catch (e) { setState({ err: errMsg(e), ok: '' }); }
   };
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <table>
-        <thead><tr><th>{t('status')}</th><th>{t('targetMinutes')}</th><th>{t('actions')}</th></tr></thead>
-        <tbody>
-          {(data || []).map(s => (
-            <tr key={s.status}>
-              <td>{s.status}</td>
-              <td><input style={{ maxWidth: 120 }} type="number" defaultValue={s.target_minutes} onChange={e => setVals({ ...vals, [s.status]: e.target.value })} /></td>
-              <td><button onClick={() => save(s.status)}>{t('save')}</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="alo-table-wrap">
+        <table>
+          <thead><tr><th>{t('status')}</th><th>{t('targetMinutes')}</th><th>{t('actions')}</th></tr></thead>
+          <tbody>
+            {(data || []).map(s => (
+              <tr key={s.status}>
+                <td>{translateStatus(s.status, lang)}</td>
+                <td><input style={{ maxWidth: 120 }} type="number" defaultValue={s.target_minutes} onChange={e => setVals({ ...vals, [s.status]: e.target.value })} /></td>
+                <td><button onClick={() => save(s.status)}>{t('save')}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function AuditTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [filters, setFilters] = useState({ action: '', actor_role: '', from: '', to: '' });
   const [query, setQuery] = useState('');
   const { data, err, reload } = useAsync(() => api.get(`/admin/audit-logs${query}`).then(r => r.data), [query]);
@@ -359,26 +367,28 @@ function AuditTab() {
         <input style={{ maxWidth: 200 }} placeholder={t('action')} value={filters.action} onChange={e => setFilters({ ...filters, action: e.target.value })} />
         <select style={{ maxWidth: 160 }} value={filters.actor_role} onChange={e => setFilters({ ...filters, actor_role: e.target.value })}>
           <option value="">{t('role')}</option>
-          {['patient', 'nurse', 'coordinator', 'doctor', 'admin', 'international', 'system', 'anonymous'].map(r => <option key={r} value={r}>{r}</option>)}
+          {['patient', 'nurse', 'coordinator', 'doctor', 'admin', 'international', 'system', 'anonymous'].map(r => <option key={r} value={r}>{translateRole(r, lang)}</option>)}
         </select>
         <input style={{ maxWidth: 180 }} type="datetime-local" value={filters.from} onChange={e => setFilters({ ...filters, from: e.target.value })} />
         <input style={{ maxWidth: 180 }} type="datetime-local" value={filters.to} onChange={e => setFilters({ ...filters, to: e.target.value })} />
         <button onClick={apply}>{t('apply')}</button>
       </div>
-      <table>
-        <thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('resource')}</th><th>{t('ip')}</th></tr></thead>
-        <tbody>
-          {(data || []).map(a => (
-            <tr key={a.id}>
-              <td>{fmtDate(a.created_at)}</td>
-              <td>{a.actor_role}{a.actor_id ? ` · ${a.actor_id.slice(0, 8)}` : ''}</td>
-              <td>{a.action}</td>
-              <td>{a.resource_type || '—'}{a.resource_id ? ` · ${a.resource_id.slice(0, 8)}` : ''}</td>
-              <td dir="ltr">{a.ip_address || '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="alo-table-wrap">
+        <table>
+          <thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('resource')}</th><th>{t('ip')}</th></tr></thead>
+          <tbody>
+            {(data || []).map(a => (
+              <tr key={a.id}>
+                <td>{fmtDate(a.created_at)}</td>
+                <td>{translateRole(a.actor_role, lang)}{a.actor_id ? ` · ${a.actor_id.slice(0, 8)}` : ''}</td>
+                <td><code dir="ltr">{a.action}</code></td>
+                <td>{a.resource_type || '—'}{a.resource_id ? ` · ${a.resource_id.slice(0, 8)}` : ''}</td>
+                <td dir="ltr">{a.ip_address || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -386,7 +396,7 @@ function AuditTab() {
 // DEC-051/053: credentials are stored server-side; the token field is write-only.
 // Login OTP and status updates are switched independently.
 function WhatsAppTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data, err, reload } = useAsync(() => api.get('/admin/settings/whatsapp').then(r => r.data));
   const [form, setForm] = useState(null);
   const [state, setState] = useState({ err: '', ok: '' });
@@ -514,8 +524,8 @@ function WhatsAppTab() {
             {templates.map((tpl, i) => (
               <tr key={`${tpl.name}-${tpl.language}-${i}`}>
                 <td dir="ltr">{tpl.name}</td><td dir="ltr">{tpl.language}</td>
-                <td style={tpl.category === 'MARKETING' ? { color: '#b3261e', fontWeight: 600 } : undefined}>{tpl.category}</td>
-                <td>{tpl.status}</td><td>{tpl.body_vars}</td>
+                <td style={tpl.category === 'MARKETING' ? { color: '#b3261e', fontWeight: 600 } : undefined}>{translateStatus(tpl.category, lang)}</td>
+                <td>{translateStatus(tpl.status, lang)}</td><td>{tpl.body_vars}</td>
               </tr>
             ))}
           </tbody>
@@ -526,7 +536,7 @@ function WhatsAppTab() {
 }
 
 function HospitalsTab() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data: hospData, err: hospErr, reload: reloadHosps } = useAsync(() => api.get('/admin/hospitals').then(r => r.data.hospitals || []));
   const { data: staffData, reload: reloadStaff } = useAsync(() => api.get('/admin/staff').then(r => r.data || []));
 
@@ -551,7 +561,7 @@ function HospitalsTab() {
         city: form.city.trim(),
         phone: form.phone.trim() || null
       });
-      setState({ ok: 'Hospital provisioned successfully!', err: '' });
+      setState({ ok: t('hospitalProvisionedMsg'), err: '' });
       setForm({ name: '', short_name: '', city: 'Riyadh', phone: '' });
       reloadAll();
     } catch (err) {
@@ -560,11 +570,11 @@ function HospitalsTab() {
   };
 
   const deleteHosp = async (h) => {
-    if (!window.confirm(`Are you sure you want to permanently delete hospital "${h.name}" (${h.short_name})?`)) return;
+    if (!window.confirm(t('confirmDeleteHospital', { name: h.name, shortName: h.short_name }))) return;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/hospitals/${h.id}`);
-      setState({ ok: res.data?.message || `Hospital "${h.name}" deleted.`, err: '' });
+      setState({ ok: lang === 'ar' ? t('hospitalDeletedMsg', { name: h.name }) : (res.data?.message || t('hospitalDeletedMsg', { name: h.name })), err: '' });
       reloadAll();
     } catch (err) {
       setState({ err: errMsg(err), ok: '' });
@@ -599,7 +609,7 @@ function HospitalsTab() {
         phone: adminForm.phone.trim(),
         preferred_lang: adminForm.preferred_lang
       });
-      setAdminState({ ok: 'Hospital Admin created! They can now log in via WhatsApp OTP.', err: '' });
+      setAdminState({ ok: t('hospitalAdminCreatedMsg'), err: '' });
       setAdminForm({ full_name: '', phone: '', preferred_lang: 'en' });
       reloadAll();
     } catch (err) {
@@ -613,104 +623,105 @@ function HospitalsTab() {
   return (
     <div>
       <Msg err={hospErr || state.err} ok={state.ok} />
-      
-      <table>
-        <thead>
-          <tr>
-            <th>{t('hospitalName')}</th>
-            <th>{t('shortName')}</th>
-            <th>{t('city')}</th>
-            <th>{t('status')}</th>
-            <th>{t('roleHospitalAdmin')}</th>
-            <th>{t('actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {hospitals.map(h => {
-            const hospAdmins = staff.filter(s => s.hospital_id === h.id && s.role === 'hospital_admin');
-            return (
-              <tr key={h.id}>
-                <td><strong>{h.name}</strong></td>
-                <td><code>{h.short_name}</code></td>
-                <td>{h.city}</td>
-                <td>{h.is_active ? t('active') : t('inactive')}</td>
-                <td>
-                  {hospAdmins.length === 0 ? (
-                    <span className="muted">No admin assigned</span>
-                  ) : (
-                    <div style={{ fontSize: 13 }}>
-                      {hospAdmins.map(a => (
-                        <div key={a.id} style={{ marginBottom: 4 }}>
-                          <strong>{a.full_name}</strong> ({a.phone_e164 || a.phone}){' '}
-                          <button
-                            style={{ padding: '1px 6px', fontSize: 11 }}
-                            onClick={() => toggleStaff(a)}
-                          >
-                            {a.is_active ? t('deactivate') : t('activate')}
-                          </button>
-                        </div>
-                      ))}
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('hospitalName')}</th>
+              <th>{t('shortName')}</th>
+              <th>{t('city')}</th>
+              <th>{t('status')}</th>
+              <th>{t('roleHospitalAdmin')}</th>
+              <th>{t('actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {hospitals.map(h => {
+              const hospAdmins = staff.filter(s => s.hospital_id === h.id && s.role === 'hospital_admin');
+              return (
+                <tr key={h.id}>
+                  <td><strong>{h.name}</strong></td>
+                  <td><code dir="ltr">{h.short_name}</code></td>
+                  <td>{translateDynamic(h.city, lang)}</td>
+                  <td>{h.is_active ? t('active') : t('inactive')}</td>
+                  <td>
+                    {hospAdmins.length === 0 ? (
+                      <span className="muted">{t('noAdminAssigned')}</span>
+                    ) : (
+                      <div style={{ fontSize: 13 }}>
+                        {hospAdmins.map(a => (
+                          <div key={a.id} style={{ marginBottom: 4 }}>
+                            <strong>{a.full_name}</strong> (<span dir="ltr">{a.phone_e164 || a.phone}</span>){' '}
+                            <button
+                              style={{ padding: '1px 6px', fontSize: 11 }}
+                              onClick={() => toggleStaff(a)}
+                            >
+                              {a.is_active ? t('deactivate') : t('activate')}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button
+                        style={{ fontSize: 12, padding: '3px 8px' }}
+                        onClick={() => {
+                          setAdminModalHosp(h);
+                          setAdminState({ err: '', ok: '' });
+                        }}
+                      >
+                        + {t('addHospitalAdmin')}
+                      </button>
+                      <button
+                        style={{ fontSize: 12, padding: '3px 8px' }}
+                        onClick={() => toggleHosp(h)}
+                      >
+                        {h.is_active ? t('deactivate') : t('activate')}
+                      </button>
+                      <button
+                        style={{ fontSize: 12, padding: '3px 8px', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
+                        onClick={() => deleteHosp(h)}
+                      >
+                        {t('deleteStaff')}
+                      </button>
                     </div>
-                  )}
-                </td>
-                <td>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button
-                      style={{ fontSize: 12, padding: '3px 8px' }}
-                      onClick={() => {
-                        setAdminModalHosp(h);
-                        setAdminState({ err: '', ok: '' });
-                      }}
-                    >
-                      + {t('addHospitalAdmin')}
-                    </button>
-                    <button
-                      style={{ fontSize: 12, padding: '3px 8px' }}
-                      onClick={() => toggleHosp(h)}
-                    >
-                      {h.is_active ? t('deactivate') : t('activate')}
-                    </button>
-                    <button
-                      style={{ fontSize: 12, padding: '3px 8px', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
-                      onClick={() => deleteHosp(h)}
-                    >
-                      {t('deleteStaff') || 'Delete'}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {adminModalHosp && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200 }}>
           <div className="box" style={{ background: '#fff', maxWidth: 500, width: '90%', padding: 24 }}>
             <h3>{t('addHospitalAdmin')}</h3>
             <p className="muted" style={{ marginTop: 0 }}>
-              Hospital: <strong>{adminModalHosp.name}</strong> ({adminModalHosp.short_name})
+              {t('hospitalLabel')}: <strong>{adminModalHosp.name}</strong> (<span dir="ltr">{adminModalHosp.short_name}</span>)
             </p>
             <Msg err={adminState.err} ok={adminState.ok} />
             <form onSubmit={createAdmin}>
               <Field label={t('fullName')}>
                 <input
                   required
-                  placeholder="e.g. Adrian Lewis (Operations Lead)"
+                  placeholder={t('staffNamePlaceholder')}
                   value={adminForm.full_name}
                   onChange={e => setAdminForm({ ...adminForm, full_name: e.target.value })}
                 />
               </Field>
-              <Field label={t('phone') + ' (WhatsApp Mobile)'}>
+              <Field label={t('phoneWhatsappMobile')}>
                 <input
                   required
                   dir="ltr"
-                  placeholder="e.g. +966501112233"
+                  placeholder="+966501112233"
                   value={adminForm.phone}
                   onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })}
                 />
               </Field>
-              <Field label={t('language')}>
+              <Field label={t('preferredLanguageLabel')}>
                 <select
                   value={adminForm.preferred_lang}
                   onChange={e => setAdminForm({ ...adminForm, preferred_lang: e.target.value })}
@@ -721,7 +732,7 @@ function HospitalsTab() {
               </Field>
               <div className="row" style={{ marginTop: 16 }}>
                 <button type="submit">{t('addHospitalAdmin')}</button>
-                <button type="button" onClick={() => setAdminModalHosp(null)}>Cancel</button>
+                <button type="button" onClick={() => setAdminModalHosp(null)}>{t('cancel')}</button>
               </div>
             </form>
           </div>
@@ -741,7 +752,8 @@ function HospitalsTab() {
           </Field>
           <Field label={t('shortName')}>
             <input
-              placeholder="e.g. KFMC"
+              dir="ltr"
+              placeholder="KFMC"
               value={form.short_name}
               onChange={e => setForm({ ...form, short_name: e.target.value })}
             />
@@ -757,7 +769,7 @@ function HospitalsTab() {
           <Field label={t('phone')}>
             <input
               dir="ltr"
-              placeholder="e.g. +966112345678"
+              placeholder="+966112345678"
               value={form.phone}
               onChange={e => setForm({ ...form, phone: e.target.value })}
             />
@@ -783,7 +795,7 @@ function SpecialtiesTab() {
         name_en: form.name_en.trim(),
         name_ar: form.name_ar.trim()
       });
-      setState({ ok: 'Specialty created successfully!', err: '' });
+      setState({ ok: t('specialtyCreatedMsg'), err: '' });
       setForm({ name_en: '', name_ar: '' });
       reload();
     } catch (err) {
@@ -805,33 +817,35 @@ function SpecialtiesTab() {
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <table>
-        <thead>
-          <tr>
-            <th>{t('specialtyNameEn')}</th>
-            <th>{t('specialtyNameAr')}</th>
-            <th>{t('status')}</th>
-            <th>{t('actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map(s => (
-            <tr key={s.id}>
-              <td><strong>{s.name_en}</strong></td>
-              <td dir="rtl">{s.name_ar}</td>
-              <td><span className="badge">{s.is_active ? t('active') : t('inactive')}</span></td>
-              <td>
-                <button
-                  style={{ fontSize: 11, padding: '2px 8px' }}
-                  onClick={() => toggleSpecialty(s)}
-                >
-                  {s.is_active ? t('deactivate') : t('activate')}
-                </button>
-              </td>
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('specialtyNameEn')}</th>
+              <th>{t('specialtyNameAr')}</th>
+              <th>{t('status')}</th>
+              <th>{t('actions')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.map(s => (
+              <tr key={s.id}>
+                <td><strong>{s.name_en}</strong></td>
+                <td dir="rtl">{s.name_ar}</td>
+                <td><span className="badge">{s.is_active ? t('active') : t('inactive')}</span></td>
+                <td>
+                  <button
+                    style={{ fontSize: 11, padding: '2px 8px' }}
+                    onClick={() => toggleSpecialty(s)}
+                  >
+                    {s.is_active ? t('deactivate') : t('activate')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2>{t('provisionSpecialty')}</h2>
       <form onSubmit={createSpecialty}>
@@ -839,6 +853,7 @@ function SpecialtiesTab() {
           <Field label={t('specialtyNameEn')}>
             <input
               required
+              dir="ltr"
               placeholder="e.g. Cardiology"
               value={form.name_en}
               onChange={e => setForm({ ...form, name_en: e.target.value })}
@@ -848,7 +863,7 @@ function SpecialtiesTab() {
             <input
               required
               dir="rtl"
-              placeholder="e.g. أمراض القلب"
+              placeholder="مثال: أمراض القلب"
               value={form.name_ar}
               onChange={e => setForm({ ...form, name_ar: e.target.value })}
             />
@@ -872,7 +887,7 @@ function ConsultantsTab() {
     if (e?.preventDefault) e.preventDefault();
     setState({ err: '', ok: '' });
     if (!form.full_name.trim() || !form.phone_e164.trim()) {
-      setState({ err: 'Consultant Name and Mobile Number are required.', ok: '' });
+      setState({ err: t('consultantRequiredErr'), ok: '' });
       return;
     }
     const chosenSpec = form.specialty || specData?.[0]?.name_en || 'General Medicine';
@@ -883,7 +898,7 @@ function ConsultantsTab() {
         phone_e164: form.phone_e164.trim(),
         specialty: chosenSpec
       });
-      setState({ ok: `Added ${form.full_name.trim()} (${chosenSpec}) to International Consultants.`, err: '' });
+      setState({ ok: t('consultantAddedMsg', { name: form.full_name.trim(), specialty: translateDynamic(chosenSpec, lang) }), err: '' });
       setForm({ full_name: '', phone_e164: '', specialty: '' });
       reload();
     } catch (e) {
@@ -894,11 +909,11 @@ function ConsultantsTab() {
   };
 
   const removeConsultant = async (c) => {
-    if (!window.confirm(`Remove "${c.full_name}" (${c.phone_e164 || ''}) from International Consultants?`)) return;
+    if (!window.confirm(t('confirmRemoveConsultant', { name: c.full_name, phone: c.phone_e164 || '' }))) return;
     setState({ err: '', ok: '' });
     try {
       await api.delete(`/staff/intl-specialists/${c.id}`);
-      setState({ ok: `${c.full_name} removed.`, err: '' });
+      setState({ ok: t('consultantRemovedMsg', { name: c.full_name }), err: '' });
       reload();
     } catch (e) {
       setState({ err: errMsg(e), ok: '' });
@@ -908,44 +923,46 @@ function ConsultantsTab() {
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <h2>International Consultants</h2>
+      <h2>{t('intlConsultants')}</h2>
       <p className="muted" style={{ marginTop: -4, marginBottom: 12 }}>
-        Add Indian / International specialists with their specialty here. Nurses will see matching specialty consultants when dispatching a Magic Link.
+        {t('intlConsultantsDesc')}
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>{t('name')}</th>
-            <th>{t('specialty')}</th>
-            <th>WhatsApp / Mobile</th>
-            <th>{t('actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(data || []).length === 0 ? (
-            <tr><td colSpan={4} className="muted">No international consultants added yet.</td></tr>
-          ) : (data || []).map(c => (
-            <tr key={c.id}>
-              <td><strong>{c.full_name}</strong></td>
-              <td>{c.specialty || 'General Medicine'}</td>
-              <td dir="ltr">{c.phone_e164 || '—'}</td>
-              <td>
-                <button
-                  onClick={() => removeConsultant(c)}
-                  style={{ padding: '4px 10px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
-                >
-                  {t('deleteStaff') || 'Delete'}
-                </button>
-              </td>
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('name')}</th>
+              <th>{t('specialty')}</th>
+              <th>{t('whatsappMobileCol')}</th>
+              <th>{t('actions')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(data || []).length === 0 ? (
+              <tr><td colSpan={4} className="muted">{t('noConsultantsYet')}</td></tr>
+            ) : (data || []).map(c => (
+              <tr key={c.id}>
+                <td><strong>{c.full_name}</strong></td>
+                <td>{translateDynamic(c.specialty || 'General Medicine', lang)}</td>
+                <td dir="ltr">{c.phone_e164 || '—'}</td>
+                <td>
+                  <button
+                    onClick={() => removeConsultant(c)}
+                    style={{ padding: '4px 10px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
+                  >
+                    {t('deleteStaff')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      <h3 style={{ marginTop: 20 }}>Add International Consultant</h3>
+      <h3 style={{ marginTop: 20 }}>{t('addIntlConsultant')}</h3>
       <form onSubmit={addConsultant}>
         <div className="grid2">
-          <Field label="Consultant Name *">
+          <Field label={t('consultantNameReq')}>
             <input
               value={form.full_name}
               onChange={e => setForm({ ...form, full_name: e.target.value })}
@@ -953,7 +970,7 @@ function ConsultantsTab() {
               required
             />
           </Field>
-          <Field label="Mobile / WhatsApp Number *">
+          <Field label={t('mobileWhatsappReq')}>
             <input
               value={form.phone_e164}
               onChange={e => setForm({ ...form, phone_e164: e.target.value })}
@@ -967,7 +984,7 @@ function ConsultantsTab() {
               value={form.specialty || (specData?.[0]?.name_en || '')}
               onChange={e => setForm({ ...form, specialty: e.target.value })}
             >
-              {(specData || []).length === 0 && <option value="General Medicine">General Medicine</option>}
+              {(specData || []).length === 0 && <option value="General Medicine">{translateDynamic('General Medicine', lang)}</option>}
               {(specData || []).map(s => (
                 <option key={s.id} value={s.name_en}>
                   {lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : s.name_en}
@@ -977,7 +994,7 @@ function ConsultantsTab() {
           </Field>
         </div>
         <button type="submit" disabled={busy} style={{ marginTop: 10 }}>
-          {busy ? '...' : '+ Add International Consultant'}
+          {busy ? '…' : t('addIntlConsultantBtn')}
         </button>
       </form>
     </div>
@@ -985,6 +1002,7 @@ function ConsultantsTab() {
 }
 
 function CasesTab() {
+  const { t, lang } = useI18n();
   const { data, err, loading, reload } = useAsync(() => api.get('/admin/cases').then(r => r.data));
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState({});
@@ -1015,12 +1033,12 @@ function CasesTab() {
   };
 
   const deleteCase = async (c) => {
-    const msg = `Permanently delete Case "${c.case_number}" (${c.patient_name})?\n\nAll case history, documents, reviews, prescriptions, and lab records will be removed from the database. This cannot be undone.`;
+    const msg = t('confirmDeleteCase', { caseNumber: c.case_number, patientName: c.patient_name });
     if (!window.confirm(msg)) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/cases/${c.source}/${c.id}`);
-      setState({ ok: res.data?.message || `Case ${c.case_number} deleted.`, err: '' });
+      setState({ ok: lang === 'ar' ? t('caseDeletedMsg', { caseNumber: c.case_number }) : (res.data?.message || t('caseDeletedMsg', { caseNumber: c.case_number })), err: '' });
       setSelected(prev => { const n = { ...prev }; delete n[keyOf(c)]; return n; });
       reload();
     } catch (e) {
@@ -1031,13 +1049,13 @@ function CasesTab() {
 
   const deleteSelected = async () => {
     if (!selectedRows.length) return false;
-    if (!window.confirm(`Permanently delete ${selectedRows.length} selected case(s) and all connected records from the database?`)) return false;
+    if (!window.confirm(t('confirmBulkDeleteCases', { count: selectedRows.length }))) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.post('/admin/cases/bulk-delete', {
         items: selectedRows.map(c => ({ source: c.source, id: c.id }))
       });
-      setState({ ok: res.data?.message || 'Selected cases deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('selectedCasesDeletedMsg') : (res.data?.message || t('selectedCasesDeletedMsg')), err: '' });
       setSelected({});
       reload();
     } catch (e) {
@@ -1048,11 +1066,11 @@ function CasesTab() {
 
   const deleteAll = async () => {
     if (!rows.length) return false;
-    if (!window.confirm(`WARNING: Permanently delete ALL ${(data || []).length} cases and all connected documents, lab tests, prescriptions, and reviews from the database?`)) return false;
+    if (!window.confirm(t('confirmDeleteAllCases', { count: (data || []).length }))) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.post('/admin/cases/bulk-delete', { all: true });
-      setState({ ok: res.data?.message || 'All cases deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('allCasesDeletedMsg') : (res.data?.message || t('allCasesDeletedMsg')), err: '' });
       setSelected({});
       reload();
     } catch (e) {
@@ -1064,84 +1082,87 @@ function CasesTab() {
   return (
     <section className="box">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ margin: 0 }}>All Cases ({rows.length})</h2>
+        <h2 style={{ margin: 0 }}>{t('allCases')} ({rows.length})</h2>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <input
-            placeholder="Search Case #, Patient, Phone, Status..."
+            placeholder={t('searchCasesPlaceholder')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ maxWidth: 260 }}
           />
-          <button onClick={reload}>Refresh</button>
+          <button onClick={reload}>{t('refresh')}</button>
           <ActionButton
-            okText="Deleted"
+            okText={t('deletedOk')}
             disabled={selectedRows.length === 0}
             onClick={deleteSelected}
             style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
           >
-            Delete Selected ({selectedRows.length})
+            {t('deleteSelected')} ({selectedRows.length})
           </ActionButton>
           <ActionButton
-            okText="All Deleted"
+            okText={t('allDeletedOk')}
             disabled={(data || []).length === 0}
             onClick={deleteAll}
             style={{ background: '#dc2626', color: '#fff', borderColor: '#dc2626' }}
           >
-            Delete All
+            {t('deleteAll')}
           </ActionButton>
         </div>
       </div>
       <Msg err={err || state.err} ok={state.ok} />
-      {loading && !data && <p className="muted">Loading cases...</p>}
-      <table>
-        <thead>
-          <tr>
-            <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
-            <th>Case #</th>
-            <th>Source / Clinic</th>
-            <th>Patient</th>
-            <th>Service / Specialty</th>
-            <th>Connected Data</th>
-            <th>Status</th>
-            <th>Created</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(c => (
-            <tr key={keyOf(c)}>
-              <td><input type="checkbox" checked={!!selected[keyOf(c)]} onChange={() => toggleOne(c)} /></td>
-              <td><strong>{c.case_number}</strong></td>
-              <td>{c.hospital_name} <span className="muted">({c.source})</span></td>
-              <td>{c.patient_name}<br /><span className="muted">{c.patient_phone}</span></td>
-              <td>{c.service_type}<br /><span className="muted">{c.specialty}</span></td>
-              <td className="muted" style={{ fontSize: 12 }}>
-                Docs: {c.docs_count} · Rev: {c.reviews_count}<br />
-                Rx: {c.rx_count} · Labs: {c.labs_count}
-              </td>
-              <td><span className="badge">{c.status}</span></td>
-              <td className="muted">{fmtDate(c.created_at)}</td>
-              <td>
-                <ActionButton
-                  okText="Deleted"
-                  onClick={() => deleteCase(c)}
-                  style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
-                >
-                  Delete
-                </ActionButton>
-              </td>
+      {loading && !data && <p className="muted">{t('loadingCases')}</p>}
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
+              <th>{t('caseNumber')}</th>
+              <th>{t('sourceClinicCol')}</th>
+              <th>{t('patient')}</th>
+              <th>{t('serviceSpecialtyCol')}</th>
+              <th>{t('connectedDataCol')}</th>
+              <th>{t('status')}</th>
+              <th>{t('created')}</th>
+              <th>{t('actions')}</th>
             </tr>
-          ))}
-          {!loading && rows.length === 0 && (
-            <tr><td colSpan={9} className="muted">No cases found.</td></tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(c => (
+              <tr key={keyOf(c)}>
+                <td><input type="checkbox" checked={!!selected[keyOf(c)]} onChange={() => toggleOne(c)} /></td>
+                <td><strong dir="ltr">{c.case_number}</strong></td>
+                <td>{c.hospital_name} <span className="muted">({translateStatus(c.source, lang)})</span></td>
+                <td>{c.patient_name}<br /><span className="muted" dir="ltr">{c.patient_phone}</span></td>
+                <td>{translateStatus(c.service_type, lang)}<br /><span className="muted">{translateDynamic(c.specialty, lang)}</span></td>
+                <td className="muted" style={{ fontSize: 12 }}>
+                  {t('documents')}: {c.docs_count} · {t('intlReviews')}: {c.reviews_count}<br />
+                  {t('prescriptions')}: {c.rx_count} · {t('hospitalLab')}: {c.labs_count}
+                </td>
+                <td><span className="badge">{translateStatus(c.status, lang)}</span></td>
+                <td className="muted">{fmtDate(c.created_at)}</td>
+                <td>
+                  <ActionButton
+                    okText={t('deletedOk')}
+                    onClick={() => deleteCase(c)}
+                    style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                  >
+                    {t('deleteBtn')}
+                  </ActionButton>
+                </td>
+              </tr>
+            ))}
+            {!loading && rows.length === 0 && (
+              <tr><td colSpan={9} className="muted">{t('noCasesFound')}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
 function PatientsTab() {
+  const { t, lang } = useI18n();
   const { data, err, loading, reload } = useAsync(() => api.get('/admin/patients').then(r => r.data));
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState({});
@@ -1171,12 +1192,12 @@ function PatientsTab() {
   };
 
   const deletePatient = async (p) => {
-    const msg = `Permanently delete Patient "${p.full_name}" (${p.phone}) and all ${p.cases_count} linked case(s)?\n\nThis cannot be undone.`;
+    const msg = t('confirmDeletePatient', { name: p.full_name, phone: p.phone, count: p.cases_count });
     if (!window.confirm(msg)) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.delete(`/admin/patients/${p.source}/${p.id}`);
-      setState({ ok: res.data?.message || `Patient "${p.full_name}" deleted.`, err: '' });
+      setState({ ok: lang === 'ar' ? t('patientDeletedMsg', { name: p.full_name }) : (res.data?.message || t('patientDeletedMsg', { name: p.full_name })), err: '' });
       setSelected(prev => { const n = { ...prev }; delete n[keyOf(p)]; return n; });
       reload();
     } catch (e) {
@@ -1187,13 +1208,13 @@ function PatientsTab() {
 
   const deleteSelected = async () => {
     if (!selectedRows.length) return false;
-    if (!window.confirm(`Permanently delete ${selectedRows.length} selected patient(s) and all their linked cases from the database?`)) return false;
+    if (!window.confirm(t('confirmBulkDeletePatients', { count: selectedRows.length }))) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.post('/admin/patients/bulk-delete', {
         items: selectedRows.map(p => ({ source: p.source, id: p.id }))
       });
-      setState({ ok: res.data?.message || 'Selected patients deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('selectedPatientsDeletedMsg') : (res.data?.message || t('selectedPatientsDeletedMsg')), err: '' });
       setSelected({});
       reload();
     } catch (e) {
@@ -1204,11 +1225,11 @@ function PatientsTab() {
 
   const deleteAll = async () => {
     if (!rows.length) return false;
-    if (!window.confirm(`WARNING: Permanently delete ALL ${(data || []).length} patients and ALL their linked cases & records from the database?`)) return false;
+    if (!window.confirm(t('confirmDeleteAllPatients', { count: (data || []).length }))) return false;
     setState({ err: '', ok: '' });
     try {
       const res = await api.post('/admin/patients/bulk-delete', { all: true });
-      setState({ ok: res.data?.message || 'All patients deleted.', err: '' });
+      setState({ ok: lang === 'ar' ? t('allPatientsDeletedMsg') : (res.data?.message || t('allPatientsDeletedMsg')), err: '' });
       setSelected({});
       reload();
     } catch (e) {
@@ -1220,76 +1241,78 @@ function PatientsTab() {
   return (
     <section className="box">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-        <h2 style={{ margin: 0 }}>All Patients ({rows.length})</h2>
+        <h2 style={{ margin: 0 }}>{t('allPatientsHeading')} ({rows.length})</h2>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <input
-            placeholder="Search Name, Phone, MRN, ID, Hospital..."
+            placeholder={t('searchPatientsPlaceholder')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             style={{ maxWidth: 260 }}
           />
-          <button onClick={reload}>Refresh</button>
+          <button onClick={reload}>{t('refresh')}</button>
           <ActionButton
-            okText="Deleted"
+            okText={t('deletedOk')}
             disabled={selectedRows.length === 0}
             onClick={deleteSelected}
             style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
           >
-            Delete Selected ({selectedRows.length})
+            {t('deleteSelected')} ({selectedRows.length})
           </ActionButton>
           <ActionButton
-            okText="All Deleted"
+            okText={t('allDeletedOk')}
             disabled={(data || []).length === 0}
             onClick={deleteAll}
             style={{ background: '#dc2626', color: '#fff', borderColor: '#dc2626' }}
           >
-            Delete All
+            {t('deleteAll')}
           </ActionButton>
         </div>
       </div>
       <Msg err={err || state.err} ok={state.ok} />
-      {loading && !data && <p className="muted">Loading patients...</p>}
-      <table>
-        <thead>
-          <tr>
-            <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
-            <th>Full Name</th>
-            <th>Phone / Email</th>
-            <th>MRN / National ID</th>
-            <th>Gender / DOB</th>
-            <th>Source / Hospital</th>
-            <th>Cases</th>
-            <th>Created</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(p => (
-            <tr key={keyOf(p)}>
-              <td><input type="checkbox" checked={!!selected[keyOf(p)]} onChange={() => toggleOne(p)} /></td>
-              <td><strong>{p.full_name}</strong></td>
-              <td>{p.phone}<br /><span className="muted">{p.email}</span></td>
-              <td>{p.identifier}</td>
-              <td className="muted">{p.gender} · {p.dob}</td>
-              <td>{p.hospital_name} <span className="muted">({p.source})</span></td>
-              <td><span className="badge">{p.cases_count}</span></td>
-              <td className="muted">{fmtDate(p.created_at)}</td>
-              <td>
-                <ActionButton
-                  okText="Deleted"
-                  onClick={() => deletePatient(p)}
-                  style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
-                >
-                  Delete
-                </ActionButton>
-              </td>
+      {loading && !data && <p className="muted">{t('loadingPatients')}</p>}
+      <div className="alo-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
+              <th>{t('fullName')}</th>
+              <th>{t('phoneEmailCol')}</th>
+              <th>{t('mrnNationalIdCol')}</th>
+              <th>{t('genderDobCol')}</th>
+              <th>{t('sourceHospitalCol')}</th>
+              <th>{t('casesCountCol')}</th>
+              <th>{t('created')}</th>
+              <th>{t('actions')}</th>
             </tr>
-          ))}
-          {!loading && rows.length === 0 && (
-            <tr><td colSpan={9} className="muted">No patients found.</td></tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(p => (
+              <tr key={keyOf(p)}>
+                <td><input type="checkbox" checked={!!selected[keyOf(p)]} onChange={() => toggleOne(p)} /></td>
+                <td><strong>{p.full_name}</strong></td>
+                <td><span dir="ltr">{p.phone}</span><br /><span className="muted" dir="ltr">{p.email}</span></td>
+                <td dir="ltr">{p.identifier}</td>
+                <td className="muted">{p.gender === 'MALE' ? t('male') : p.gender === 'FEMALE' ? t('female') : (p.gender || '—')} · {p.dob}</td>
+                <td>{p.hospital_name} <span className="muted">({translateStatus(p.source, lang)})</span></td>
+                <td><span className="badge">{p.cases_count}</span></td>
+                <td className="muted">{fmtDate(p.created_at)}</td>
+                <td>
+                  <ActionButton
+                    okText={t('deletedOk')}
+                    onClick={() => deletePatient(p)}
+                    style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+                  >
+                    {t('deleteBtn')}
+                  </ActionButton>
+                </td>
+              </tr>
+            ))}
+            {!loading && rows.length === 0 && (
+              <tr><td colSpan={9} className="muted">{t('noPatientsFound')}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

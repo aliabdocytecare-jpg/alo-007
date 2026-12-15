@@ -48,20 +48,22 @@ export default function MyCases() {
       {loading && <p>{t('loading')}</p>}
       {data && !filtered.length && <p className="muted">{t('noItems')}</p>}
       {!!filtered.length && (
-        <table>
-          <thead><tr><th>{t('caseId')}</th><th>{t('type')}</th><th>{t('created')}</th><th>{t('status')}</th><th></th></tr></thead>
-          <tbody>
-            {filtered.map(c => (
-              <tr key={c.id}>
-                <td>{c.case_number}</td>
-                <td>{t(TYPE_KEYS[c.service_type])}{c.service_subtype ? ` / ${t(c.service_subtype === 'IN_PERSON' ? 'inPerson' : c.service_subtype === 'FOLLOW_UP' ? 'followUp' : 'online')}` : ''}</td>
-                <td>{fmtDay(c.created_at)}</td>
-                <td><StatusBadge status={c.status} /></td>
-                <td><Link className="btn" to={`/cases/${c.id}`}>{t('view')}</Link></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="alo-table-wrap">
+          <table>
+            <thead><tr><th>{t('caseId')}</th><th>{t('type')}</th><th>{t('created')}</th><th>{t('status')}</th><th></th></tr></thead>
+            <tbody>
+              {filtered.map(c => (
+                <tr key={c.id}>
+                  <td dir="ltr">{c.case_number}</td>
+                  <td>{t(TYPE_KEYS[c.service_type])}{c.service_subtype ? ` / ${t(c.service_subtype === 'IN_PERSON' ? 'inPerson' : c.service_subtype === 'FOLLOW_UP' ? 'followUp' : 'online')}` : ''}</td>
+                  <td>{fmtDay(c.created_at)}</td>
+                  <td><StatusBadge status={c.status} /></td>
+                  <td><Link className="btn" to={`/cases/${c.id}`}>{t('view')}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

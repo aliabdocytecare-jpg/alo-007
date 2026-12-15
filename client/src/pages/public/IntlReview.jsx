@@ -3,12 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, errMsg, fmtDate } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateDocCategory, translateDynamic } from '../../lib/i18n';
 import { Msg, Field, DocPreview } from '../../components/ui';
 
 export default function IntlReview() {
   const { token } = useParams();
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -41,9 +41,9 @@ export default function IntlReview() {
   const submitOpinion = async () => {
     setState({ err: '', ok: '' });
     if (opinionText.trim().length < 30 || recommendations.trim().length < 30) {
-      return setState({ err: 'Opinion and recommendations require minimum 30 characters each', ok: '' });
+      return setState({ err: t('opinionMin30Err'), ok: '' });
     }
-    if (!window.confirm('Are you sure you want to submit your clinical second opinion? This cannot be undone.')) return;
+    if (!window.confirm(t('confirmSubmitSecondOpinion'))) return;
 
     setBusy(true);
     try {
@@ -64,7 +64,7 @@ export default function IntlReview() {
     <div className="alo-public-header">
       <div className="row" style={{ alignItems: 'center', gap: 10 }}>
         <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" style={{ height: 40, width: 'auto', display: 'block' }} />
-        <span className="alo-brand-tenant-pill">INTERNATIONAL SPECIALIST PORTAL</span>
+        <span className="alo-brand-tenant-pill">{t('intlSpecialistPortalBadge')}</span>
       </div>
       <button type="button" className="btn" onClick={toggle}>{t('language')}</button>
     </div>
@@ -83,7 +83,7 @@ export default function IntlReview() {
         {header}
         <section className="box" style={{ textAlign: 'center', padding: 32 }}>
           <h2>{t('thankYou')}</h2>
-          <p className="muted">Your consultation opinion and recommendations have been successfully appended to the Saudi hospital patient chart.</p>
+          <p className="muted">{t('secondOpinionSubmittedDesc')}</p>
         </section>
       </div>
     );
@@ -92,90 +92,93 @@ export default function IntlReview() {
   return (
     <div className="wrap" style={{ maxWidth: 800 }}>
       {header}
-      <h1>{data.case_number} · Second Opinion Consultation</h1>
+      <h1><span dir="ltr">{data.case_number}</span> · {t('secondOpinionConsultation')}</h1>
       <p className="muted">
-        Hospital: <strong>{data.hospital_name}</strong> ({data.hospital_city}) · Specialty: <strong>{data.specialty}</strong> · SLA Due: {fmtDate(data.due_at || data.expires_at)}
+        {t('hospitalCol')}: <strong>{data.hospital_name}</strong> ({translateDynamic(data.hospital_city, lang)}) · {t('specialty')}: <strong>{translateDynamic(data.specialty, lang)}</strong> · {t('slaDueCol')}: {fmtDate(data.due_at || data.expires_at)}
       </p>
 
       {/* Privacy-Minimization Banner */}
       <div className="badge" style={{ display: 'inline-block', margin: '8px 0 16px' }}>
-        Patient Profile: {data.patient_age ? `${data.patient_age} yrs` : 'Adult'} · {data.patient_gender === 'MALE' ? t('male') : data.patient_gender === 'FEMALE' ? t('female') : '—'} (Identity Anonymized)
+        {t('patientProfileAnonymized', {
+          age: data.patient_age ? `${data.patient_age} ${t('yrsLabel')}` : t('adultLabel'),
+          gender: data.patient_gender === 'MALE' ? t('male') : data.patient_gender === 'FEMALE' ? t('female') : '—'
+        })}
       </div>
 
       <section className="box">
-        <h2>Consultation Clinical Question</h2>
+        <h2>{t('consultationClinicalQuestion')}</h2>
         <p style={{ fontSize: 16, lineHeight: 1.6 }}>{data.clinical_question}</p>
       </section>
 
       <section className="box">
-        <h2>Hospital Attached Documents & Scans [{data.documents?.length || 0}]</h2>
+        <h2>{t('attachedDocsScans')} [{data.documents?.length || 0}]</h2>
         {!data.documents?.length && <p className="muted">{t('noItems')}</p>}
         {data.documents?.map(d => (
           <div key={d.id} style={{ marginBottom: 16, borderBottom: '1px solid #ccc', paddingBottom: 12 }}>
-            <p><strong>{d.file_name}</strong> <span className="muted">({d.category})</span></p>
+            <p><strong>{d.file_name}</strong> <span className="muted">({translateDocCategory(d.category, lang)})</span></p>
             <DocPreview url={`/api/v1/review/intl/${token}/documents/${d.id}`} doc={d} />
           </div>
         ))}
       </section>
 
       <section className="box">
-        <h2>Specialist Opinion & Care Recommendations</h2>
+        <h2>{t('specialistOpinionCareRec')}</h2>
         <Msg err={state.err} ok={state.ok} />
 
         <div style={{ margin: '16px 0' }}>
-          <label><strong>1. Decision Chips</strong></label>
+          <label><strong>1. {t('decisionChips')}</strong></label>
           <div className="row" style={{ marginTop: 6, gap: 12 }}>
             <div>
-              <span className="muted" style={{ display: 'block', fontSize: 12 }}>Agreement:</span>
+              <span className="muted" style={{ display: 'block', fontSize: 12 }}>{t('clinicalAgreementLabel')}</span>
               <select value={chips.agreement} onChange={e => setChips({ ...chips, agreement: e.target.value })}>
-                <option value="agrees_with_preliminary">Agrees with Preliminary Plan</option>
-                <option value="modifies_preliminary">Modifies Proposed Plan</option>
-                <option value="disagrees">Disagrees / Recommends Alternative</option>
+                <option value="agrees_with_preliminary">{translateStatus('agrees_with_preliminary', lang)}</option>
+                <option value="modifies_preliminary">{translateStatus('modifies_preliminary', lang)}</option>
+                <option value="disagrees">{translateStatus('disagrees', lang)}</option>
               </select>
             </div>
             <div>
-              <span className="muted" style={{ display: 'block', fontSize: 12 }}>Suggested Path:</span>
+              <span className="muted" style={{ display: 'block', fontSize: 12 }}>{t('suggestedPathLabel')}</span>
               <select value={chips.path} onChange={e => setChips({ ...chips, path: e.target.value })}>
-                <option value="medical_therapy">Medical Therapy</option>
-                <option value="interventional">Interventional</option>
-                <option value="surgical">Surgical</option>
-                <option value="further_investigation">Further Investigation</option>
+                <option value="medical_therapy">{translateStatus('medical_therapy', lang)}</option>
+                <option value="interventional">{translateStatus('interventional', lang)}</option>
+                <option value="surgical">{translateStatus('surgical', lang)}</option>
+                <option value="further_investigation">{translateStatus('further_investigation', lang)}</option>
               </select>
             </div>
             <div>
-              <span className="muted" style={{ display: 'block', fontSize: 12 }}>Urgency:</span>
+              <span className="muted" style={{ display: 'block', fontSize: 12 }}>{t('urgencyLevelLabel')}</span>
               <select value={chips.urgency} onChange={e => setChips({ ...chips, urgency: e.target.value })}>
-                <option value="routine">Routine</option>
-                <option value="urgent">Urgent</option>
-                <option value="emergent">Emergent</option>
+                <option value="routine">{translateStatus('routine', lang)}</option>
+                <option value="urgent">{translateStatus('urgent', lang)}</option>
+                <option value="emergent">{translateStatus('emergent', lang)}</option>
               </select>
             </div>
           </div>
         </div>
 
-        <Field label="2. Clinical Opinion / Assessment (min 30 chars)">
+        <Field label={t('clinicalOpinionMin30')}>
           <textarea
             value={opinionText}
             onChange={e => setOpinionText(e.target.value)}
-            placeholder="Document your clinical evaluation and review of imaging/records..."
+            placeholder={t('clinicalOpinionPlaceholder')}
             style={{ minHeight: 110 }}
           />
         </Field>
-        <p className="muted">{opinionText.trim().length}/30 characters</p>
+        <p className="muted">{t('charsCount', { count: opinionText.trim().length })}</p>
 
-        <Field label="3. Actionable Care Recommendations (min 30 chars)">
+        <Field label={t('actionableCareRecMin30')}>
           <textarea
             value={recommendations}
             onChange={e => setRecommendations(e.target.value)}
-            placeholder="Specific medical recommendations, surveillance intervals, drug adjustments, or procedures..."
+            placeholder={t('actionableCareRecPlaceholder')}
             style={{ minHeight: 110 }}
           />
         </Field>
-        <p className="muted">{recommendations.trim().length}/30 characters</p>
+        <p className="muted">{t('charsCount', { count: recommendations.trim().length })}</p>
 
         <div className="row" style={{ marginTop: 16 }}>
           <button onClick={submitOpinion} disabled={busy || opinionText.trim().length < 30 || recommendations.trim().length < 30}>
-            {busy ? t('loading') : 'Submit Second Opinion to Saudi Clinic'}
+            {busy ? t('loading') : t('submitSecondOpinionBtn')}
           </button>
         </div>
       </section>

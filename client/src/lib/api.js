@@ -18,13 +18,18 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+import { translateApiError } from './i18n';
+
 export const errMsg = e => {
+  const lang = typeof window !== 'undefined' ? (localStorage.getItem('alodoc_lang') || 'ar') : 'ar';
   const d = e.response?.data;
-  if (typeof window !== 'undefined' && localStorage.getItem('alodoc_lang') === 'ar' && d?.message_ar) {
+  if (lang === 'ar' && d?.message_ar) {
     return d.message_ar;
   }
-  return d?.error || e.message || 'Something went wrong';
+  const raw = d?.error || e.message || 'Something went wrong';
+  return translateApiError(raw, lang);
 };
 export const errCode = e => e.response?.data?.code || null;
-export const fmtDate = d => (d ? new Date(d).toLocaleString() : '—');
-export const fmtDay = d => (d ? new Date(d).toLocaleDateString() : '—');
+const getLocale = () => (typeof window !== 'undefined' && localStorage.getItem('alodoc_lang') === 'en' ? 'en-GB' : 'ar-SA-u-nu-latn');
+export const fmtDate = d => (d ? new Date(d).toLocaleString(getLocale()) : '—');
+export const fmtDay = d => (d ? new Date(d).toLocaleDateString(getLocale()) : '—');

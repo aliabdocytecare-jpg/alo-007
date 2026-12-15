@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateRole, translateDynamic, dirArrow } from '../../lib/i18n';
 import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, StatusBadge, ActionButton } from '../../components/ui';
 
 export default function HospitalDashboard() {
   const { session } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   // Role auto-selection & tab isolation (DEC-066)
   const userRole = session?.role || 'hospital_admin';
@@ -41,7 +41,7 @@ export default function HospitalDashboard() {
   const [doctorOpinion, setDoctorOpinion] = useState('');
   const [testCatalogue, setTestCatalogue] = useState([]);
   const [selectedTestId, setSelectedTestId] = useState('');
-  const [newMed, setNewMed] = useState({ drug_name: '', dosage: '', frequency: 'Once daily', duration_days: 7 });
+  const [newMed, setNewMed] = useState({ drug_name: '', dosage: '', frequency: '', duration_days: 7 });
   const [intlOpinionForm, setIntlOpinionForm] = useState({ specialty: '', clinical_question: '', consented_by_name: '', patient_consent: false, urgency: 'routine' });
   const [showIntlModal, setShowIntlModal] = useState(false);
 
@@ -52,7 +52,7 @@ export default function HospitalDashboard() {
   const [isAbnormal, setIsAbnormal] = useState(false);
   const [isCritical, setIsCritical] = useState(false);
   const [amendReason, setAmendReason] = useState('');
-  const [newTest, setNewTest] = useState({ name: '', category: 'Hematology', specimen_type: 'Blood', description: '' });
+  const [newTest, setNewTest] = useState({ name: '', category: '', specimen_type: 'Blood', description: '' });
 
   // 4. Pharmacy State
   const [rxQueue, setRxQueue] = useState([]);
@@ -126,7 +126,7 @@ export default function HospitalDashboard() {
     setErr(''); setOk('');
     try {
       const { data } = await api.post('/hospital/reception/checkin', { checkin_code: code });
-      setOk(`Patient checked in! Queue Number: ${data.queue_number}`);
+      setOk(t('patientCheckedInMsg', { queue: data.queue_number }));
       setCheckinCode('');
       reloadData();
     } catch (e) { setErr(errMsg(e)); }
@@ -144,8 +144,8 @@ export default function HospitalDashboard() {
         specimen_type: newTest.specimen_type.trim() || 'Blood',
         description: newTest.description.trim() || null
       });
-      setOk(`Lab test "${newTest.name.trim()}" added to hospital catalogue.`);
-      setNewTest({ name: '', category: 'Hematology', specimen_type: 'Blood', description: '' });
+      setOk(t('labTestAddedMsg', { name: newTest.name.trim() }));
+      setNewTest({ name: '', category: '', specimen_type: 'Blood', description: '' });
       reloadData();
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -163,7 +163,7 @@ export default function HospitalDashboard() {
         case_summary: 'Clinic Walk-in Consultation',
         general_consent: true
       });
-      setOk(`Patient registered: ${data.patient.full_name} (${data.patient.mrn})`);
+      setOk(t('patientRegisteredMsg', { name: data.patient.full_name, mrn: data.patient.mrn }));
       setShowNewPatient(false);
       setNewPatient({ mrn: '', full_name: '', phone: '', dob: '', gender: 'MALE' });
       reloadData();
@@ -191,7 +191,7 @@ export default function HospitalDashboard() {
         doctor_opinion: doctorOpinion.trim() || 'Consultation completed.',
         completed: true
       });
-      setOk(`Consultation saved (Status: ${data.case?.status || 'completed'}).`);
+      setOk(t('consultSavedMsg', { status: translateStatus(data.case?.status || 'completed', lang) }));
       setActiveCase(null);
       reloadData();
     } catch (e) { setErr(errMsg(e)); throw e; }
@@ -207,7 +207,7 @@ export default function HospitalDashboard() {
         test_catalogue_id: selectedTestId,
         priority: 'routine'
       });
-      setOk(`Lab test ordered. Specimen ID: ${data.test.specimen_id}`);
+      setOk(t('labOrderedMsg', { specimen: data.test.specimen_id }));
       setSelectedTestId('');
       const cRes = await api.get(`/hospital/cases/${activeCase.id}`);
       setActiveCase(cRes.data.case);
@@ -220,9 +220,10 @@ export default function HospitalDashboard() {
     if (!activeCase || !newMed.drug_name) return;
     setErr(''); setOk('');
     try {
-      await api.post(`/hospital/cases/${activeCase.id}/medications`, newMed);
-      setOk(`Prescribed: ${newMed.drug_name}`);
-      setNewMed({ drug_name: '', dosage: '', frequency: 'Once daily', duration_days: 7 });
+      const medPayload = { ...newMed, frequency: newMed.frequency.trim() || (lang === 'ar' ? 'مرة واحدة يوميًا' : 'Once daily') };
+      await api.post(`/hospital/cases/${activeCase.id}/medications`, medPayload);
+      setOk(t('prescribedMsg', { drug: newMed.drug_name }));
+      setNewMed({ drug_name: '', dosage: '', frequency: '', duration_days: 7 });
       const cRes = await api.get(`/hospital/cases/${activeCase.id}`);
       setActiveCase(cRes.data.case);
     } catch (e) { setErr(errMsg(e)); }
@@ -243,7 +244,7 @@ export default function HospitalDashboard() {
     setErr(''); setOk('');
     try {
       await api.post(`/hospital/cases/${activeCase.id}/intl-opinion`, intlOpinionForm);
-      setOk('Global Second Opinion requested! Routed to ALO Nurse desk.');
+      setOk(t('intlOpinionRequestedMsg'));
       setShowIntlModal(false);
       setIntlOpinionForm({ specialty: '', clinical_question: '', consented_by_name: '', patient_consent: false, urgency: 'routine' });
     } catch (e) { setErr(errMsg(e)); }
@@ -264,7 +265,7 @@ export default function HospitalDashboard() {
         critical_result: isCritical,
         amendment_reason: amendReason || null
       });
-      setOk('Lab results submitted and verified.');
+      setOk(t('labResultsSubmittedMsg'));
       setSelectedLabTest(null);
       setLabResultData('');
       setAmendReason('');
@@ -280,7 +281,7 @@ export default function HospitalDashboard() {
         dispense_status: 'dispensed',
         dispense_note: dispenseNote,
       });
-      setOk('Prescription dispensed.');
+      setOk(t('rxDispensedMsg'));
       setDispenseNote('');
       reloadData();
     } catch (e) {
@@ -303,7 +304,7 @@ export default function HospitalDashboard() {
         preferred_lang: newStaff.preferred_lang
       };
       await api.post('/hospital/staff', payload);
-      setOk(`Staff member ${newStaff.full_name} (${newStaff.role}) created successfully!`);
+      setOk(t('staffCreatedMsg', { name: newStaff.full_name, role: translateRole(newStaff.role, lang) }));
       setShowAddStaff(false);
       setNewStaff({ full_name: '', role: 'doctor', specialty: 'General Practice', phone: '', preferred_lang: 'en' });
       reloadData();
@@ -315,7 +316,7 @@ export default function HospitalDashboard() {
     setErr(''); setOk('');
     try {
       await api.patch(`/hospital/staff/${s.id}/active`, { is_active: !s.is_active });
-      setOk(`Staff member ${s.full_name} is now ${!s.is_active ? 'active' : 'inactive'}.`);
+      setOk(t('staffStatusToggledMsg', { name: s.full_name, status: !s.is_active ? t('activeLabel') : t('inactiveLabel') }));
       reloadData();
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -330,6 +331,8 @@ export default function HospitalDashboard() {
     return name.includes(q) || mrn.includes(q) || num.includes(q) || code.includes(q);
   };
 
+  const tenantDisplayName = (lang === 'ar' && session?.tenant?.name_ar) || session?.tenant?.name || t('hospitalClinic');
+
   const hospSidebarItems = [
     allowedTabs.includes('reception') && { key: 'reception', label: t('hospitalReception') },
     allowedTabs.includes('doctor') && { key: 'doctor', label: t('hospitalDoctor') },
@@ -337,17 +340,58 @@ export default function HospitalDashboard() {
     allowedTabs.includes('pharmacy') && { key: 'pharmacy', label: t('hospitalPharmacy') },
     allowedTabs.includes('hospital_admin') && { key: 'hospital_admin', label: t('hospitalAdmin') },
   ].filter(Boolean);
-  useRegisterSidebar(session?.tenant?.name || t('hospitalClinic'), hospSidebarItems, tab, setTab);
+  useRegisterSidebar(tenantDisplayName, hospSidebarItems, tab, setTab);
+
+  const labCatalogueSection = (
+    <section className="box" style={{ marginTop: 14 }}>
+      <h2>{t('labCatalogueTitle')} ({testCatalogue.length})</h2>
+      <p className="muted" style={{ marginTop: -4 }}>{t('labCatalogueDesc')}</p>
+      {testCatalogue.length > 0 && (
+        <div className="alo-table-wrap" style={{ marginBottom: 14 }}>
+          <table>
+            <thead><tr><th>{t('testNameCol')}</th><th>{t('categoryCol')}</th><th>{t('specimenCol')}</th></tr></thead>
+            <tbody>
+              {testCatalogue.map(item => (
+                <tr key={item.id}>
+                  <td><strong>{item.name}</strong></td>
+                  <td>{translateDynamic(item.category, lang)}</td>
+                  <td>{translateDynamic(item.specimen_type, lang)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <form onSubmit={addLabTest}>
+        <div className="grid2">
+          <Field label={t('testNameReq')}><input required value={newTest.name} onChange={e => setNewTest({ ...newTest, name: e.target.value })} placeholder={t('testNamePlaceholder')} /></Field>
+          <Field label={t('categoryReq')}><input required value={newTest.category} onChange={e => setNewTest({ ...newTest, category: e.target.value })} placeholder={t('categoryPlaceholder')} /></Field>
+          <Field label={t('specimenTypeReq')}>
+            <select value={newTest.specimen_type} onChange={e => setNewTest({ ...newTest, specimen_type: e.target.value })}>
+              <option value="Blood">{t('specBlood')}</option>
+              <option value="Urine">{t('specUrine')}</option>
+              <option value="Swab">{t('specSwab')}</option>
+              <option value="Stool">{t('specStool')}</option>
+              <option value="Imaging">{t('specImaging')}</option>
+              <option value="Other">{t('specOther')}</option>
+            </select>
+          </Field>
+          <Field label={t('descriptionOptional')}><input value={newTest.description} onChange={e => setNewTest({ ...newTest, description: e.target.value })} placeholder={t('descriptionPlaceholder')} /></Field>
+        </div>
+        <button type="submit" style={{ marginTop: 10 }}>{t('addLabTestBtn')}</button>
+      </form>
+    </section>
+  );
 
   return (
     <div className="wrap">
       <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
         <div>
           <h1 style={{ margin: 0, border: 'none', padding: 0 }}>
-            {session?.tenant?.name || 'Saudi Clinic'} · {t('dayClinicOps')}
+            {tenantDisplayName} · {t('dayClinicOps')}
           </h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            {t('loggedInAs')} <strong>{session?.staff?.full_name || session?.email}</strong> ({userRole})
+            {t('loggedInAs')} <strong>{session?.staff?.full_name || session?.email}</strong> ({translateRole(userRole, lang)})
           </p>
         </div>
         <button onClick={reloadData}>{t('refresh')}</button>
@@ -361,86 +405,87 @@ export default function HospitalDashboard() {
       {tab === 'reception' && allowedTabs.includes('reception') && (
         <div>
           <section className="box">
-            <h2>Fast Patient Check-In</h2>
+            <h2>{t('fastCheckIn')}</h2>
             <div className="row">
               <input
                 type="text"
-                placeholder="Enter 6-char code (e.g. ABC789)"
+                placeholder={t('enterCodePlaceholder')}
                 value={checkinCode}
                 onChange={e => setCheckinCode(e.target.value.toUpperCase())}
+                dir={checkinCode ? 'ltr' : undefined}
                 style={{ maxWidth: 300 }}
               />
-              <ActionButton onClick={doCheckin} disabled={!checkinCode.trim()} okText="Checked In">{t('checkinBtn')}</ActionButton>
-              <button onClick={() => setShowNewPatient(!showNewPatient)}>+ New Walk-in Patient</button>
+              <ActionButton onClick={doCheckin} disabled={!checkinCode.trim()} okText={t('checkedInOk')}>{t('checkinBtn')}</ActionButton>
+              <button onClick={() => setShowNewPatient(!showNewPatient)}>+ {t('newWalkInPatient')}</button>
             </div>
 
             {showNewPatient && (
               <form onSubmit={createPatient} style={{ marginTop: 16, borderTop: '1px solid #ccc', paddingTop: 12 }}>
-                <h3>Register Walk-in Patient</h3>
+                <h3>{t('registerWalkInPatient')}</h3>
                 <div className="grid2">
-                  <Field label="MRN (Medical Record Number)"><input required value={newPatient.mrn} onChange={e => setNewPatient({ ...newPatient, mrn: e.target.value })} /></Field>
-                  <Field label="Full Name"><input required value={newPatient.full_name} onChange={e => setNewPatient({ ...newPatient, full_name: e.target.value })} /></Field>
-                  <Field label="Phone (+966...)"><input required value={newPatient.phone} onChange={e => setNewPatient({ ...newPatient, phone: e.target.value })} /></Field>
-                  <Field label="Date of Birth"><input type="date" value={newPatient.dob} onChange={e => setNewPatient({ ...newPatient, dob: e.target.value })} /></Field>
+                  <Field label={t('mrnLabel')}><input required dir="ltr" value={newPatient.mrn} onChange={e => setNewPatient({ ...newPatient, mrn: e.target.value })} /></Field>
+                  <Field label={t('fullName')}><input required value={newPatient.full_name} onChange={e => setNewPatient({ ...newPatient, full_name: e.target.value })} /></Field>
+                  <Field label={t('phoneWithCode')}><input required dir="ltr" value={newPatient.phone} onChange={e => setNewPatient({ ...newPatient, phone: e.target.value })} /></Field>
+                  <Field label={t('dob')}><input type="date" value={newPatient.dob} onChange={e => setNewPatient({ ...newPatient, dob: e.target.value })} /></Field>
                 </div>
-                <button type="submit" style={{ marginTop: 12 }}>Register & Create Clinic Case</button>
+                <button type="submit" style={{ marginTop: 12 }}>{t('registerCreateCase')}</button>
               </form>
             )}
           </section>
 
           <section className="box">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>Today's Live Queue Board</h2>
+              <h2>{t('liveQueueBoard')}</h2>
               <input
                 type="text"
-                placeholder="🔍 Search patient, MRN, queue # or code..."
+                placeholder={t('searchReceptionPlaceholder')}
                 value={receptionSearch}
                 onChange={e => setReceptionSearch(e.target.value)}
                 style={{ maxWidth: 300 }}
               />
             </div>
-            <div className="cards" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginTop: 12 }}>
+            <div className="cards alo-queue-board" style={{ marginTop: 12 }}>
               <div className="card">
-                <h3>Scheduled ({(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+                <h3>{t('queueScheduled')} ({(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
                 {(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
                   <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
                     <strong>{c.patient?.full_name}</strong>
-                    <div className="muted">{c.appointment_time || 'No time'} · Code: {c.checkin_code}</div>
-                    <button style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }} onClick={() => doCheckin(null, c.checkin_code)}>Check-in</button>
+                    <div className="muted">{c.appointment_time || t('noTime')} · {t('codeLabel')}: <span dir="ltr">{c.checkin_code}</span></div>
+                    <button style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }} onClick={() => doCheckin(null, c.checkin_code)}>{t('checkInAction')}</button>
                   </div>
                 ))}
               </div>
 
               <div className="card" style={{ background: '#f9f9f9' }}>
-                <h3>Arrived / Waiting ({(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+                <h3>{t('queueArrivedWaiting')} ({(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
                 {(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
                   <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <span className="badge" style={{ fontSize: 16 }}>{c.queue_number}</span>
+                    <span className="badge" style={{ fontSize: 16 }} dir="ltr">{c.queue_number}</span>
                     <div><strong>{c.patient?.full_name}</strong></div>
-                    <div className="muted">{c.requested_specialty}</div>
+                    <div className="muted">{translateDynamic(c.requested_specialty, lang)}</div>
                   </div>
                 ))}
               </div>
 
               <div className="card" style={{ border: '2px solid #000' }}>
-                <h3>In Clinic ({(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+                <h3>{t('queueInClinic')} ({(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
                 {(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
                   <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <span className="badge" style={{ background: '#000', color: '#fff' }}>{c.queue_number}</span>
+                    <span className="badge" style={{ background: '#000', color: '#fff' }} dir="ltr">{c.queue_number}</span>
                     <div><strong>{c.patient?.full_name}</strong></div>
-                    <div className="muted">with {c.doctor?.full_name || 'Doctor'}</div>
+                    <div className="muted">{t('withDoctorLabel')} {c.doctor?.full_name || t('doctor')}</div>
                   </div>
                 ))}
               </div>
 
               <div className="card">
-                <h3>Done / Completed ({(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+                <h3>{t('queueDoneCompleted')} ({(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
                 {(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
                   <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <div><strong>{c.queue_number}</strong> · {c.patient?.full_name}</div>
+                    <div><strong dir="ltr">{c.queue_number}</strong> · {c.patient?.full_name}</div>
                     <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                      <button style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => openReceptionCase(c.id)}>View History</button>
-                      <a className="btn" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`} style={{ padding: '2px 8px', fontSize: 11, textDecoration: 'none' }}>📄 PDF</a>
+                      <button style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
+                      <a className="btn" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`} style={{ padding: '2px 8px', fontSize: 11, textDecoration: 'none' }}>📄 {t('pdfLabel')}</a>
                     </div>
                   </div>
                 ))}
@@ -450,110 +495,116 @@ export default function HospitalDashboard() {
 
           <section className="box" style={{ marginTop: 14 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <h2 style={{ margin: 0 }}>Clinic Case History (Walk-in & Referred) ({receptionCases.filter(c => matchesFilter(c, receptionSearch)).length})</h2>
-              <button onClick={reloadData}>Refresh</button>
+              <h2 style={{ margin: 0 }}>{t('clinicCaseHistory')} ({receptionCases.filter(c => matchesFilter(c, receptionSearch)).length})</h2>
+              <button onClick={reloadData}>{t('refresh')}</button>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Case #</th>
-                  <th>Queue / Code</th>
-                  <th>Patient (MRN)</th>
-                  <th>Doctor</th>
-                  <th>Source</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {receptionCases.filter(c => matchesFilter(c, receptionSearch)).map(c => (
-                  <tr key={c.id}>
-                    <td><strong>{c.case_number}</strong></td>
-                    <td>{c.queue_number || '—'} · <span className="muted">{c.checkin_code}</span></td>
-                    <td>{c.patient?.full_name || '—'}<br /><span className="muted">{c.patient?.mrn || ''}</span></td>
-                    <td>{c.doctor?.full_name || 'Unassigned'}</td>
-                    <td><span className="muted">{c.source === 'hospital' ? 'Walk-in' : c.source}</span></td>
-                    <td><span className="badge">{c.status}</span></td>
-                    <td>
-                      <div className="row" style={{ gap: 6 }}>
-                        <button style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => openReceptionCase(c.id)}>View Details</button>
-                        <a
-                          className="btn"
-                          href={`/api/v1/hospital/cases/${c.id}/report/pdf`}
-                          download={`Clinic_Visit_${c.case_number}.pdf`}
-                          style={{ padding: '3px 8px', fontSize: 12, textDecoration: 'none' }}
-                        >
-                          📄 PDF
-                        </a>
-                      </div>
-                    </td>
+            <div className="alo-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t('caseNumber')}</th>
+                    <th>{t('queueCodeCol')}</th>
+                    <th>{t('patientMrnCol')}</th>
+                    <th>{t('doctor')}</th>
+                    <th>{t('sourceCol')}</th>
+                    <th>{t('status')}</th>
+                    <th>{t('actions')}</th>
                   </tr>
-                ))}
-                {receptionCases.filter(c => matchesFilter(c, receptionSearch)).length === 0 && (
-                  <tr><td colSpan={7} className="muted">No clinic cases found.</td></tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {receptionCases.filter(c => matchesFilter(c, receptionSearch)).map(c => (
+                    <tr key={c.id}>
+                      <td><strong dir="ltr">{c.case_number}</strong></td>
+                      <td><span dir="ltr">{c.queue_number || '—'}</span> · <span className="muted" dir="ltr">{c.checkin_code}</span></td>
+                      <td>{c.patient?.full_name || '—'}<br /><span className="muted" dir="ltr">{c.patient?.mrn || ''}</span></td>
+                      <td>{c.doctor?.full_name || t('unassigned')}</td>
+                      <td><span className="muted">{c.source === 'hospital' ? t('walkIn') : translateStatus(c.source, lang)}</span></td>
+                      <td><span className="badge">{translateStatus(c.status, lang)}</span></td>
+                      <td>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => openReceptionCase(c.id)}>{t('viewDetails')}</button>
+                          <a
+                            className="btn"
+                            href={`/api/v1/hospital/cases/${c.id}/report/pdf`}
+                            download={`Clinic_Visit_${c.case_number}.pdf`}
+                            style={{ padding: '3px 8px', fontSize: 12, textDecoration: 'none' }}
+                          >
+                            📄 {t('pdfLabel')}
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {receptionCases.filter(c => matchesFilter(c, receptionSearch)).length === 0 && (
+                    <tr><td colSpan={7} className="muted">{t('noClinicCases')}</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           {selectedReceptionCase && (
             <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
               <div className="box" style={{ background: '#fff', maxWidth: 720, width: '92%', maxHeight: '90vh', overflowY: 'auto' }}>
                 <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ margin: 0 }}>Case History: {selectedReceptionCase.case_number}</h2>
-                  <button onClick={() => setSelectedReceptionCase(null)}>Close</button>
+                  <h2 style={{ margin: 0 }}>{t('caseHistoryTitle')}: {selectedReceptionCase.case_number}</h2>
+                  <button onClick={() => setSelectedReceptionCase(null)}>{t('close')}</button>
                 </div>
                 <p className="muted" style={{ marginTop: 6 }}>
-                  Patient: <strong>{selectedReceptionCase.patient?.full_name}</strong> (MRN: {selectedReceptionCase.patient?.mrn}) ·
-                  Doctor: <strong>{selectedReceptionCase.doctor?.full_name || '—'}</strong> ·
-                  Status: <span className="badge">{selectedReceptionCase.status}</span>
+                  {t('patient')}: <strong>{selectedReceptionCase.patient?.full_name}</strong> ({t('mrnShort')}: <span dir="ltr">{selectedReceptionCase.patient?.mrn}</span>) ·{' '}
+                  {t('doctor')}: <strong>{selectedReceptionCase.doctor?.full_name || '—'}</strong> ·{' '}
+                  {t('status')}: <span className="badge">{translateStatus(selectedReceptionCase.status, lang)}</span>
                 </p>
 
                 <div style={{ marginTop: 10 }}>
-                  <h4>Doctor Consultation Notes & Diagnosis</h4>
+                  <h4>{t('doctorNotesDiagnosis')}</h4>
                   <pre className="report" style={{ background: '#f8fafc', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap' }}>
-                    {selectedReceptionCase.doctor_opinion || 'No consultation notes recorded yet.'}
+                    {selectedReceptionCase.doctor_opinion || t('noNotesRecorded')}
                   </pre>
                 </div>
 
                 <div style={{ marginTop: 12 }}>
-                  <h4>Laboratory Tests & Results ({(selectedReceptionCase.lab_tests || []).length})</h4>
+                  <h4>{t('labTestsResultsCount')} ({(selectedReceptionCase.lab_tests || []).length})</h4>
                   {(selectedReceptionCase.lab_tests || []).length === 0 ? (
-                    <p className="muted">No lab tests ordered.</p>
+                    <p className="muted">{t('noLabTestsOrdered')}</p>
                   ) : (
-                    <table>
-                      <thead><tr><th>Specimen</th><th>Test</th><th>Status</th><th>Result</th></tr></thead>
-                      <tbody>
-                        {selectedReceptionCase.lab_tests.map(lt => (
-                          <tr key={lt.id}>
-                            <td>{lt.specimen_id}</td>
-                            <td>{lt.test_name}</td>
-                            <td><span className="badge">{lt.status}</span></td>
-                            <td>{lt.results ? (typeof lt.results === 'object' ? (lt.results.text_result || JSON.stringify(lt.results)) : String(lt.results)) : 'Pending'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="alo-table-wrap">
+                      <table>
+                        <thead><tr><th>{t('specimenCol')}</th><th>{t('testCol')}</th><th>{t('status')}</th><th>{t('resultCol')}</th></tr></thead>
+                        <tbody>
+                          {selectedReceptionCase.lab_tests.map(lt => (
+                            <tr key={lt.id}>
+                              <td><code dir="ltr">{lt.specimen_id}</code></td>
+                              <td>{lt.test_name}</td>
+                              <td><span className="badge">{translateStatus(lt.status, lang)}</span></td>
+                              <td>{lt.results && (typeof lt.results !== 'object' || Object.keys(lt.results).length > 0) ? (typeof lt.results === 'object' ? (lt.results.text_result || JSON.stringify(lt.results)) : String(lt.results)) : t('pendingLabel')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
 
                 <div style={{ marginTop: 12 }}>
-                  <h4>Prescribed Medications & Dispensing ({(selectedReceptionCase.medications || []).length})</h4>
+                  <h4>{t('prescribedMedsDispensing')} ({(selectedReceptionCase.medications || []).length})</h4>
                   {(selectedReceptionCase.medications || []).length === 0 ? (
-                    <p className="muted">No medications prescribed.</p>
+                    <p className="muted">{t('noMedsPrescribed')}</p>
                   ) : (
-                    <table>
-                      <thead><tr><th>Drug</th><th>Dosage / Duration</th><th>Dispense Status</th></tr></thead>
-                      <tbody>
-                        {selectedReceptionCase.medications.map(m => (
-                          <tr key={m.id}>
-                            <td><strong>{m.drug_name}</strong></td>
-                            <td>{m.dosage} · {m.frequency} · {m.duration_days} days</td>
-                            <td><span className="badge">{m.dispense_status || m.status || 'prescribed'}</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="alo-table-wrap">
+                      <table>
+                        <thead><tr><th>{t('drugCol')}</th><th>{t('dosageDurationCol')}</th><th>{t('dispenseStatusCol')}</th></tr></thead>
+                        <tbody>
+                          {selectedReceptionCase.medications.map(m => (
+                            <tr key={m.id}>
+                              <td><strong>{m.drug_name}</strong></td>
+                              <td>{m.dosage} · {translateDynamic(m.frequency, lang)} · {m.duration_days} {t('daysUnit')}</td>
+                              <td><span className="badge">{translateStatus(m.dispense_status || m.status || 'prescribed', lang)}</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
 
@@ -564,9 +615,9 @@ export default function HospitalDashboard() {
                     download={`Clinic_Visit_${selectedReceptionCase.case_number}.pdf`}
                     style={{ textDecoration: 'none' }}
                   >
-                    📄 Download Visit Summary (PDF)
+                    {t('downloadVisitSummaryPdf')}
                   </a>
-                  <button onClick={() => setSelectedReceptionCase(null)}>Close</button>
+                  <button onClick={() => setSelectedReceptionCase(null)}>{t('close')}</button>
                 </div>
               </div>
             </div>
@@ -580,53 +631,55 @@ export default function HospitalDashboard() {
           {!activeCase ? (
             <section className="box">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <h2>Waiting Patient Queue</h2>
+                <h2>{t('waitingPatientQueue')}</h2>
                 <input
                   type="text"
-                  placeholder="🔍 Search patient name, MRN or queue #..."
+                  placeholder={t('searchDoctorPlaceholder')}
                   value={doctorSearch}
                   onChange={e => setDoctorSearch(e.target.value)}
                   style={{ maxWidth: 300 }}
                 />
               </div>
-              {!(queue.arrived?.length || queue.in_clinic?.length) && <p className="muted" style={{ marginTop: 12 }}>No patients currently waiting.</p>}
-              <table style={{ marginTop: 12 }}>
-                <thead>
-                  <tr><th>Queue #</th><th>Patient Name</th><th>MRN</th><th>Specialty</th><th>Action</th></tr>
-                </thead>
-                <tbody>
-                  {[...(queue.in_clinic || []), ...(queue.arrived || [])]
-                    .filter(c => matchesFilter(c, doctorSearch))
-                    .map(c => (
-                      <tr key={c.id}>
-                        <td><strong>{c.queue_number}</strong></td>
-                        <td>{c.patient?.full_name}</td>
-                        <td>{c.patient?.mrn}</td>
-                        <td>{c.requested_specialty || 'General'}</td>
-                        <td>
-                          <button onClick={() => callPatient(c.id)}>
-                            {c.arrival_status === 'in_clinic' ? 'Open Case' : 'Call into Clinic'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              {!(queue.arrived?.length || queue.in_clinic?.length) && <p className="muted" style={{ marginTop: 12 }}>{t('noPatientsWaiting')}</p>}
+              <div className="alo-table-wrap">
+                <table style={{ marginTop: 12 }}>
+                  <thead>
+                    <tr><th>{t('queueCol')}</th><th>{t('patientNameCol')}</th><th>{t('mrnShort')}</th><th>{t('specialty')}</th><th>{t('actions')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...(queue.in_clinic || []), ...(queue.arrived || [])]
+                      .filter(c => matchesFilter(c, doctorSearch))
+                      .map(c => (
+                        <tr key={c.id}>
+                          <td><strong dir="ltr">{c.queue_number}</strong></td>
+                          <td>{c.patient?.full_name}</td>
+                          <td dir="ltr">{c.patient?.mrn}</td>
+                          <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
+                          <td>
+                            <button onClick={() => callPatient(c.id)}>
+                              {c.arrival_status === 'in_clinic' ? t('openCase') : t('callIntoClinic')}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           ) : (
             <div>
               <section className="box">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <h2>Consulting: {activeCase.patient?.full_name} ({activeCase.queue_number})</h2>
-                  <button onClick={() => setActiveCase(null)}>← Back to Queue</button>
+                  <h2>{t('consultingHeading')}: {activeCase.patient?.full_name} (<span dir="ltr">{activeCase.queue_number}</span>)</h2>
+                  <button onClick={() => setActiveCase(null)}>{dirArrow('back', lang)} {t('backToQueue')}</button>
                 </div>
-                <p className="muted">MRN: {activeCase.patient?.mrn} · Case: {activeCase.case_number} · Complaint: {activeCase.case_summary}</p>
+                <p className="muted">{t('mrnShort')}: <span dir="ltr">{activeCase.patient?.mrn}</span> · {t('caseLabel')}: <span dir="ltr">{activeCase.case_number}</span> · {t('complaintLabel')}: {activeCase.case_summary}</p>
 
-                <Field label="Clinical Consultation Notes & Diagnosis">
+                <Field label={t('doctorNotesDiagnosis')}>
                   <textarea
                     value={doctorOpinion}
                     onChange={e => setDoctorOpinion(e.target.value)}
-                    placeholder="Document clinical examination, vital signs, diagnosis, and care plan..."
+                    placeholder={t('clinicalNotesPlaceholder')}
                     style={{ minHeight: 120 }}
                   />
                 </Field>
@@ -635,18 +688,18 @@ export default function HospitalDashboard() {
                   <ActionButton
                     onClick={saveOpinion}
                     disabled={!doctorOpinion.trim() && !(activeCase.lab_tests?.length || activeCase.medications?.length)}
-                    okText="Saved"
+                    okText={t('savedOk')}
                   >
-                    Complete Consultation & Save
+                    {t('completeConsultSave')}
                   </ActionButton>
-                  <button onClick={() => setShowIntlModal(true)}>🌐 Request Global Second Opinion (Bridge 2)</button>
+                  <button onClick={() => setShowIntlModal(true)}>{t('reqGlobalSecondOpinionBtn')}</button>
                   <a
                     className="btn"
                     href={`/api/v1/hospital/cases/${activeCase.id}/report/pdf`}
                     download={`Clinic_Visit_${activeCase.case_number}.pdf`}
                     style={{ textDecoration: 'none' }}
                   >
-                    📄 Download Visit Summary (PDF)
+                    {t('downloadVisitSummaryPdf')}
                   </a>
                 </div>
 
@@ -654,11 +707,11 @@ export default function HospitalDashboard() {
                   <div style={{ marginTop: 14, borderTop: '1px solid #e2e8f0', paddingTop: 10 }}>
                     {activeCase.lab_tests?.length > 0 && (
                       <div style={{ marginBottom: 8 }}>
-                        <strong>Ordered Lab Tests ({activeCase.lab_tests.length}):</strong>
-                        <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
+                        <strong>{t('orderedLabTests')} ({activeCase.lab_tests.length}):</strong>
+                        <ul style={{ margin: '4px 0', paddingInlineStart: 18 }}>
                           {activeCase.lab_tests.map(lt => (
                             <li key={lt.id}>
-                              {lt.test_name} ({lt.specimen_id}) — <strong>{lt.status}</strong>
+                              {lt.test_name} (<span dir="ltr">{lt.specimen_id}</span>) — <strong>{translateStatus(lt.status, lang)}</strong>
                               {lt.results ? `: ${typeof lt.results === 'object' ? (lt.results.text_result || JSON.stringify(lt.results)) : String(lt.results)}` : ''}
                             </li>
                           ))}
@@ -667,11 +720,11 @@ export default function HospitalDashboard() {
                     )}
                     {activeCase.medications?.length > 0 && (
                       <div>
-                        <strong>Prescribed Medications ({activeCase.medications.length}):</strong>
-                        <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
+                        <strong>{t('prescribedMeds')} ({activeCase.medications.length}):</strong>
+                        <ul style={{ margin: '4px 0', paddingInlineStart: 18 }}>
                           {activeCase.medications.map(m => (
                             <li key={m.id}>
-                              {m.drug_name} ({m.dosage}) — <strong>{m.dispense_status || m.status || 'prescribed'}</strong>
+                              {m.drug_name} ({m.dosage}) — <strong>{translateStatus(m.dispense_status || m.status || 'prescribed', lang)}</strong>
                             </li>
                           ))}
                         </ul>
@@ -684,28 +737,28 @@ export default function HospitalDashboard() {
               {/* Order Lab & Rx */}
               <div className="grid2">
                 <section className="box">
-                  <h3>Order Laboratory Test</h3>
-                  <Field label="Select Test from Hospital Catalogue">
+                  <h3>{t('orderLabTestTitle')}</h3>
+                  <Field label={t('selectTestCatalogue')}>
                     <select value={selectedTestId} onChange={e => setSelectedTestId(e.target.value)}>
-                      <option value="">-- Choose Catalogue Item --</option>
-                      {testCatalogue.map(t => (
-                        <option key={t.id} value={t.id}>{t.name} ({t.category} - {t.specimen_type})</option>
+                      <option value="">{t('chooseCatalogueItem')}</option>
+                      {testCatalogue.map(item => (
+                        <option key={item.id} value={item.id}>{item.name} ({translateDynamic(item.category, lang)} - {translateDynamic(item.specimen_type, lang)})</option>
                       ))}
                     </select>
                   </Field>
-                  <ActionButton onClick={orderLab} disabled={!selectedTestId} style={{ marginTop: 8 }} okText="Ordered">Place Lab Order</ActionButton>
+                  <ActionButton onClick={orderLab} disabled={!selectedTestId} style={{ marginTop: 8 }} okText={t('orderedOk')}>{t('placeLabOrder')}</ActionButton>
                 </section>
 
                 <section className="box">
-                  <h3>Prescribe Medication</h3>
+                  <h3>{t('prescribeMedTitle')}</h3>
                   <form onSubmit={addPrescription}>
-                    <Field label="Drug Name"><input required value={newMed.drug_name} onChange={e => setNewMed({ ...newMed, drug_name: e.target.value })} placeholder="e.g. Atorvastatin 20mg" /></Field>
-                    <Field label="Dosage"><input required value={newMed.dosage} onChange={e => setNewMed({ ...newMed, dosage: e.target.value })} placeholder="e.g. 20mg" /></Field>
+                    <Field label={t('drugName')}><input required value={newMed.drug_name} onChange={e => setNewMed({ ...newMed, drug_name: e.target.value })} placeholder={t('drugNamePlaceholder')} /></Field>
+                    <Field label={t('dosage')}><input required value={newMed.dosage} onChange={e => setNewMed({ ...newMed, dosage: e.target.value })} placeholder={t('dosagePlaceholder')} /></Field>
                     <div className="grid2">
-                      <Field label="Frequency"><input value={newMed.frequency} onChange={e => setNewMed({ ...newMed, frequency: e.target.value })} /></Field>
-                      <Field label="Duration (days)"><input type="number" value={newMed.duration_days} onChange={e => setNewMed({ ...newMed, duration_days: e.target.value })} /></Field>
+                      <Field label={t('frequency')}><input placeholder={lang === 'ar' ? 'مثال: مرة واحدة يوميًا' : 'e.g. Once daily'} value={newMed.frequency} onChange={e => setNewMed({ ...newMed, frequency: e.target.value })} /></Field>
+                      <Field label={t('durationDaysLabel')}><input type="number" value={newMed.duration_days} onChange={e => setNewMed({ ...newMed, duration_days: e.target.value })} /></Field>
                     </div>
-                    <button type="submit" style={{ marginTop: 8 }}>Send to Pharmacy</button>
+                    <button type="submit" style={{ marginTop: 8 }}>{t('sendToPharmacy')}</button>
                   </form>
                 </section>
               </div>
@@ -716,27 +769,27 @@ export default function HospitalDashboard() {
           {showIntlModal && (
             <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
               <div className="box" style={{ background: '#fff', maxWidth: 600, width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
-                <h2>Request International Second Opinion</h2>
-                <p className="muted">Route this case to the ALO Nurse desk for review by an accredited global specialist.</p>
+                <h2>{t('reqIntlOpinionModalTitle')}</h2>
+                <p className="muted">{t('reqIntlOpinionModalDesc')}</p>
                 <form onSubmit={requestBridge2Opinion}>
-                  <Field label="Requested Global Specialty">
-                    <input required value={intlOpinionForm.specialty} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, specialty: e.target.value })} placeholder="e.g. Cardiothoracic Surgery" />
+                  <Field label={t('reqGlobalSpecialty')}>
+                    <input required value={intlOpinionForm.specialty} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, specialty: e.target.value })} placeholder={t('reqGlobalSpecialtyPlaceholder')} />
                   </Field>
-                  <Field label="Specific Clinical Question for Global Specialist">
-                    <textarea required value={intlOpinionForm.clinical_question} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, clinical_question: e.target.value })} placeholder="Formulate clinical controversy or specific management question..." />
+                  <Field label={t('specificClinicalQuestion')}>
+                    <textarea required value={intlOpinionForm.clinical_question} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, clinical_question: e.target.value })} placeholder={t('specificClinicalQuestionPlaceholder')} />
                   </Field>
-                  <Field label="Consenting Person Full Name">
-                    <input required value={intlOpinionForm.consented_by_name} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, consented_by_name: e.target.value })} placeholder="Patient or legal guardian full name" />
+                  <Field label={t('consentingPersonName')}>
+                    <input required value={intlOpinionForm.consented_by_name} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, consented_by_name: e.target.value })} placeholder={t('consentingPersonPlaceholder')} />
                   </Field>
                   <div style={{ margin: '12px 0' }}>
                     <label>
                       <input type="checkbox" checked={intlOpinionForm.patient_consent} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, patient_consent: e.target.checked })} />
-                      {' '}<strong>Patient Explicit Consent Verified:</strong> Patient authorizes sharing anonymized medical records with global specialists.
+                      {' '}<strong>{t('patientExplicitConsentPrefix')}</strong> {t('patientExplicitConsentText')}
                     </label>
                   </div>
                   <div className="row" style={{ marginTop: 16 }}>
-                    <button type="submit" disabled={!intlOpinionForm.patient_consent}>Submit Opinion Request</button>
-                    <button type="button" onClick={() => setShowIntlModal(false)}>Cancel</button>
+                    <button type="submit" disabled={!intlOpinionForm.patient_consent}>{t('submitOpinionRequest')}</button>
+                    <button type="button" onClick={() => setShowIntlModal(false)}>{t('cancel')}</button>
                   </div>
                 </form>
               </div>
@@ -749,124 +802,98 @@ export default function HospitalDashboard() {
       {tab === 'lab' && allowedTabs.includes('lab') && (
         <div>
           <section className="box">
-            <h2>Hospital Lab Order Queue</h2>
-            {!labTests.length && <p className="muted">No laboratory tests currently pending.</p>}
-            <table>
-              <thead>
-                <tr><th>Specimen ID</th><th>Test Name</th><th>Priority</th><th>Status</th><th>Results</th><th>Action</th></tr>
-              </thead>
-              <tbody>
-                {labTests.map(t => (
-                  <tr key={t.id}>
-                    <td><code>{t.specimen_id}</code></td>
-                    <td><strong>{t.test_name}</strong> ({t.specimen_type})</td>
-                    <td><span className="badge">{t.priority}</span></td>
-                    <td>{t.status}</td>
-                    <td>
-                      {t.has_abnormal && <span className="badge" style={{ background: '#000', color: '#fff' }}>ABNORMAL</span>}
-                      {t.critical_result && <span className="badge" style={{ border: '2px solid red' }}>CRITICAL</span>}
-                    </td>
-                    <td>
-                      <div className="row" style={{ gap: 6 }}>
-                        <button onClick={() => { setSelectedLabTest(t); setLabResultData(JSON.stringify(t.results || {}, null, 2)); }}>
-                          {t.status === 'resulted' ? 'Amend Result' : 'Enter Result'}
-                        </button>
-                        <button onClick={() => setTubeLabelTest(t)}>
-                          🏷️ Tube Label
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <h2>{t('labOrderQueue')}</h2>
+            {!labTests.length && <p className="muted">{t('noLabTestsPending')}</p>}
+            <div className="alo-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>{t('specimenId')}</th><th>{t('testNameCol')}</th><th>{t('priorityCol')}</th><th>{t('status')}</th><th>{t('resultsCol')}</th><th>{t('actions')}</th></tr>
+                </thead>
+                <tbody>
+                  {labTests.map(lt => (
+                    <tr key={lt.id}>
+                      <td><code dir="ltr">{lt.specimen_id}</code></td>
+                      <td><strong>{lt.test_name}</strong> ({translateDynamic(lt.specimen_type, lang)})</td>
+                      <td><span className="badge">{translateStatus(lt.priority, lang)}</span></td>
+                      <td>{translateStatus(lt.status, lang)}</td>
+                      <td>
+                        {lt.has_abnormal && <span className="badge" style={{ background: '#000', color: '#fff' }}>{t('abnormalBadge')}</span>}
+                        {lt.critical_result && <span className="badge" style={{ border: '2px solid red' }}>{t('criticalBadge')}</span>}
+                      </td>
+                      <td>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button onClick={() => { setSelectedLabTest(lt); setLabResultData(JSON.stringify(lt.results || {}, null, 2)); }}>
+                            {lt.status === 'resulted' ? t('amendResult') : t('enterResult')}
+                          </button>
+                          <button onClick={() => setTubeLabelTest(lt)}>
+                            {t('tubeLabelBtn')}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           {selectedLabTest && (
             <section className="box">
-              <h3>Enter / Amend Result: {selectedLabTest.test_name} ({selectedLabTest.specimen_id})</h3>
-              <Field label="Result Data (JSON or Text)">
+              <h3>{t('enterAmendResultTitle')}: {selectedLabTest.test_name} (<span dir="ltr">{selectedLabTest.specimen_id}</span>)</h3>
+              <Field label={t('resultDataLabel')}>
                 <textarea
+                  dir="ltr"
                   value={labResultData}
                   onChange={e => setLabResultData(e.target.value)}
-                  placeholder='e.g. {"cholesterol_total": 240, "unit": "mg/dL", "flag": "HIGH"}'
+                  placeholder={t('resultDataPlaceholder')}
                   style={{ minHeight: 90 }}
                 />
               </Field>
               <div className="row" style={{ margin: '10px 0', gap: 16 }}>
-                <label><input type="checkbox" checked={isAbnormal} onChange={e => setIsAbnormal(e.target.checked)} /> Abnormal Flag</label>
-                <label><input type="checkbox" checked={isCritical} onChange={e => setIsCritical(e.target.checked)} /> Critical Alert</label>
+                <label><input type="checkbox" checked={isAbnormal} onChange={e => setIsAbnormal(e.target.checked)} /> {t('abnormalFlag')}</label>
+                <label><input type="checkbox" checked={isCritical} onChange={e => setIsCritical(e.target.checked)} /> {t('criticalFlag')}</label>
               </div>
               {['resulted', 'verified', 'amended'].includes(selectedLabTest.status) && (
-                <Field label="Amendment Reason (Audit Log)">
-                  <input value={amendReason} onChange={e => setAmendReason(e.target.value)} placeholder="Reason for result amendment" />
+                <Field label={t('amendmentReasonLabel')}>
+                  <input value={amendReason} onChange={e => setAmendReason(e.target.value)} placeholder={t('amendmentReasonPlaceholder')} />
                 </Field>
               )}
               <div className="row" style={{ marginTop: 12 }}>
-                <ActionButton onClick={submitResult} okText="Verified">Save & Verify Result</ActionButton>
-                <button onClick={() => setSelectedLabTest(null)}>Cancel</button>
+                <ActionButton onClick={submitResult} okText={t('verifiedOk')}>{t('saveVerifyResult')}</ActionButton>
+                <button onClick={() => setSelectedLabTest(null)}>{t('cancel')}</button>
               </div>
             </section>
           )}
-          <section className="box" style={{ marginTop: 14 }}>
-            <h2>Lab Test Catalogue ({testCatalogue.length})</h2>
-            <p className="muted" style={{ marginTop: -4 }}>Add laboratory tests available at this hospital so Doctors can order them during consultation.</p>
-            {testCatalogue.length > 0 && (
-              <table style={{ marginBottom: 14 }}>
-                <thead><tr><th>Test Name</th><th>Category</th><th>Specimen</th></tr></thead>
-                <tbody>
-                  {testCatalogue.map(item => (
-                    <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.category}</td><td>{item.specimen_type}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <form onSubmit={addLabTest}>
-              <div className="grid2">
-                <Field label="Test Name *"><input required value={newTest.name} onChange={e => setNewTest({ ...newTest, name: e.target.value })} placeholder="e.g. Complete Blood Count (CBC)" /></Field>
-                <Field label="Category *"><input required value={newTest.category} onChange={e => setNewTest({ ...newTest, category: e.target.value })} placeholder="e.g. Hematology, Biochemistry" /></Field>
-                <Field label="Specimen Type *">
-                  <select value={newTest.specimen_type} onChange={e => setNewTest({ ...newTest, specimen_type: e.target.value })}>
-                    <option value="Blood">Blood</option>
-                    <option value="Urine">Urine</option>
-                    <option value="Swab">Swab</option>
-                    <option value="Stool">Stool</option>
-                    <option value="Imaging">Imaging / Radiology</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </Field>
-                <Field label="Description (Optional)"><input value={newTest.description} onChange={e => setNewTest({ ...newTest, description: e.target.value })} placeholder="Fasting required, etc." /></Field>
-              </div>
-              <button type="submit" style={{ marginTop: 10 }}>+ Add Lab Test</button>
-            </form>
-          </section>
+          {labCatalogueSection}
         </div>
       )}
 
       {/* TAB 4: PHARMACY DISPENSING */}
       {tab === 'pharmacy' && allowedTabs.includes('pharmacy') && (
         <section className="box">
-          <h2>Hospital Pharmacy Dispensing Desk</h2>
-          {!rxQueue.length && <p className="muted">No pending prescriptions in queue.</p>}
-          <table>
-            <thead>
-              <tr><th>Case #</th><th>Patient</th><th>MRN</th><th>Prescription</th><th>Dosage / Instructions</th><th>Action</th></tr>
-            </thead>
-            <tbody>
-              {rxQueue.map(m => (
-                <tr key={m.id}>
-                  <td><strong>{m.case_number}</strong></td>
-                  <td>{m.patient_name}</td>
-                  <td>{m.patient_mrn}</td>
-                  <td><strong>{m.drug_name}</strong></td>
-                  <td>{m.dosage} · {m.frequency} for {m.duration_days} days</td>
-                  <td>
-                    <ActionButton onClick={() => dispenseMedication(m.id)} okText="Dispensed">Dispense Medication</ActionButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <h2>{t('pharmacyDeskTitle')}</h2>
+          {!rxQueue.length && <p className="muted">{t('noRxPending')}</p>}
+          <div className="alo-table-wrap">
+            <table>
+              <thead>
+                <tr><th>{t('caseNumber')}</th><th>{t('patient')}</th><th>{t('mrnShort')}</th><th>{t('prescriptionCol')}</th><th>{t('dosageInstructionsCol')}</th><th>{t('actions')}</th></tr>
+              </thead>
+              <tbody>
+                {rxQueue.map(m => (
+                  <tr key={m.id}>
+                    <td><strong dir="ltr">{m.case_number}</strong></td>
+                    <td>{m.patient_name}</td>
+                    <td dir="ltr">{m.patient_mrn}</td>
+                    <td><strong>{m.drug_name}</strong></td>
+                    <td>{m.dosage} · {translateDynamic(m.frequency, lang)} · {t('forDaysText', { days: m.duration_days })}</td>
+                    <td>
+                      <ActionButton onClick={() => dispenseMedication(m.id)} okText={t('dispensedOk')}>{t('dispenseMed')}</ActionButton>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -880,41 +907,43 @@ export default function HospitalDashboard() {
                 + {t('addStaffMember')}
               </button>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>{t('fullName')}</th>
-                  <th>{t('roleCol') || 'Role'}</th>
-                  <th>{t('phoneE164')}</th>
-                  <th>{t('specialty')}</th>
-                  <th>{t('status')}</th>
-                  <th>{t('actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {staffList.map(s => (
-                  <tr key={s.id}>
-                    <td><strong>{s.full_name}</strong></td>
-                    <td>{s.role}</td>
-                    <td dir="ltr">{s.phone_e164 || s.phone}</td>
-                    <td>{s.specialty || '—'}</td>
-                    <td><span className="badge">{s.is_active ? t('activeLabel') : t('inactiveLabel')}</span></td>
-                    <td>
-                      {s.id !== session?.staff?.id ? (
-                        <button
-                          style={{ fontSize: 11, padding: '2px 8px' }}
-                          onClick={() => toggleStaffActive(s)}
-                        >
-                          {s.is_active ? t('deactivateBtn') : t('activateBtn')}
-                        </button>
-                      ) : (
-                        <span className="muted" style={{ fontSize: 12 }}>{t('currentUserLabel')}</span>
-                      )}
-                    </td>
+            <div className="alo-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t('fullName')}</th>
+                    <th>{t('roleCol')}</th>
+                    <th>{t('phoneE164')}</th>
+                    <th>{t('specialty')}</th>
+                    <th>{t('status')}</th>
+                    <th>{t('actions')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {staffList.map(s => (
+                    <tr key={s.id}>
+                      <td><strong>{s.full_name}</strong></td>
+                      <td>{translateRole(s.role, lang)}</td>
+                      <td dir="ltr">{s.phone_e164 || s.phone}</td>
+                      <td>{s.specialty ? translateDynamic(s.specialty, lang) : '—'}</td>
+                      <td><span className="badge">{s.is_active ? t('activeLabel') : t('inactiveLabel')}</span></td>
+                      <td>
+                        {s.id !== session?.staff?.id ? (
+                          <button
+                            style={{ fontSize: 11, padding: '2px 8px' }}
+                            onClick={() => toggleStaffActive(s)}
+                          >
+                            {s.is_active ? t('deactivateBtn') : t('activateBtn')}
+                          </button>
+                        ) : (
+                          <span className="muted" style={{ fontSize: 12 }}>{t('currentUserLabel')}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           {/* Add Staff Modal */}
@@ -923,15 +952,15 @@ export default function HospitalDashboard() {
               <div className="box" style={{ background: '#fff', maxWidth: 480, width: '90%', padding: 24 }}>
                 <h3 style={{ marginTop: 0 }}>{t('addStaffMember')}</h3>
                 <form onSubmit={createStaff}>
-                  <Field label="Full Name">
+                  <Field label={t('fullName')}>
                     <input
                       required
-                      placeholder="e.g. Dr. Marcus Vance"
+                      placeholder={t('staffNamePlaceholder')}
                       value={newStaff.full_name}
                       onChange={e => setNewStaff({ ...newStaff, full_name: e.target.value })}
                     />
                   </Field>
-                  <Field label="Staff Role">
+                  <Field label={t('staffRoleLabel')}>
                     <select
                       value={newStaff.role}
                       onChange={e => setNewStaff({ ...newStaff, role: e.target.value })}
@@ -943,7 +972,7 @@ export default function HospitalDashboard() {
                     </select>
                   </Field>
                   {newStaff.role === 'doctor' && (
-                    <Field label={t('selectSpecialty') || 'Clinical Specialty'}>
+                    <Field label={t('clinicalSpecialtyLabel')}>
                       <select
                         required
                         value={newStaff.specialty || (specialtiesList[0]?.name_en || '')}
@@ -951,22 +980,22 @@ export default function HospitalDashboard() {
                       >
                         {specialtiesList.map(s => (
                           <option key={s.id} value={s.name_en}>
-                            {s.name_en} {s.name_ar ? `(${s.name_ar})` : ''}
+                            {lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : `${s.name_en}${s.name_ar ? ` (${s.name_ar})` : ''}`}
                           </option>
                         ))}
                       </select>
                     </Field>
                   )}
-                  <Field label="WhatsApp Mobile (+CountryCode...)">
+                  <Field label={t('whatsappMobileLabel')}>
                     <input
                       required
                       dir="ltr"
-                      placeholder="e.g. +966501112244"
+                      placeholder="+966501112244"
                       value={newStaff.phone}
                       onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })}
                     />
                   </Field>
-                  <Field label="Preferred Language">
+                  <Field label={t('preferredLanguageLabel')}>
                     <select
                       value={newStaff.preferred_lang}
                       onChange={e => setNewStaff({ ...newStaff, preferred_lang: e.target.value })}
@@ -977,7 +1006,7 @@ export default function HospitalDashboard() {
                   </Field>
                   <div className="row" style={{ marginTop: 16 }}>
                     <button type="submit" className="btn">{t('addStaffMember')}</button>
-                    <button type="button" onClick={() => setShowAddStaff(false)}>Cancel</button>
+                    <button type="button" onClick={() => setShowAddStaff(false)}>{t('cancel')}</button>
                   </div>
                 </form>
               </div>
@@ -986,56 +1015,27 @@ export default function HospitalDashboard() {
 
           <section className="box">
             <h2>{t('doctorSlotTemplates')} ({slotTemplates.length})</h2>
-            <table>
-              <thead>
-                <tr><th>{t('doctor')}</th><th>{t('weekdaysCol')}</th><th>{t('timesCol')}</th><th>{t('durationCol')}</th><th>{t('activeCol')}</th></tr>
-              </thead>
-              <tbody>
-                {slotTemplates.map(slot => (
-                  <tr key={slot.id}>
-                    <td>{slot.doctor?.full_name || slot.doctor_id}</td>
-                    <td>{slot.weekdays?.join(', ')}</td>
-                    <td>{slot.times?.join(', ')}</td>
-                    <td>{slot.duration_min} min</td>
-                    <td>{slot.active ? t('activeLabel') : t('inactiveLabel')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section className="box">
-            <h2>Lab Test Catalogue ({testCatalogue.length})</h2>
-            <p className="muted" style={{ marginTop: -4 }}>Add laboratory tests available at this hospital so Doctors can order them during consultation.</p>
-            {testCatalogue.length > 0 && (
-              <table style={{ marginBottom: 14 }}>
-                <thead><tr><th>Test Name</th><th>Category</th><th>Specimen</th></tr></thead>
+            <div className="alo-table-wrap">
+              <table>
+                <thead>
+                  <tr><th>{t('doctor')}</th><th>{t('weekdaysCol')}</th><th>{t('timesCol')}</th><th>{t('durationCol')}</th><th>{t('activeCol')}</th></tr>
+                </thead>
                 <tbody>
-                  {testCatalogue.map(item => (
-                    <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.category}</td><td>{item.specimen_type}</td></tr>
+                  {slotTemplates.map(slot => (
+                    <tr key={slot.id}>
+                      <td>{slot.doctor?.full_name || slot.doctor_id}</td>
+                      <td>{translateDynamic(slot.weekdays?.join(', '), lang)}</td>
+                      <td dir="ltr">{slot.times?.join(', ')}</td>
+                      <td>{slot.duration_min} {t('minUnit')}</td>
+                      <td>{slot.active ? t('activeLabel') : t('inactiveLabel')}</td>
+                    </tr>
                   ))}
                 </tbody>
               </table>
-            )}
-            <form onSubmit={addLabTest}>
-              <div className="grid2">
-                <Field label="Test Name *"><input required value={newTest.name} onChange={e => setNewTest({ ...newTest, name: e.target.value })} placeholder="e.g. Complete Blood Count (CBC)" /></Field>
-                <Field label="Category *"><input required value={newTest.category} onChange={e => setNewTest({ ...newTest, category: e.target.value })} placeholder="e.g. Hematology, Biochemistry" /></Field>
-                <Field label="Specimen Type *">
-                  <select value={newTest.specimen_type} onChange={e => setNewTest({ ...newTest, specimen_type: e.target.value })}>
-                    <option value="Blood">Blood</option>
-                    <option value="Urine">Urine</option>
-                    <option value="Swab">Swab</option>
-                    <option value="Stool">Stool</option>
-                    <option value="Imaging">Imaging / Radiology</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </Field>
-                <Field label="Description (Optional)"><input value={newTest.description} onChange={e => setNewTest({ ...newTest, description: e.target.value })} placeholder="Fasting required, etc." /></Field>
-              </div>
-              <button type="submit" style={{ marginTop: 10 }}>+ Add Lab Test</button>
-            </form>
+            </div>
           </section>
+
+          {labCatalogueSection}
         </div>
       )}
 
@@ -1043,11 +1043,11 @@ export default function HospitalDashboard() {
       {tubeLabelTest && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
           <div className="box" style={{ background: '#fff', maxWidth: 420, width: '90%', textAlign: 'center', padding: 24 }}>
-            <h3>Specimen Tube Label</h3>
-            <p className="muted" style={{ fontSize: 13 }}>Standard 50mm x 25mm Thermal Label Preview</p>
+            <h3>{t('tubeLabelTitle')}</h3>
+            <p className="muted" style={{ fontSize: 13 }}>{t('tubeLabelSubtitle')}</p>
             
             <div style={{ border: '2px dashed #000', padding: 16, margin: '16px auto', maxWidth: 300, background: '#fff' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>{session?.tenant?.name || 'HOSPITAL CLINIC'}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>{tenantDisplayName}</div>
               <div style={{ fontSize: 13, fontWeight: 800, margin: '4px 0' }}>{tubeLabelTest.test_name}</div>
               {tubeLabelTest.barcode_svg ? (
                 <div dangerouslySetInnerHTML={{ __html: tubeLabelTest.barcode_svg }} style={{ margin: '8px 0', display: 'flex', justifyContent: 'center' }} />
@@ -1056,15 +1056,15 @@ export default function HospitalDashboard() {
                   {tubeLabelTest.specimen_id}
                 </div>
               )}
-              <div style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }}>{tubeLabelTest.specimen_id}</div>
+              <div style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }} dir="ltr">{tubeLabelTest.specimen_id}</div>
               <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
-                {tubeLabelTest.specimen_type || 'Blood'} · {new Date(tubeLabelTest.created_at || Date.now()).toLocaleDateString('en-GB')}
+                {translateDynamic(tubeLabelTest.specimen_type || 'Blood', lang)} · {new Date(tubeLabelTest.created_at || Date.now()).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB')}
               </div>
             </div>
 
             <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 16 }}>
-              <button className="btn" onClick={() => window.print()}>Print Label</button>
-              <button onClick={() => setTubeLabelTest(null)}>Close</button>
+              <button className="btn" onClick={() => window.print()}>{t('printLabel')}</button>
+              <button onClick={() => setTubeLabelTest(null)}>{t('close')}</button>
             </div>
           </div>
         </div>

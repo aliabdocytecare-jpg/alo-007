@@ -1,7 +1,7 @@
 // Shared text-UI primitives (DEC-004). Every visible button functions (P3).
 import { Component, useEffect, useRef, useState } from 'react';
 import { api, errMsg, fmtDate } from '../lib/api';
-import { useI18n } from '../lib/i18n';
+import { useI18n, translateStatus, translateRole, translateDocCategory, translateTimelineNote } from '../lib/i18n';
 
 // DEC-040: crash fallback — a render exception must never white-screen the portal.
 // Bilingual static copy: the i18n provider itself may be what crashed.
@@ -31,8 +31,8 @@ export function Msg({ err, ok }) {
   return <div className={`msg ${err ? 'err' : 'ok'}`}>{err || ok}</div>;
 }
 
-export function Field({ label, children }) {
-  return (<><label>{label}</label>{children}</>);
+export function Field({ label, children, style }) {
+  return (<div className="alo-field" style={style}><label>{label}</label>{children}</div>);
 }
 
 export function PasswordInput({
@@ -46,6 +46,7 @@ export function PasswordInput({
   className = '',
   style = {}
 }) {
+  const { t } = useI18n();
   const [show, setShow] = useState(false);
   return (
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%', ...style }}>
@@ -64,8 +65,8 @@ export function PasswordInput({
       <button
         type="button"
         onClick={() => setShow(s => !s)}
-        aria-label={show ? 'Hide password' : 'Show password'}
-        title={show ? 'Hide password' : 'Show password'}
+        aria-label={show ? t('hidePassword') : t('showPassword')}
+        title={show ? t('hidePassword') : t('showPassword')}
         tabIndex={-1}
         style={{
           position: 'absolute',
@@ -99,8 +100,8 @@ export function PasswordInput({
 }
 
 export function StatusBadge({ status }) {
-  const { t } = useI18n();
-  return <span className="badge">{t('st' + status) || status}</span>;
+  const { lang } = useI18n();
+  return <span className="badge">{translateStatus(status, lang)}</span>;
 }
 
 export function Timeline({ events, internal = false }) {
@@ -110,9 +111,13 @@ export function Timeline({ events, internal = false }) {
     <ul className="timeline">
       {events.map(e => (
         <li key={e.id}>
-          <strong>{internal ? `${e.from_status || '—'} → ${e.to_status || '—'}` : (lang === 'ar' ? e.message_ar : e.message_en) || e.to_status}</strong>
-          {internal && e.actor_role && <span className="muted"> [{e.actor_role}]</span>}
-          {e.note && <div className="muted">{e.note}</div>}
+          <strong>
+            {internal
+              ? `${e.from_status ? translateStatus(e.from_status, lang) : '—'} → ${e.to_status ? translateStatus(e.to_status, lang) : '—'}`
+              : (lang === 'ar' ? (e.message_ar || translateStatus(e.to_status, 'ar')) : (e.message_en || translateStatus(e.to_status, 'en')))}
+          </strong>
+          {internal && e.actor_role && <span className="muted"> [{translateRole(e.actor_role, lang)}]</span>}
+          {e.note && <div className="muted">{translateTimelineNote(e.note, lang)}</div>}
           <div className="muted">{fmtDate(e.created_at)}</div>
         </li>
       ))}
@@ -124,7 +129,7 @@ export const DOC_CATEGORIES = ['Medical Report', 'Lab Result', 'Imaging', 'Presc
 const CAT_KEYS = { 'Medical Report': 'catReport', 'Lab Result': 'catLab', 'Imaging': 'catImaging', 'Prescription': 'catRx', 'ID Document': 'catId', 'Other': 'catOther' };
 
 export function DocumentList({ caseId, documents, canDelete = false, onChanged }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [err, setErr] = useState('');
   const del = async id => {
     try { await api.delete(`/cases/${caseId}/documents/${id}`); onChanged?.(); }
@@ -141,7 +146,7 @@ export function DocumentList({ caseId, documents, canDelete = false, onChanged }
             {documents.map(d => (
               <tr key={d.id}>
                 <td>{d.file_name}</td>
-                <td>{t(CAT_KEYS[d.category] || 'catOther')}</td>
+                <td>{translateDocCategory(d.category, lang)}</td>
                 <td>{fmtDate(d.created_at)}</td>
                 <td className="row">
                   <a className="btn" href={`/api/v1/cases/${caseId}/documents/${d.id}`} target="_blank" rel="noreferrer">{t('open')}</a>
@@ -242,15 +247,16 @@ export function Spinner() {
   return <span className="alo-spinner" aria-hidden="true" />;
 }
 
-export function ActionButton({ onClick, disabled, children, style, className = '', type = 'button', okText = 'Done' }) {
+export function ActionButton({ onClick, disabled, children, style, className = '', type = 'button', okText }) {
   const { t } = useI18n();
+  const resolvedOk = okText || t('okDone');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({ ok: '', err: '' });
 
   useEffect(() => {
     if (!status.ok) return;
-    const t = setTimeout(() => setStatus(s => ({ ...s, ok: '' })), 4000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setStatus(s => ({ ...s, ok: '' })), 4000);
+    return () => clearTimeout(timer);
   }, [status.ok]);
 
   const handleClick = async (e) => {
@@ -260,7 +266,7 @@ export function ActionButton({ onClick, disabled, children, style, className = '
     try {
       const res = await onClick(e);
       if (res !== false) {
-        setStatus({ ok: typeof res === 'string' ? res : okText, err: '' });
+        setStatus({ ok: typeof res === 'string' ? res : resolvedOk, err: '' });
       }
     } catch (err) {
       setStatus({ ok: '', err: errMsg(err) });
@@ -290,7 +296,7 @@ export function ActionButton({ onClick, disabled, children, style, className = '
         {isDone ? t('doneLabel') : children}
       </button>
       {busy && <Spinner />}
-      {status.ok && status.ok !== 'Done' && (
+      {status.ok && status.ok !== resolvedOk && status.ok !== 'Done' && (
         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#15803d', background: '#dcfce7', border: '1px solid #86efac', padding: '3px 8px', borderRadius: 4 }}>
           ✓ {status.ok}
         </span>

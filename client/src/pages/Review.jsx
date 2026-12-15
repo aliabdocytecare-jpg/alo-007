@@ -3,12 +3,12 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, errMsg, fmtDate } from '../lib/api';
-import { useI18n } from '../lib/i18n';
+import { useI18n, translateStatus, translatePurpose, translateDocCategory, translateDynamic, dirArrow } from '../lib/i18n';
 import { Msg, Field, DocPreview } from '../components/ui';
 
 export default function Review() {
   const { token } = useParams();
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -87,7 +87,7 @@ export default function Review() {
 
     if (!hasMinText) {
       return setState({
-        err: 'Please complete Clinical Findings and Recommendations (minimum 50 characters each).',
+        err: t('clinicalMin50Err'),
         ok: ''
       });
     }
@@ -97,7 +97,7 @@ export default function Review() {
       const missing = data.nurse_questions.some((_, idx) => !String(questionAnswers[idx] || '').trim());
       if (missing) {
         return setState({
-          err: `Please answer all ${reqCount} compulsory clinical questions before submitting.`,
+          err: t('answerAllQuestionsErr', { count: reqCount }),
           ok: ''
         });
       }
@@ -127,7 +127,7 @@ export default function Review() {
     setState({ err: '', ok: '' });
     try {
       await api.post(`/review/${token}/request-info`, { message: infoMsg });
-      setState({ ok: 'Information request sent to coordination team.', err: '' });
+      setState({ ok: t('infoRequestSentMsg'), err: '' });
       setShowInfo(false);
       setInfoMsg('');
     } catch (e) {
@@ -139,7 +139,7 @@ export default function Review() {
     <div className="alo-public-header">
       <div className="row" style={{ alignItems: 'center', gap: 10 }}>
         <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" style={{ height: 40, width: 'auto', display: 'block' }} />
-        <span className="alo-brand-tenant-pill">SPECIALIST REVIEW</span>
+        <span className="alo-brand-tenant-pill">{t('specialistReviewBadge')}</span>
       </div>
       <button type="button" className="btn" onClick={toggle}>{t('language')}</button>
     </div>
@@ -157,9 +157,9 @@ export default function Review() {
   return (
     <div className="wrap">
       {header}
-      <h1>{data.case_number} {data.round_number > 1 && <span className="badge">Round {data.round_number}</span>}</h1>
+      <h1><span dir="ltr">{data.case_number}</span> {data.round_number > 1 && <span className="badge">{t('round')} {data.round_number}</span>}</h1>
       <p className="muted">
-        {t('specialty')}: <strong>{data.specialty || '—'}</strong> · {t('purpose')}: {data.purpose || '—'} · {t('expires')}: {fmtDate(data.expires_at)}
+        {t('specialty')}: <strong>{data.specialty ? translateDynamic(data.specialty, lang) : '—'}</strong> · {t('purpose')}: {data.purpose ? translatePurpose(data.purpose, lang) : '—'} · {t('expires')}: {fmtDate(data.expires_at)}
       </p>
       <p>{t('age')}: {data.patient_age ?? '—'} · {t('gender')}: {data.patient_gender === 'FEMALE' ? t('female') : data.patient_gender === 'MALE' ? t('male') : '—'}</p>
 
@@ -168,19 +168,19 @@ export default function Review() {
         <section className="box" style={{ background: '#f0fdf4', border: '2px solid #16a34a', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
             <span className="badge" style={{ background: '#16a34a', color: '#fff', fontSize: '0.85rem', padding: '4px 8px', borderRadius: '4px', fontWeight: 700 }}>
-              🔴 LIVE TRIPARTITE VIDEO CONSULTATION
+              {t('liveTripartiteBadge')}
             </span>
             <span style={{ fontSize: '0.9rem', color: '#166534', fontWeight: 600 }}>
-              Scheduled: {fmtDate(data.consultation.scheduled_at)}
+              {t('scheduledLabel')} {fmtDate(data.consultation.scheduled_at)}
             </span>
           </div>
 
           <h3 style={{ margin: '8px 0 6px', color: '#14532d', fontSize: '1.15rem' }}>
-            Tripartite Clinical Session with Patient & Saudi Licensed Physician
+            {t('tripartiteSessionTitle')}
           </h3>
           <p style={{ margin: '0 0 12px', fontSize: '0.92rem', color: '#166534' }}>
-            <strong>Anchoring Physician:</strong> {data.consultation.saudi_doctor_name} ({data.consultation.saudi_doctor_specialty} · Saudi Arabia)<br />
-            You are invited as the Senior International Specialist to co-consult on this case in real-time. Join the video room below:
+            <strong>{t('anchoringPhysician')}</strong> {data.consultation.saudi_doctor_name} ({translateDynamic(data.consultation.saudi_doctor_specialty, lang)})<br />
+            {t('tripartiteInviteDesc')}
           </p>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -202,10 +202,10 @@ export default function Review() {
                 boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
               }}
             >
-              🎥 Join Live Google Meet Room Now →
+              {t('joinLiveMeetNow')} {dirArrow('next', lang)}
             </a>
             <span className="muted" style={{ fontSize: '0.85rem' }}>
-              Link: {data.consultation.meet_url}
+              {t('linkLabel')} <span dir="ltr">{data.consultation.meet_url}</span>
             </span>
           </div>
         </section>
@@ -213,16 +213,16 @@ export default function Review() {
 
       {/* Case Details (English Brief prepared by ALO Nurse) */}
       <section className="box">
-        <h2>{t('reason')} (English Clinical Brief)</h2>
+        <h2>{t('reason')} ({t('englishClinicalBrief')})</h2>
         <p>{data.translated_reason_en || data.reason}</p>
         {data.translated_history_en && (
           <p style={{ background: '#f8fafc', padding: 8, borderRadius: 6, border: '1px solid #e2e8f0' }}>
-            <strong>Clinical History (EN):</strong> {data.translated_history_en}
+            <strong>{t('clinicalHistoryEn')}</strong> {data.translated_history_en}
           </p>
         )}
         {data.request_note && (
           <div style={{ background: '#f5f5f5', border: '1px solid #000', padding: 8, margin: '8px 0' }}>
-            <strong>ALO Nurse Dispatch Note:</strong> {data.request_note}
+            <strong>{t('nurseDispatchNote')}</strong> {data.request_note}
           </div>
         )}
         {data.history && Object.keys(data.history).length > 0 && (
@@ -235,17 +235,17 @@ export default function Review() {
       {/* Multi-Round Then vs Now Diffing Viewer */}
       {data.previous_rounds && data.previous_rounds.length > 0 && (
         <section className="box">
-          <h2>{t('thenVsNow')} ({data.previous_rounds.length} previous round(s))</h2>
+          <h2>{t('thenVsNow')} ({t('previousRoundsCount', { count: data.previous_rounds.length })})</h2>
           {data.previous_rounds.map(pr => (
             <details key={pr.id} style={{ margin: '8px 0' }}>
               <summary>
-                Round {pr.round_number} ({pr.request_type}) — by {pr.specialist_name} ({fmtDate(pr.submitted_at)})
+                {t('round')} {pr.round_number} ({translateStatus(pr.request_type, lang)}) — {t('byLabel')} {pr.specialist_name} ({fmtDate(pr.submitted_at)})
               </summary>
               <div className="inner">
-                <p><strong>Decision:</strong> {pr.decision_chips?.agreement} · {pr.decision_chips?.path} · {pr.decision_chips?.urgency}</p>
-                <p><strong>Findings:</strong> {pr.clinical_findings}</p>
-                <p><strong>Recommendations:</strong> {pr.recommendations}</p>
-                {pr.follow_up_guidance && <p><strong>Follow-Up:</strong> {pr.follow_up_guidance}</p>}
+                <p><strong>{t('decisionLabel')}</strong> {translateStatus(pr.decision_chips?.agreement, lang)} · {translateStatus(pr.decision_chips?.path, lang)} · {translateStatus(pr.decision_chips?.urgency, lang)}</p>
+                <p><strong>{t('findings')}:</strong> {pr.clinical_findings}</p>
+                <p><strong>{t('recommendations')}:</strong> {pr.recommendations}</p>
+                {pr.follow_up_guidance && <p><strong>{t('followUpGuidance')}:</strong> {pr.follow_up_guidance}</p>}
               </div>
             </details>
           ))}
@@ -258,7 +258,7 @@ export default function Review() {
         {!data.documents.length && <p className="muted">{t('noItems')}</p>}
         {data.documents.map(d => (
           <div key={d.id} style={{ marginBottom: 12 }}>
-            <p><strong>{d.file_name}</strong> <span className="muted">({d.category})</span></p>
+            <p><strong>{d.file_name}</strong> <span className="muted">({translateDocCategory(d.category, lang)})</span></p>
             <DocPreview url={`/api/v1/review/${token}/documents/${d.id}`} doc={d} />
           </div>
         ))}
@@ -275,39 +275,39 @@ export default function Review() {
           <strong>1. {t('decisionChips')}</strong>
           <div className="grid2" style={{ marginTop: 8, gap: 12 }}>
             <div>
-              <label style={{ fontSize: 12 }}>Clinical Agreement:</label>
+              <label style={{ fontSize: 12 }}>{t('clinicalAgreementLabel')}</label>
               <select value={chips.agreement} onChange={e => setChips({ ...chips, agreement: e.target.value })}>
-                <option value="agrees_with_preliminary">Agrees with Preliminary Plan</option>
-                <option value="modifies_preliminary">Modifies Proposed Plan</option>
-                <option value="disagrees">Disagrees / Recommends Alternative</option>
+                <option value="agrees_with_preliminary">{translateStatus('agrees_with_preliminary', lang)}</option>
+                <option value="modifies_preliminary">{translateStatus('modifies_preliminary', lang)}</option>
+                <option value="disagrees">{translateStatus('disagrees', lang)}</option>
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 12 }}>Suggested Path:</label>
+              <label style={{ fontSize: 12 }}>{t('suggestedPathLabel')}</label>
               <select value={chips.path} onChange={e => setChips({ ...chips, path: e.target.value })}>
-                <option value="medical_therapy">Medical Therapy</option>
-                <option value="interventional">Interventional</option>
-                <option value="surgical">Surgical</option>
-                <option value="further_investigation">Further Investigation</option>
+                <option value="medical_therapy">{translateStatus('medical_therapy', lang)}</option>
+                <option value="interventional">{translateStatus('interventional', lang)}</option>
+                <option value="surgical">{translateStatus('surgical', lang)}</option>
+                <option value="further_investigation">{translateStatus('further_investigation', lang)}</option>
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 12 }}>Urgency Level:</label>
+              <label style={{ fontSize: 12 }}>{t('urgencyLevelLabel')}</label>
               <select value={chips.urgency} onChange={e => setChips({ ...chips, urgency: e.target.value })}>
-                <option value="routine">Routine</option>
-                <option value="urgent">Urgent</option>
-                <option value="emergent">Emergent</option>
+                <option value="routine">{translateStatus('routine', lang)}</option>
+                <option value="urgent">{translateStatus('urgent', lang)}</option>
+                <option value="emergent">{translateStatus('emergent', lang)}</option>
               </select>
             </div>
           </div>
         </div>
 
         {/* 2. 4-Box Opinion Schema */}
-        <Field label={`2. ${t('clinicalFindings')} (min 50 chars)`}>
+        <Field label={`2. ${t('clinicalFindings')} (${t('min50CharsHint')})`}>
           <textarea
             value={clinicalFindings}
             onChange={e => setClinicalFindings(e.target.value)}
-            placeholder="Key observations from imaging, labs, and clinical records..."
+            placeholder={t('findingsPlaceholder')}
           />
         </Field>
         <p className="muted">{clinicalFindings.trim().length}/50</p>
@@ -316,16 +316,16 @@ export default function Review() {
           <textarea
             value={diagnosticAssessment}
             onChange={e => setDiagnosticAssessment(e.target.value)}
-            placeholder="Primary diagnosis, disease staging, and differentials..."
+            placeholder={t('diagnosticPlaceholder')}
             style={{ minHeight: 70 }}
           />
         </Field>
 
-        <Field label={`4. ${t('recommendations')} (min 50 chars)`}>
+        <Field label={`4. ${t('recommendations')} (${t('min50CharsHint')})`}>
           <textarea
             value={recommendations}
             onChange={e => setRecommendations(e.target.value)}
-            placeholder="Detailed actionable management recommendations..."
+            placeholder={t('recommendationsPlaceholder')}
           />
         </Field>
         <p className="muted">{recommendations.trim().length}/50</p>
@@ -334,7 +334,7 @@ export default function Review() {
           <textarea
             value={followUpGuidance}
             onChange={e => setFollowUpGuidance(e.target.value)}
-            placeholder="Recommended follow-up interval and monitoring parameters..."
+            placeholder={t('followUpPlaceholder')}
             style={{ minHeight: 70 }}
           />
         </Field>
@@ -342,12 +342,12 @@ export default function Review() {
         {/* Compulsory Clinical Questions from ALO Nurse */}
         {Array.isArray(data.nurse_questions) && data.nurse_questions.length > 0 && (
           <div style={{ margin: '16px 0', border: '2px solid #0284c7', borderRadius: 8, padding: 14, background: '#f0f9ff' }}>
-            <h3 style={{ margin: '0 0 8px', color: '#0369a1' }}>❓ Compulsory Clinical Questions (Required)</h3>
+            <h3 style={{ margin: '0 0 8px', color: '#0369a1' }}>{t('compulsoryQuestionsHeader')}</h3>
             <p className="muted" style={{ margin: '0 0 12px', fontSize: '0.88rem' }}>
-              Please answer all {data.nurse_questions.length} questions below to complete your medical opinion.
+              {t('compulsoryQuestionsSub', { count: data.nurse_questions.length })}
             </p>
             {data.nurse_questions.map((qText, idx) => (
-              <Field key={idx} label={`Question ${idx + 1}: ${qText} *`}>
+              <Field key={idx} label={`${t('questionLabel')} ${idx + 1}: ${qText} *`}>
                 <textarea
                   value={questionAnswers[idx] || ''}
                   onChange={e => {
@@ -355,7 +355,7 @@ export default function Review() {
                     next[idx] = e.target.value;
                     setQuestionAnswers(next);
                   }}
-                  placeholder={`Enter your clinical answer to Question ${idx + 1}...`}
+                  placeholder={t('enterClinicalAnswerPlaceholder', { n: idx + 1 })}
                   style={{ minHeight: 65 }}
                 />
               </Field>
@@ -375,7 +375,7 @@ export default function Review() {
             <textarea
               value={infoMsg}
               onChange={e => setInfoMsg(e.target.value)}
-              placeholder="Describe which specific medical records or clarification are required..."
+              placeholder={t('requestInfoPlaceholder')}
             />
             <button onClick={requestInfo} disabled={!infoMsg.trim()} style={{ marginTop: 6 }}>
               {t('submit')}

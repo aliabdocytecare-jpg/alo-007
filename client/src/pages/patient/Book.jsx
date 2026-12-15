@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errMsg } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateDynamic, dirArrow } from '../../lib/i18n';
 import { Msg, Field } from '../../components/ui';
 
 const PURPOSES = [
@@ -103,7 +103,7 @@ export default function Book() {
           <h2>{t('paymentTitle')}</h2>
           <p>{catalog?.settings?.[`payment_instructions_${lang}`] || catalog?.settings?.payment_instructions_en}</p>
           <div className="row">
-            <Link className="btn" to={`/cases/${done.id}`}>{t('view')} →</Link>
+            <Link className="btn" to={`/cases/${done.id}`}>{t('view')} {dirArrow('next', lang)}</Link>
             <Link className="btn" to="/cases">{t('myCases')}</Link>
           </div>
         </section>
@@ -209,7 +209,7 @@ export default function Book() {
                   <option value="">{t('selectDoctor')}</option>
                   {doctors.map(d => {
                     const sameName = doctors.filter(x => x.full_name === d.full_name).length > 1;
-                    return <option key={d.id} value={d.id}>{d.full_name} — {d.specialty}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
+                    return <option key={d.id} value={d.id}>{d.full_name} — {translateDynamic(d.specialty, lang)}{sameName ? ` · ${d.id.slice(0, 4)}` : ''}</option>;
                   })}
                 </select>
               </Field>
@@ -266,7 +266,7 @@ export default function Book() {
           <input id="book-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
             onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files || [])])} />
           <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
-          <span className="muted"> {files.length ? `${files.length} file(s)` : t('noFileChosen')}</span>
+          <span className="muted"> {files.length ? t('filesCount', { count: files.length }) : t('noFileChosen')}</span>
           {files.length > 0 && (
             <table style={{ marginTop: 10 }}>
               <tbody>
@@ -293,7 +293,7 @@ export default function Book() {
           <h2>4. {t('reviewAndSubmit')}</h2>
           <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: '0.9rem' }}>
             <div><strong>{t('patientInfo')}:</strong> {p.full_name} · {p.phone}</div>
-            <div style={{ marginTop: 4 }}><strong>{t('specialty')}:</strong> {specialty || '—'}</div>
+            <div style={{ marginTop: 4 }}><strong>{t('specialty')}:</strong> {specialty ? translateDynamic(specialty, lang) : '—'}</div>
             <div style={{ marginTop: 4 }}><strong>{t('reason')}:</strong> {reason}</div>
             <div style={{ marginTop: 4 }}><strong>{t('documents')}:</strong> {files.length}</div>
           </div>

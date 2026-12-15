@@ -3,14 +3,14 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Navigate, useSearchParams, Link } from 'react-router-dom';
 import { api, errMsg } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useI18n } from '../lib/i18n';
+import { useI18n, dirArrow } from '../lib/i18n';
 import { Msg, Field, PasswordInput, Spinner } from '../components/ui';
 
 // Easy 1-line switch once client confirms slogan vs no-slogan logo variant:
 const BRAND_LOGO_SRC = '/brand/alo-doctor-new-logo.svg';
 
 export default function Login({ forcedPortal = null }) {
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
   const { session, refresh } = useAuth();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
@@ -99,7 +99,7 @@ export default function Login({ forcedPortal = null }) {
   const loginWithPassword = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!patientPassword) {
-      setErr('Please enter your password');
+      setErr(t('enterPasswordError'));
       return;
     }
     setBusy(true); setErr('');
@@ -116,11 +116,11 @@ export default function Login({ forcedPortal = null }) {
   const savePasswordAndProceed = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!newPassword || newPassword.length < 6) {
-      setErr('Password must be at least 6 characters');
+      setErr(t('passwordMin6Error'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setErr('Passwords do not match');
+      setErr(t('passwordsMismatchError'));
       return;
     }
     setBusy(true); setErr('');
@@ -180,7 +180,7 @@ export default function Login({ forcedPortal = null }) {
       nav(data.role === 'admin' ? '/admin' : '/staff', { replace: true });
     } catch (e) {
       if (e.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
-        setErr(e.response?.data?.error || 'Email not verified. Please activate your account via the invitation link sent to your email.');
+        setErr(lang === 'ar' ? t('emailNotVerifiedError') : (e.response?.data?.error || t('emailNotVerifiedError')));
       } else {
         setErr(errMsg(e));
       }
@@ -190,13 +190,13 @@ export default function Login({ forcedPortal = null }) {
 
   const sendResetLink = async () => {
     if (!forgotEmail?.trim()) {
-      setErr('Please enter your email address.');
+      setErr(t('enterEmailError'));
       return;
     }
     setBusy(true); setErr(''); setForgotSuccess('');
     try {
       const res = await api.post('/auth/forgot-password', { email: forgotEmail });
-      setForgotSuccess(res.data?.message || t('resetLinkSent') || 'Password reset link sent to your email.');
+      setForgotSuccess(lang === 'ar' ? t('resetLinkSent') : (res.data?.message || t('resetLinkSent')));
     } catch (e) {
       setErr(errMsg(e));
     } finally {
@@ -234,7 +234,7 @@ export default function Login({ forcedPortal = null }) {
 
   const loginHospWithPassword = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!hospPassword) return setErr('Please enter your password.');
+    if (!hospPassword) return setErr(t('enterPasswordError'));
     setBusy(true); setErr('');
     try {
       await api.post('/auth/staff/password-login', { phone: hospPhone.trim(), password: hospPassword });
@@ -262,10 +262,10 @@ export default function Login({ forcedPortal = null }) {
   const saveHospPasswordAndProceed = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!hospNewPassword || hospNewPassword.length < 6) {
-      return setErr('Password must be at least 6 characters.');
+      return setErr(t('passwordMin6Error'));
     }
     if (hospNewPassword !== hospConfirmPassword) {
-      return setErr('Passwords do not match.');
+      return setErr(t('passwordsMismatchError'));
     }
     setBusy(true); setErr('');
     try {
@@ -301,7 +301,7 @@ export default function Login({ forcedPortal = null }) {
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Link to="/" className="alo-login-lang-btn" style={{ textDecoration: 'none' }}>
-              ← {t('home')}
+              {dirArrow('back', lang)} {t('home')}
             </Link>
             <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
           </div>
@@ -324,14 +324,14 @@ export default function Login({ forcedPortal = null }) {
                 <input
                   value={hospPhone}
                   onChange={e => setHospPhone(e.target.value)}
-                  placeholder="05XXXXXXXX or +9665XXXXXXXX"
+                  placeholder={t('hospPhonePlaceholder')}
                   dir="ltr"
                   autoFocus
                 />
               </Field>
               <div className="row" style={{ marginTop: 12, gap: 10 }}>
                 <button type="submit" disabled={busy || !hospPhone.trim()}>
-                  {busy ? t('loading') : t('continueBtn')}
+                  {busy ? t('loading') : `${t('continueBtn')} ${dirArrow('next', lang)}`}
                 </button>
                 <button
                   type="button"
@@ -351,7 +351,7 @@ export default function Login({ forcedPortal = null }) {
             <form onSubmit={loginHospWithPassword}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div>
-                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>Signing in as:</span>
+                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>{t('signingInAs')}</span>
                   <strong>{hospPhone} {hospName ? `(${hospName})` : ''}</strong>
                 </div>
                 <button
@@ -360,7 +360,7 @@ export default function Login({ forcedPortal = null }) {
                   style={{ padding: '4px 8px', fontSize: '0.8rem' }}
                   onClick={() => { setHospMode('phone'); setHospPassword(''); setErr(''); }}
                 >
-                  Change Phone
+                  {t('changePhone')}
                 </button>
               </div>
 
@@ -368,14 +368,14 @@ export default function Login({ forcedPortal = null }) {
                 <PasswordInput
                   value={hospPassword}
                   onChange={e => setHospPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t('enterPasswordPlaceholder')}
                   autoFocus
                 />
               </Field>
 
               <div className="row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap' }}>
                 <button type="submit" disabled={busy || !hospPassword}>
-                  {busy ? t('loading') : (t('login') || 'Sign In')}
+                  {busy ? t('loading') : t('login')}
                 </button>
                 <button
                   type="button"
@@ -384,7 +384,7 @@ export default function Login({ forcedPortal = null }) {
                   disabled={busy}
                   style={{ fontSize: '0.85rem' }}
                 >
-                  🔑 Forgot password? Reset via OTP
+                  {t('forgotViaOtp')}
                 </button>
               </div>
             </form>
@@ -394,24 +394,24 @@ export default function Login({ forcedPortal = null }) {
           {hospMode === 'otp' && (
             <div>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <strong>Verify WhatsApp OTP</strong>
+                <strong>{t('verifyWhatsappOtp')}</strong>
                 <button
                   type="button"
                   className="btn"
                   style={{ padding: '4px 8px', fontSize: '0.8rem' }}
                   onClick={() => { setHospMode('phone'); setHospOtpSent(false); setHospOtp(''); setErr(''); }}
                 >
-                  Change Phone
+                  {t('changePhone')}
                 </button>
               </div>
               <p className="muted" style={{ margin: '0 0 10px' }}>
-                Verification code sent to <strong>{hospPhone}</strong> via WhatsApp.
+                {t('otpSentToWhatsapp', { phone: hospPhone })}
               </p>
               <Field label={t('otp')}>
                 <input
                   value={hospOtp}
                   onChange={e => setHospOtp(e.target.value)}
-                  placeholder="6-digit code"
+                  placeholder={t('sixDigitCodePlaceholder')}
                   dir="ltr"
                   maxLength={6}
                   autoFocus
@@ -419,10 +419,10 @@ export default function Login({ forcedPortal = null }) {
               </Field>
               <div className="row" style={{ marginTop: 12, gap: 10 }}>
                 <button disabled={busy || hospOtp.length < 4} onClick={verifyHospOtp}>
-                  {busy ? t('loading') : 'Verify & Continue'}
+                  {busy ? t('loading') : t('verifyAndContinue')}
                 </button>
                 <button type="button" className="btn" onClick={() => sendHospOtp()}>
-                  Resend OTP
+                  {t('resendOtp')}
                 </button>
               </div>
             </div>
@@ -433,38 +433,36 @@ export default function Login({ forcedPortal = null }) {
             <form onSubmit={saveHospPasswordAndProceed}>
               <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, padding: 14, marginBottom: 14 }}>
                 <h3 style={{ margin: '0 0 4px', color: '#166534' }}>
-                  {hospResetFlow ? '🔐 Reset Your Account Password' : '🔐 Set Your Account Password'}
+                  {hospResetFlow ? t('resetPasswordHeading') : t('setPasswordHeading')}
                 </h3>
                 <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-                  {hospResetFlow
-                    ? 'Enter your new password below. Your old password will be replaced immediately.'
-                    : 'Set a password now so you can sign in directly next time without waiting for a WhatsApp OTP!'}
+                  {hospResetFlow ? t('resetPasswordDesc') : t('setPasswordDesc')}
                 </p>
               </div>
 
-              <Field label="New Password (min 6 characters)">
+              <Field label={t('newPasswordMin6')}>
                 <PasswordInput
                   value={hospNewPassword}
                   onChange={e => setHospNewPassword(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder={t('enterNewPassword')}
                   autoFocus
                 />
               </Field>
 
-              <Field label="Confirm Password">
+              <Field label={t('confirmPassword')}>
                 <PasswordInput
                   value={hospConfirmPassword}
                   onChange={e => setHospConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
+                  placeholder={t('confirmNewPassword')}
                 />
               </Field>
 
               <div className="row" style={{ marginTop: 14, gap: 10 }}>
                 <button type="submit" disabled={busy || !hospNewPassword || hospNewPassword.length < 6}>
-                  {busy ? t('loading') : (hospResetFlow ? 'Reset Password & Sign In' : 'Save Password & Enter')}
+                  {busy ? t('loading') : (hospResetFlow ? t('resetPasswordSignIn') : t('savePasswordEnter'))}
                 </button>
                 <button type="button" className="btn" onClick={skipHospPasswordAndProceed} disabled={busy}>
-                  {hospResetFlow ? 'Skip & Sign In →' : 'Skip for Now →'}
+                  {hospResetFlow ? t('skipSignIn') : t('skipNow')} {dirArrow('next', lang)}
                 </button>
               </div>
             </form>
@@ -480,7 +478,7 @@ export default function Login({ forcedPortal = null }) {
                 <input
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
-                  placeholder="+9665XXXXXXXX or +91XXXXXXXXXX"
+                  placeholder={t('patientPhonePlaceholder')}
                   dir="ltr"
                   autoFocus
                 />
@@ -489,7 +487,7 @@ export default function Login({ forcedPortal = null }) {
               <div className="row" style={{ marginTop: 14, gap: 10 }}>
                 <button type="submit" disabled={busy || !phone.trim()}>
                   {busy && <Spinner />}
-                  {busy ? t('loading') : t('continueBtn')}
+                  {busy ? t('loading') : `${t('continueBtn')} ${dirArrow('next', lang)}`}
                 </button>
                 <button
                   type="button"
@@ -509,7 +507,7 @@ export default function Login({ forcedPortal = null }) {
             <form onSubmit={loginWithPassword}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div>
-                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>Signing in as:</span>
+                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>{t('signingInAs')}</span>
                   <strong>{phone} {patientName ? `(${patientName})` : ''}</strong>
                 </div>
                 <button
@@ -518,7 +516,7 @@ export default function Login({ forcedPortal = null }) {
                   style={{ padding: '4px 8px', fontSize: '0.8rem' }}
                   onClick={() => { setPatientMode('phone'); setPatientPassword(''); setErr(''); }}
                 >
-                  Change Phone
+                  {t('changePhone')}
                 </button>
               </div>
 
@@ -526,14 +524,14 @@ export default function Login({ forcedPortal = null }) {
                 <PasswordInput
                   value={patientPassword}
                   onChange={e => setPatientPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={t('enterPasswordPlaceholder')}
                   autoFocus
                 />
               </Field>
 
               <div className="row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap' }}>
                 <button type="submit" disabled={busy || !patientPassword}>
-                  {busy ? t('loading') : (t('login') || 'Sign In')}
+                  {busy ? t('loading') : t('login')}
                 </button>
                 <button
                   type="button"
@@ -542,7 +540,7 @@ export default function Login({ forcedPortal = null }) {
                   disabled={busy}
                   style={{ fontSize: '0.85rem' }}
                 >
-                  🔑 Forgot password? Reset via OTP
+                  {t('forgotViaOtp')}
                 </button>
               </div>
             </form>
@@ -559,11 +557,11 @@ export default function Login({ forcedPortal = null }) {
                   style={{ padding: '4px 8px', fontSize: '0.8rem' }}
                   onClick={() => { setPatientMode('phone'); setOtpSent(false); setOtp(''); setErr(''); }}
                 >
-                  Change Phone
+                  {t('changePhone')}
                 </button>
               </div>
               <p className="muted" style={{ margin: '0 0 10px' }}>
-                Verification code sent to <strong>{phone}</strong> via WhatsApp.
+                {t('otpSentToWhatsapp', { phone })}
               </p>
               {mock && <p className="muted">{t('mockHint')}</p>}
 
@@ -571,7 +569,7 @@ export default function Login({ forcedPortal = null }) {
                 <input
                   value={otp}
                   onChange={e => setOtp(e.target.value)}
-                  placeholder="6-digit code"
+                  placeholder={t('sixDigitCodePlaceholder')}
                   dir="ltr"
                   maxLength={6}
                   autoFocus
@@ -591,7 +589,7 @@ export default function Login({ forcedPortal = null }) {
                   </div>
                   <div className="grid2">
                     <Field label={t('nationality')}><input value={reg.nationality} onChange={e => setReg({ ...reg, nationality: e.target.value })} /></Field>
-                    <Field label={t('emailOptional')}><input type="email" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /></Field>
+                    <Field label={t('emailOptional')}><input type="email" dir="ltr" value={reg.email} onChange={e => setReg({ ...reg, email: e.target.value })} /></Field>
                   </div>
                 </>
               )}
@@ -601,7 +599,7 @@ export default function Login({ forcedPortal = null }) {
                   {busy ? t('loading') : exists ? t('verify') : t('register')}
                 </button>
                 <button type="button" className="btn" onClick={() => triggerSendOtp()}>
-                  Resend OTP
+                  {t('resendOtp')}
                 </button>
               </div>
             </div>
@@ -612,38 +610,36 @@ export default function Login({ forcedPortal = null }) {
             <form onSubmit={savePasswordAndProceed}>
               <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, padding: 14, marginBottom: 14 }}>
                 <h3 style={{ margin: '0 0 4px', color: '#166534' }}>
-                  {isResetFlow ? '🔐 Reset Your Account Password' : '🔐 Set Your Account Password'}
+                  {isResetFlow ? t('resetPasswordHeading') : t('setPasswordHeading')}
                 </h3>
                 <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-                  {isResetFlow
-                    ? 'Enter your new password below. Your old password will be replaced immediately.'
-                    : 'Set a password now so you can sign in directly next time without waiting for a WhatsApp OTP!'}
+                  {isResetFlow ? t('resetPasswordDesc') : t('setPasswordDesc')}
                 </p>
               </div>
 
-              <Field label="New Password (min 6 characters)">
+              <Field label={t('newPasswordMin6')}>
                 <PasswordInput
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder={t('enterNewPassword')}
                   autoFocus
                 />
               </Field>
 
-              <Field label="Confirm Password">
+              <Field label={t('confirmPassword')}>
                 <PasswordInput
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
+                  placeholder={t('confirmNewPassword')}
                 />
               </Field>
 
               <div className="row" style={{ marginTop: 14, gap: 10 }}>
                 <button type="submit" disabled={busy || !newPassword || newPassword.length < 6}>
-                  {busy ? t('loading') : (isResetFlow ? 'Reset Password & Sign In' : 'Save Password & Enter')}
+                  {busy ? t('loading') : (isResetFlow ? t('resetPasswordSignIn') : t('savePasswordEnter'))}
                 </button>
                 <button type="button" className="btn" onClick={skipPasswordAndProceed} disabled={busy}>
-                  {isResetFlow ? 'Skip & Sign In →' : 'Skip for Now →'}
+                  {isResetFlow ? t('skipSignIn') : t('skipNow')} {dirArrow('next', lang)}
                 </button>
               </div>
             </form>
@@ -686,7 +682,7 @@ export default function Login({ forcedPortal = null }) {
         <section className="alo-login-card">
           <h2>{t('forgotPassword')}</h2>
           <p className="muted" style={{ fontSize: '0.9rem', marginBottom: '1rem' }}>
-            Enter your registered staff email address. We will send you a secure link to reset your password.
+            {t('forgotPasswordDesc')}
           </p>
           {forgotSuccess ? (
             <div>
@@ -694,7 +690,7 @@ export default function Login({ forcedPortal = null }) {
                 ✓ {forgotSuccess}
               </div>
               <button type="button" onClick={() => { setForgotMode(false); setForgotSuccess(''); setErr(''); }}>
-                ← {t('backToSignIn')}
+                {dirArrow('back', lang)} {t('backToSignIn')}
               </button>
             </div>
           ) : (

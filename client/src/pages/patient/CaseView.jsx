@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, fmtDate, errMsg } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateNextStep, translateDynamic, dirArrow } from '../../lib/i18n';
 import { Msg, StatusBadge, Timeline, DocumentList, FileUploader, useAsync } from '../../components/ui';
 import CaseStepper from '../../components/CaseStepper';
 
@@ -71,12 +71,12 @@ export default function CaseView() {
 
       <section className="box">
         {/* DEC-032: SERVICE cases have no medical report — never promise one. */}
-        <strong>{t('nextStep')}:</strong> {c.service_type === 'SERVICE' && c.status === 'COMPLETED' ? t('serviceCompleted') : c.next_step}
+        <strong>{t('nextStep')}:</strong> {c.service_type === 'SERVICE' && c.status === 'COMPLETED' ? t('serviceCompleted') : translateNextStep(c.next_step, c.status, lang)}
       </section>
 
       {/* WP4: Patient Self-Service Cancellation */}
       {canCancel && (
-        <section className="box no-print" style={{ borderLeft: '4px solid #ef4444' }}>
+        <section className="box no-print" style={{ borderInlineStart: '4px solid #ef4444' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <div>
               <h3 style={{ margin: 0, color: '#991b1b', fontSize: '1rem' }}>
@@ -112,11 +112,11 @@ export default function CaseView() {
                   onChange={e => setCancelReason(e.target.value)}
                   style={{ width: '100%', maxWidth: 420 }}
                 >
-                  <option value="Schedule Conflict">Schedule Conflict / تعارض في المواعيد</option>
-                  <option value="Found Alternate Care / Provider">Found Alternate Care / الحصول على رعاية بديلة</option>
-                  <option value="Condition Improved">Condition Improved / تحسن الحالة الصحية</option>
-                  <option value="Worsening Symptoms / Medical Emergency">🚨 Worsening Symptoms / Medical Emergency (تدهور الأعراض / طوارئ)</option>
-                  <option value="Other">Other Reason / سبب آخر</option>
+                  <option value="Schedule Conflict">{lang === 'ar' ? 'تعارض في المواعيد' : 'Schedule Conflict'}</option>
+                  <option value="Found Alternate Care / Provider">{lang === 'ar' ? 'الحصول على رعاية بديلة' : 'Found Alternate Care'}</option>
+                  <option value="Condition Improved">{lang === 'ar' ? 'تحسن الحالة الصحية' : 'Condition Improved'}</option>
+                  <option value="Worsening Symptoms / Medical Emergency">{lang === 'ar' ? '🚨 تدهور الأعراض / طوارئ طبية' : '🚨 Worsening Symptoms / Medical Emergency'}</option>
+                  <option value="Other">{lang === 'ar' ? 'سبب آخر' : 'Other Reason'}</option>
                 </select>
               </div>
 
@@ -141,7 +141,7 @@ export default function CaseView() {
                       fontSize: '0.88rem'
                     }}
                   >
-                    📞 Call 997 Immediately
+                    {t('call997Now')}
                   </a>
                 </div>
               )}
@@ -218,7 +218,7 @@ export default function CaseView() {
                 rel="noreferrer"
                 style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '10px 20px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
-                🎥 {lang === 'ar' ? 'انضم للمقابلة الآن' : 'Join Video Consultation Room →'}
+                🎥 {lang === 'ar' ? 'انضم للمقابلة الآن' : 'Join Video Consultation Room'} {dirArrow('next', lang)}
               </a>
             </div>
           ) : <p className="muted">{t('waitingRoom')}</p>}
@@ -236,7 +236,7 @@ export default function CaseView() {
               </pre>
               {c.final_report_ar && (c.final_report_en || c.report) && (c.final_report_en !== c.final_report_ar) && (
                 <details style={{ marginTop: 8 }}>
-                  <summary className="muted" style={{ cursor: 'pointer', fontSize: '0.85rem' }}>View English Clinical Reference</summary>
+                  <summary className="muted" style={{ cursor: 'pointer', fontSize: '0.85rem' }}>{t('viewEnglishRef')}</summary>
                   <pre className="report" dir="ltr" style={{ marginTop: 6, background: '#f8fafc' }}>{c.final_report_en || c.report}</pre>
                 </details>
               )}
@@ -248,7 +248,7 @@ export default function CaseView() {
                   download={`Medical_Report_${c.case_number}.pdf`}
                   style={{ textDecoration: 'none', display: 'inline-block' }}
                 >
-                  Download PDF Report
+                  {t('downloadPdfReport')}
                 </a>
               </div>
             </>
@@ -259,14 +259,16 @@ export default function CaseView() {
       {c.report_released && !!c.prescriptions?.length && (
         <section className="box">
           <h2>{t('prescriptions')}</h2>
-          <table>
-            <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th></tr></thead>
-            <tbody>
-              {c.prescriptions.map(rx => (
-                <tr key={rx.id}><td>{rx.drug_name}</td><td>{rx.dosage || '—'}</td><td>{rx.frequency || '—'}</td><td>{rx.duration || '—'}</td><td>{rx.route || '—'}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="alo-table-wrap">
+            <table>
+              <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th></tr></thead>
+              <tbody>
+                {c.prescriptions.map(rx => (
+                  <tr key={rx.id}><td>{rx.drug_name}</td><td>{rx.dosage || '—'}</td><td>{translateDynamic(rx.frequency, lang) || '—'}</td><td>{rx.duration || '—'}</td><td>{translateDynamic(rx.route, lang) || '—'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

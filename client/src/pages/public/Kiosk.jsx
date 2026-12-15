@@ -1,7 +1,7 @@
 // DEC-056: Kiosk Self-Service Check-In Tablet Interface
 import { useState, useEffect } from 'react';
 import { api, errMsg } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateDynamic } from '../../lib/i18n';
 import { Msg, PasswordInput } from '../../components/ui';
 
 export default function Kiosk() {
@@ -55,7 +55,7 @@ export default function Kiosk() {
       setPaired(true);
       localStorage.setItem('alodoc_kiosk_pin', pin);
     } catch (e) {
-      setErr(errMsg(e) || 'Invalid Kiosk PIN');
+      setErr(errMsg(e) || t('invalidKioskPin'));
     } finally {
       setBusy(false);
     }
@@ -73,7 +73,7 @@ export default function Kiosk() {
       setSlip(data);
       setCode('');
     } catch (e) {
-      setErr(errMsg(e) || 'Case not found for this code or already completed');
+      setErr(errMsg(e) || t('caseNotFoundForCode'));
     } finally {
       setBusy(false);
     }
@@ -110,20 +110,20 @@ export default function Kiosk() {
         </div>
 
         <section className="box">
-          <h2>Pair Kiosk Tablet (Legacy Standby)</h2>
-          <p className="muted">Enter the 6-digit hospital kiosk PIN to activate standby check-in display.</p>
+          <h2>{t('pairKioskLegacy')}</h2>
+          <p className="muted">{t('pairKioskDesc')}</p>
           <Msg err={err} />
           <form onSubmit={doPair}>
             <div style={{ margin: '12px 0' }}>
               <PasswordInput
                 value={pin}
                 onChange={e => setPin(e.target.value)}
-                placeholder="e.g. 123456"
+                placeholder="123456"
                 autoComplete="off"
               />
             </div>
             <button type="submit" disabled={busy || pin.length < 4} style={{ width: '100%', padding: 12 }}>
-              {busy ? t('loading') : 'Pair Tablet'}
+              {busy ? t('loading') : t('pairTabletBtn')}
             </button>
           </form>
         </section>
@@ -137,22 +137,22 @@ export default function Kiosk() {
         {header}
         <section className="box" style={{ textAlign: 'center', padding: 24 }}>
           <h2>{t('queueSlip')}</h2>
-          <p className="muted">{hospital?.name} · {hospital?.city}</p>
-          <div style={{ fontSize: 64, fontWeight: 800, letterSpacing: 4, margin: '20px 0', border: '3px solid #000', padding: 16 }}>
+          <p className="muted">{hospital?.name} · {translateDynamic(hospital?.city, lang)}</p>
+          <div style={{ fontSize: 64, fontWeight: 800, letterSpacing: 4, margin: '20px 0', border: '3px solid #000', padding: 16 }} dir="ltr">
             {slip.queue_number}
           </div>
           <p><strong>{slip.patient_name}</strong></p>
-          <p className="muted">{t('clinicRoom')}: {slip.doctor_name || 'Assigned Consultation'}</p>
+          <p className="muted">{t('clinicRoom')}: {slip.doctor_name || t('assignedConsultation')}</p>
           <p className="muted">{t('estimatedWait')}: ~{slip.estimated_wait_min} {t('minutes')}</p>
           <p style={{ marginTop: 20 }}>
-            <span className="badge">Code: {slip.checkin_code}</span>
+            <span className="badge">{t('codeLabel')}: <span dir="ltr">{slip.checkin_code}</span></span>
           </p>
           <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
-            Screen will automatically reset for the next patient in <strong>{resetTimer}s</strong>
+            {t('autoResetTimer', { seconds: resetTimer })}
           </p>
           <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
             <button onClick={() => window.print()} className="btn">{t('print')}</button>
-            <button onClick={() => setSlip(null)}>Finish / Done</button>
+            <button onClick={() => setSlip(null)}>{t('finishDoneBtn')}</button>
           </div>
         </section>
       </div>
@@ -171,6 +171,7 @@ export default function Kiosk() {
             type="text"
             maxLength={6}
             placeholder="ABC789"
+            dir="ltr"
             value={code}
             onChange={e => setCode(e.target.value.toUpperCase())}
             style={{ fontSize: 32, textAlign: 'center', letterSpacing: 8, textTransform: 'uppercase', padding: 12, margin: '16px 0' }}
@@ -181,7 +182,7 @@ export default function Kiosk() {
         </form>
         <div style={{ marginTop: 24 }}>
           <button className="btn" onClick={() => { setPaired(false); localStorage.removeItem('alodoc_kiosk_pin'); }}>
-            Reset Kiosk PIN
+            {t('resetKioskPin')}
           </button>
         </div>
       </section>

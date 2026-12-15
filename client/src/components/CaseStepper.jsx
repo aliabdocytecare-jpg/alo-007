@@ -1,5 +1,5 @@
 // DEC-070: Courier-Style Case Stepper Component (Practo & Mena Health Standard)
-import { useI18n } from '../lib/i18n';
+import { useI18n, translateRole, translateWorkflowStage, translateWorkflowNextAction } from '../lib/i18n';
 
 export default function CaseStepper({ workflow, status, compact = false }) {
   const { lang, t } = useI18n();
@@ -39,7 +39,7 @@ export default function CaseStepper({ workflow, status, compact = false }) {
             {lang === 'ar' ? `المرحلة ${currentStage} من 5` : `Stage ${currentStage} of 5`}
           </span>
           <h3 style={{ margin: '2px 0 0', fontSize: compact ? '1.05rem' : '1.2rem', color: '#0f172a' }}>
-            {workflow.stage_label}
+            {translateWorkflowStage(workflow, lang)}
           </h3>
         </div>
 
@@ -57,8 +57,8 @@ export default function CaseStepper({ workflow, status, compact = false }) {
           }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
             {lang === 'ar'
-              ? `بانتظار: ${['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(workflow.custodian) ? 'ممرض ألو' : workflow.custodian === 'DOCTOR' ? 'الطبيب' : 'المريض'}`
-              : `Holding: ${['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(workflow.custodian) ? 'ALO NURSE' : workflow.custodian}`}
+              ? `بانتظار: ${translateRole(workflow.custodian, 'ar')}`
+              : `Holding: ${translateRole(workflow.custodian, 'en')}`}
           </div>
         )}
       </div>
@@ -96,7 +96,7 @@ export default function CaseStepper({ workflow, status, compact = false }) {
                 <div style={{
                   position: 'absolute',
                   top: '16px',
-                  left: '50%',
+                  insetInlineStart: '50%',
                   width: '100%',
                   height: '3px',
                   background: isDone ? '#059669' : '#e2e8f0',
@@ -147,7 +147,7 @@ export default function CaseStepper({ workflow, status, compact = false }) {
       </div>
 
       {/* Next Action Callout Banner */}
-      {workflow.next_action && (
+      {(workflow.next_action || workflow.next_action_ar) && (
         <div style={{
           marginTop: '20px',
           padding: '10px 14px',
@@ -160,10 +160,10 @@ export default function CaseStepper({ workflow, status, compact = false }) {
           alignItems: 'center',
           gap: '8px'
         }}>
-          <span style={{ fontSize: '1rem' }}>{workflow.is_blocked ? '⚠️' : '👉'}</span>
+          <span style={{ fontSize: '1rem' }}>{workflow.is_blocked ? '⚠️' : (lang === 'ar' ? '👈' : '👉')}</span>
           <div>
             <strong>{lang === 'ar' ? 'الخطوة التالية:' : 'Next Action:'}</strong>{' '}
-            {workflow.next_action}
+            {translateWorkflowNextAction(workflow, status, lang)}
           </div>
         </div>
       )}

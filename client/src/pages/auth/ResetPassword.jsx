@@ -5,7 +5,7 @@ import { useI18n } from '../../lib/i18n';
 import { Msg, Field, PasswordInput } from '../../components/ui';
 
 export default function ResetPassword() {
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
@@ -21,7 +21,7 @@ export default function ResetPassword() {
 
   useEffect(() => {
     if (!token) {
-      setErr('No reset token provided. Please use the password reset link from your email.');
+      setErr(t('noResetToken'));
       setLoading(false);
       return;
     }
@@ -55,7 +55,7 @@ export default function ResetPassword() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!isFormValid) {
-      setErr('Please ensure your password meets all complexity requirements and matches the confirmation.');
+      setErr(t('passwordComplexityError'));
       return;
     }
 
@@ -68,7 +68,7 @@ export default function ResetPassword() {
         confirm_password: confirmPassword
       });
 
-      setOkMsg(res.data?.message || 'Password reset successfully! Redirecting to sign in...');
+      setOkMsg(lang === 'ar' ? t('passwordResetSuccess') : (res.data?.message || t('passwordResetSuccess')));
       setTimeout(() => {
         nav('/staff-login', { replace: true });
       }, 1500);
@@ -93,11 +93,11 @@ export default function ResetPassword() {
         <Msg err={err} ok={okMsg} />
 
         {loading ? (
-          <p style={{ color: '#64748b' }}>{t('loading') || 'Validating reset token...'}</p>
+          <p style={{ color: '#64748b' }}>{t('validatingToken')}</p>
         ) : !tokenValid ? (
           <div style={{ marginTop: '1rem' }}>
             <p style={{ color: '#dc2626', marginBottom: '1.5rem' }}>
-              The password reset link is invalid or has expired. Please request a new password reset link from the sign-in page.
+              {t('invalidResetLink')}
             </p>
             <Link to="/staff-login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
               {t('backToSignIn')}
@@ -121,7 +121,7 @@ export default function ResetPassword() {
                 <PasswordInput
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder="Enter new password"
+                  placeholder={t('enterNewPassword')}
                   dir="ltr"
                   required
                   autoComplete="new-password"
@@ -132,7 +132,7 @@ export default function ResetPassword() {
                 <PasswordInput
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password to confirm"
+                  placeholder={t('reenterPasswordConfirm')}
                   dir="ltr"
                   required
                   autoComplete="new-password"
@@ -141,22 +141,22 @@ export default function ResetPassword() {
 
               {/* Real-time complexity check */}
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.75rem 1rem', margin: '1rem 0', fontSize: '0.82rem' }}>
-                <div style={{ fontWeight: 600, marginBottom: '6px', color: '#334155' }}>Password Requirements:</div>
+                <div style={{ fontWeight: 600, marginBottom: '6px', color: '#334155' }}>{t('passwordReqTitle')}</div>
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <li style={{ color: hasMinLength ? '#059669' : '#94a3b8' }}>
-                    {hasMinLength ? '✓' : '○'} At least 10 characters
+                    {hasMinLength ? '✓' : '○'} {t('reqMin10')}
                   </li>
                   <li style={{ color: hasUppercase ? '#059669' : '#94a3b8' }}>
-                    {hasUppercase ? '✓' : '○'} At least 1 uppercase letter (A-Z)
+                    {hasUppercase ? '✓' : '○'} {t('reqUpper')}
                   </li>
                   <li style={{ color: hasNumber ? '#059669' : '#94a3b8' }}>
-                    {hasNumber ? '✓' : '○'} At least 1 number (0-9)
+                    {hasNumber ? '✓' : '○'} {t('reqNumber')}
                   </li>
                   <li style={{ color: hasSpecial ? '#059669' : '#94a3b8' }}>
-                    {hasSpecial ? '✓' : '○'} At least 1 special character (!@#$%^&*...)
+                    {hasSpecial ? '✓' : '○'} {t('reqSpecial')}
                   </li>
                   <li style={{ color: passwordsMatch ? '#059669' : '#94a3b8' }}>
-                    {passwordsMatch ? '✓' : '○'} Passwords match
+                    {passwordsMatch ? '✓' : '○'} {t('reqMatch')}
                   </li>
                 </ul>
               </div>
@@ -174,7 +174,7 @@ export default function ResetPassword() {
                     cursor: isFormValid && !submitting ? 'pointer' : 'not-allowed'
                   }}
                 >
-                  {submitting ? 'Updating...' : t('resetPassword')}
+                  {submitting ? t('updating') : t('resetPassword')}
                 </button>
               </div>
             </form>

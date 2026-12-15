@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateRole, translateWorkflowNextAction, formatOverdue, dirArrow } from '../../lib/i18n';
 import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, StatusBadge, useAsync } from '../../components/ui';
 
@@ -17,7 +17,7 @@ const overdueLabel = c => {
 const isToday = d => d && new Date(d).toDateString() === new Date().toDateString();
 
 function CaseTable({ rows }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   if (!rows.length) return <p className="muted">{t('noItems')}</p>;
 
   return (
@@ -32,16 +32,16 @@ function CaseTable({ rows }) {
             <th>{t('custodian')}</th>
             <th>{t('nextAction')}</th>
             <th>{t('scheduledFor')}</th>
-            <th>SLA</th>
+            <th>{t('slaHeader')}</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map(c => (
             <tr key={c.id}>
-              <td style={{ whiteSpace: 'nowrap' }}><strong>{c.case_number}</strong></td>
+              <td style={{ whiteSpace: 'nowrap' }}><strong dir="ltr">{c.case_number}</strong></td>
               <td style={{ minWidth: 110 }}>{c.patients?.full_name || '—'}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{c.service_type}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{translateStatus(c.service_type, lang)}</td>
               <td style={{ minWidth: 165 }}><StatusBadge status={c.status} /></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <span style={{
@@ -54,16 +54,16 @@ function CaseTable({ rows }) {
                   background: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#ecfdf5' : c.workflow?.custodian === 'DOCTOR' ? '#e0f2fe' : '#fef3c7',
                   color: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#047857' : c.workflow?.custodian === 'DOCTOR' ? '#0369a1' : '#b45309'
                 }}>
-                  {!c.workflow?.custodian || ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'ALO NURSE' : c.workflow.custodian}
+                  {translateRole(!c.workflow?.custodian || ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'ALO_NURSE' : c.workflow.custodian, lang)}
                 </span>
               </td>
               <td style={{ minWidth: 190 }}>
                 <span style={{ fontSize: '0.82rem', color: '#062B62', fontWeight: 500 }}>
-                  {c.workflow?.next_action || '—'}
+                  {translateWorkflowNextAction(c.workflow, c.status, lang)}
                 </span>
               </td>
               <td style={{ whiteSpace: 'nowrap' }}>{c.consultations?.scheduled_at ? fmtDate(c.consultations.scheduled_at) : '—'}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{overdueLabel(c)}]</strong> : (c.sla_due_at ? fmtDate(c.sla_due_at) : '—')}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{formatOverdue(Math.round((Date.now() - new Date(c.sla_due_at).getTime()) / 60_000), lang)}]</strong> : (c.sla_due_at ? fmtDate(c.sla_due_at) : '—')}</td>
               <td style={{ whiteSpace: 'nowrap' }}><Link className="btn" to={`/staff/cases/${c.id}`}>{t('open')}</Link></td>
             </tr>
           ))}
@@ -83,7 +83,7 @@ function Section({ title, rows, open }) {
 }
 
 export default function StaffDashboard() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { session } = useAuth();
   const role = session?.role;
   const { data, err, loading, reload } = useAsync(() => api.get('/cases').then(r => r.data));
@@ -153,7 +153,7 @@ export default function StaffDashboard() {
           <Section title={t('reportReady')} rows={by(c => c.status === 'REPORT_SUBMITTED')} />
           <Section title={t('followUps')} rows={by(c => c.status === 'FOLLOW_UP')} />
           <Section title={t('intlReviews')} rows={by(c => c.service_type === 'GMO' && ['SPECIALIST_ASSIGNED', 'UNDER_MEDICAL_REVIEW'].includes(c.status))} />
-          <Section title={`${t('overdue')} [SLA]`} rows={overdue} open={overdue.length > 0} />
+          <Section title={`${t('overdue')} [${t('slaHeader')}]`} rows={overdue} open={overdue.length > 0} />
         </>
       )}
 
@@ -166,9 +166,9 @@ export default function StaffDashboard() {
 
       {role === 'admin' && data && (
         <>
-          <Section title={`${t('overdue')} [SLA]`} rows={overdue} open={overdue.length > 0} />
+          <Section title={`${t('overdue')} [${t('slaHeader')}]`} rows={overdue} open={overdue.length > 0} />
           <Section title={t('allCases')} rows={rows} />
-          <p><Link className="btn" to="/admin">{t('admin')} →</Link></p>
+          <p><Link className="btn" to="/admin">{t('admin')} {dirArrow('next', lang)}</Link></p>
         </>
       )}
     </div>

@@ -657,6 +657,48 @@ body {
   }
 }
 
+[dir="rtl"] .alo-sidebar-group-title,
+[dir="rtl"] header.top .brand,
+[dir="rtl"] .alo-landing-brand-name,
+[dir="rtl"] .badge,
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3 {
+  letter-spacing: normal;
+}
+
+[dir="rtl"] input,
+[dir="rtl"] select,
+[dir="rtl"] textarea {
+  text-align: start;
+}
+
+[dir="rtl"] input[dir="ltr"],
+[dir="rtl"] textarea[dir="ltr"] {
+  text-align: left;
+  direction: ltr;
+}
+
+@media (max-width: 860px) {
+  [dir="rtl"] .alo-sidebar {
+    box-shadow: -4px 0 24px rgba(6, 43, 98, 0.15);
+  }
+}
+
+@media (max-width: 480px) {
+  .alo-brand-portal header.top,
+  .alo-patient-portal header.top {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .alo-login-tabs {
+    grid-template-columns: 1fr;
+  }
+  .wrap {
+    padding: 12px;
+  }
+}
+
 /* =========================================================
    5. WIZARD / STEPPER BAR (Patient Booking & Nurse 4-Tab Desk)
    ========================================================= */

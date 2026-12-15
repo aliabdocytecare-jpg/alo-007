@@ -5,6 +5,7 @@ const DICT = {
   en: {
     app: 'ALODOC', home: 'Home', myCases: 'My Cases', notifications: 'Notifications', logout: 'Logout', login: 'Sign In',
     language: 'العربية (AR)', loading: 'Loading…', save: 'Save', submit: 'Submit', cancel: 'Cancel', back: 'Back',
+    close: 'Close', removeBtn: 'Remove', deleteBtn: 'Delete', okDone: 'Done', savedOk: 'Saved',
     view: 'View', open: 'Open', refresh: 'Refresh', actions: 'Actions', status: 'Status', created: 'Created',
     type: 'Type', caseId: 'Case ID', patient: 'Patient', doctor: 'Doctor', nurse: 'Nurse', coordinator: 'ALO Nurse',
     intlConsultants: 'International Consultants',
@@ -18,10 +19,10 @@ const DICT = {
     custodian: 'Holding', nextAction: 'Next Action', completeIntakeAndForward: 'Complete Triage & Forward to Doctor',
     finalizeAndSubmit: 'Finalize Opinion & Submit to ALO Nurse',
     patientLogin: 'Patient sign-in', mockHint: 'Mock mode active — OTP: 123456',
-        phoneHint: 'Use international format, e.g. +9665XXXXXXXX (include the + and country code).',
-        newPatientHeading: 'New here? Create your patient account',
-        newPatientHint: 'This number is new. Enter the OTP and your details below, then press Register. Full name is required.',
-        returningPatientHeading: 'Welcome back — enter your OTP to sign in',
+    phoneHint: 'Use international format, e.g. +9665XXXXXXXX (include the + and country code).',
+    newPatientHeading: 'New here? Create your patient account',
+    newPatientHint: 'This number is new. Enter the OTP and your details below, then press Register. Full name is required.',
+    returningPatientHeading: 'Welcome back — enter your OTP to sign in',
     consultation: 'Medical Consultation', gmo: 'Global Medical Opinion', services: 'Healthcare Services',
     consultationDesc: 'Online (Google Meet) or in-person appointment with a local doctor.',
     gmoDesc: 'Written review of your records by an international specialist.',
@@ -45,7 +46,7 @@ const DICT = {
     join: 'Join Consultation', print: 'Print / Save as PDF', requestFollowUp: 'Request Follow-up',
     requestService: 'Request Related Service', meetLink: 'Google Meet link', scheduledFor: 'Appointment',
     consultationWith: 'Consultation with', download: 'Download',
-    catReport: 'Medical Report', catLab: 'Lab Result', catImaging: 'Imaging', catRx: 'Prescription',
+    catReport: 'Medical Report', catDeidReport: 'De-identified Medical Report', catLab: 'Lab Result', catImaging: 'Imaging', catRx: 'Prescription',
     catId: 'ID Document', catOther: 'Other',
     stSUBMITTED: "We've received your request", stINITIAL_REVIEW: 'Our team is reviewing your case',
     stADDITIONAL_INFO_REQUIRED: 'We need a few more documents from you',
@@ -84,7 +85,7 @@ const DICT = {
     createStaff: 'Create Staff Account', inviteStaff: 'Invite Staff Member', resendInvite: 'Resend Invite', deleteStaff: 'Delete', emailVerification: 'Verification', verified: 'Verified', pendingActivation: 'Pending Activation', inviteStaffNotice: 'New staff members will receive a secure email invitation link to set their own password and activate their account.', activateAccount: 'Activate Staff Account', setYourPassword: 'Set Your Confidential Password', confirmPassword: 'Confirm Password', passwordRequirements: 'Password must have at least 10 characters, 1 uppercase letter, 1 number, and 1 special character.', activateAndSignIn: 'Activate Account & Sign In', activationSuccess: 'Account successfully activated! Redirecting...', addDrug: 'Add Drug', genericName: 'Generic name',
     brandName: 'Brand name', dosages: 'Common dosages (comma-separated)', targetMinutes: 'Target (minutes)',
     action: 'Action', actor: 'Actor', resource: 'Resource', time: 'Time', ip: 'IP', markRead: 'Mark read',
-    age: 'Age', active: 'Active', inactive: 'Inactive', role: 'Role', start: 'Start Consultation',
+    age: 'Age', active: 'Active', inactive: 'Inactive', role: 'Role', roleCol: 'Role', start: 'Start Consultation',
     intakeDone: 'Intake completed — read-only for nursing', paymentNote: 'Payment note (e.g. transfer ref)',
     cancelReason: 'Cancellation reason (required)', escalateNote: 'Escalation note',
     docsNote: 'Which documents are needed?', clinicName: 'Clinic / hospital name',
@@ -150,22 +151,22 @@ const DICT = {
     publishReport: 'Publish Final Report', reportPublished: 'Final Report Published',
     intlQueue: 'International Second Opinions Queue', dispatchSpecialist: 'Dispatch to Global Specialist',
     hospitalsAdmin: 'Hospitals & Clinics', provisionHospital: 'Provision Hospital', addHospitalAdmin: 'Add Hospital Admin',
-    addStaffMember: 'Add Staff Member', hospitalName: 'Hospital Name', shortName: 'Short Code',
+    addStaffMember: 'Add Staff Member', hospitalName: 'Hospital Name', shortName: 'Short Code', city: 'City',
     kioskPin: 'Kiosk PIN', roleDoctor: 'Doctor', roleReception: 'Reception',
     roleLab: 'Lab Technician', rolePharmacy: 'Pharmacist', roleHospitalAdmin: 'Hospital Admin',
-    hospitalClinic: 'Hospital Clinic', continueBtn: 'Continue →', signInWithOtp: '💬 Sign in with OTP',
+    hospitalClinic: 'Hospital Clinic', continueBtn: 'Continue', signInWithOtp: '💬 Sign in with OTP',
     signingInAs: 'Signing in as:', changePhone: 'Change Phone', forgotViaOtp: '🔑 Forgot password? Reset via OTP',
     verifyWhatsappOtp: 'Verify WhatsApp OTP', resendOtp: 'Resend OTP', verifyAndContinue: 'Verify & Continue',
     hospitalLoginTitle: 'Hospital Clinic & Admin Sign-In',
     hospitalLoginDesc: 'Hospital admins, receptionists, and clinic staff sign in with password or first-time WhatsApp OTP.',
     setPasswordHeading: '🔐 Set Your Account Password', resetPasswordHeading: '🔐 Reset Your Account Password',
-    savePasswordEnter: 'Save Password & Enter', skipNow: 'Skip for Now →', doneLabel: '✓ Done',
+    savePasswordEnter: 'Save Password & Enter', skipNow: 'Skip for Now', doneLabel: '✓ Done',
     nurseEnquiryTitle: '📞 Nurse Enquiry — Quick Follow-Up', pendingNurseCall: 'Pending Nurse Call', followUpDone: '✓ Follow-Up Done',
     nurseDeskTitle: '🩺 ALO Nurse Desk — Unified Care Stream Command',
     nursePrepTitle: '🛡️ Nurse Prep: De-Identification, Translation & 3 Questions',
     readyForConsultant: '✓ Ready for Consultant', actionRequired: 'Action Required',
     deidSectionTitle: '1. Download Patient Documents & Upload De-Identified Files',
-    deidSectionDesc: 'Download the patient\'s original documents, hide/redact all patient-identifying information (Name, ID/Iqama, Phone, File No.), and re-upload below. Only de-identified files are sent to the International Consultant.',
+    deidSectionDesc: "Download the patient's original documents, hide/redact all patient-identifying information (Name, ID/Iqama, Phone, File No.), and re-upload below. Only de-identified files are sent to the International Consultant.",
     uploadDeidBtn: '⬆ Upload De-Identified Document', uploadingText: 'Uploading...',
     privacyConsentTitle: '⚠️ Saudi Healthcare Privacy Consent (PDPL / MOH)',
     privacyConsentQuestion: 'Have you hidden/redacted all patient-identifying information (Full Name, Iqama/National ID, Phone Number, Hospital File No.) from the uploaded documents as required by Saudi law?',
@@ -180,12 +181,12 @@ const DICT = {
     saudiComplianceCheck: 'Saudi Law Compliance (PDPL / MOH): I confirm that all patient-identifying information has been hidden/redacted from the documents before sending to the International Consultant. *',
     completeNursePrep: '✓ Complete Nurse Prep', caseStatusLabel: 'Case Status:',
     docsNeededPlaceholder: 'Which documents are needed?',
-    approveMoveAssignment: '✓ Approve Docs & Move to Assignment →',
+    approveMoveAssignment: '✓ Approve Docs & Move to Assignment',
     assignDoctorOption: 'Assign Doctor — SCFHS Privileged Specialist',
     stream1Title: '🌍 Stream 1: Written Second Opinion', stream2Title: '📅 Stream 2: Online Consultation Scheduling & Consultant Magic Link',
     stream3Title: '🏥 Stream 3: Refer to Saudi Hospital Partner Day-Clinic',
     sendMagicLink: '🔗 Send Magic Link', confirmSlotSendLink: '🔗 Confirm Slot & Send Magic Link', confirmConsultSlot: 'Confirm Consultation Slot',
-    enterManually: 'Enter manually', consultantList: '← Consultant List',
+    enterManually: 'Enter manually', consultantList: 'Consultant List',
     freshCase: 'Fresh Case', additionalReports: 'Additional Reports', secondReview: 'Second Review', followUpReview: 'Follow-Up Review',
     finalReportPreviewTitle: 'Final Medical Opinion Report Preview', readyForRelease: 'Status: Ready for Release',
     arabicFinalReportLabel: 'Arabic Final Report for Patient (التقرير الطبي النهائي بالعربية — Required *)',
@@ -196,31 +197,488 @@ const DICT = {
     activeLabel: 'Active', inactiveLabel: 'Inactive', activateBtn: 'Activate', deactivateBtn: 'Deactivate', currentUserLabel: 'Current User',
     doctorSlotTemplates: 'Doctor Slot Templates', weekdaysCol: 'Weekdays', timesCol: 'Times', durationCol: 'Duration', activeCol: 'Active',
     nurseWorkflowQueues: 'ALO Nurse Workflow Queues',
-    generateMagicLinkSendWa: 'Generate Magic Link & Send WhatsApp'
+    generateMagicLinkSendWa: 'Generate Magic Link & Send WhatsApp',
+
+    // Shared UI & Navigation
+    toggleMenu: 'Toggle Menu',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    slaHeader: 'SLA',
+    minUnit: 'min',
+    daysUnit: 'days',
+    yes: 'Yes',
+    no: 'No',
+    optional: 'Optional',
+    somethingWentWrong: 'Something went wrong',
+
+    // Auth & Login Additions
+    enterPasswordError: 'Please enter your password',
+    passwordMin6Error: 'Password must be at least 6 characters',
+    passwordsMismatchError: 'Passwords do not match',
+    enterEmailError: 'Please enter your email address.',
+    emailNotVerifiedError: 'Email not verified. Please activate your account via the invitation link sent to your email.',
+    hospPhonePlaceholder: '05XXXXXXXX or +9665XXXXXXXX',
+    patientPhonePlaceholder: '+9665XXXXXXXX or +91XXXXXXXXXX',
+    enterPasswordPlaceholder: 'Enter your password',
+    otpSentToWhatsapp: 'Verification code sent to {phone} via WhatsApp.',
+    sixDigitCodePlaceholder: '6-digit code',
+    resetPasswordDesc: 'Enter your new password below. Your old password will be replaced immediately.',
+    setPasswordDesc: 'Set a password now so you can sign in directly next time without waiting for a WhatsApp OTP!',
+    newPasswordMin6: 'New Password (min 6 characters)',
+    enterNewPassword: 'Enter new password',
+    confirmNewPassword: 'Confirm new password',
+    resetPasswordSignIn: 'Reset Password & Sign In',
+    skipSignIn: 'Skip & Sign In',
+    forgotPasswordDesc: 'Enter your registered staff email address. We will send you a secure link to reset your password.',
+    noActivationToken: 'No activation token provided. Please click the activation link in your invitation email.',
+    noResetToken: 'No reset token provided. Please use the password reset link from your email.',
+    passwordComplexityError: 'Please ensure your password meets all complexity requirements and matches the confirmation.',
+    validatingToken: 'Validating token…',
+    invalidActivationLink: 'The activation link is invalid, expired, or has already been used. Please contact your Super Admin to receive a new invitation.',
+    invalidResetLink: 'The password reset link is invalid or has expired. Please request a new password reset link from the sign-in page.',
+    enterStrongPassword: 'Enter strong password',
+    reenterPasswordConfirm: 'Re-enter password to confirm',
+    passwordReqTitle: 'Password Requirements:',
+    reqMin10: 'At least 10 characters',
+    reqUpper: 'At least 1 uppercase letter (A-Z)',
+    reqNumber: 'At least 1 number (0-9)',
+    reqSpecial: 'At least 1 special character (!@#$%^&*...)',
+    reqMatch: 'Passwords match',
+    activating: 'Activating…',
+    updating: 'Updating…',
+    passwordResetSuccess: 'Password reset successfully! Redirecting to sign in…',
+
+    // Hospital Reception Portal
+    fastCheckIn: 'Fast Patient Check-In',
+    enterCodePlaceholder: 'Enter 6-char code (e.g. ABC789)',
+    checkedInOk: 'Checked In',
+    patientCheckedInMsg: 'Patient checked in! Queue Number: {queue}',
+    newWalkInPatient: 'New Walk-in Patient',
+    registerWalkInPatient: 'Register Walk-in Patient',
+    mrnLabel: 'MRN (Medical Record Number)',
+    phoneWithCode: 'Phone (+966...)',
+    registerCreateCase: 'Register & Create Clinic Case',
+    patientRegisteredMsg: 'Patient registered: {name} ({mrn})',
+    liveQueueBoard: "Today's Live Queue Board",
+    searchReceptionPlaceholder: '🔍 Search patient, MRN, queue # or code...',
+    queueScheduled: 'Scheduled',
+    queueArrivedWaiting: 'Arrived / Waiting',
+    queueInClinic: 'In Clinic',
+    queueDoneCompleted: 'Done / Completed',
+    noTime: 'No time',
+    codeLabel: 'Code',
+    checkInAction: 'Check-in',
+    withDoctorLabel: 'with',
+    viewHistory: 'View History',
+    pdfLabel: 'PDF',
+    clinicCaseHistory: 'Clinic Case History (Walk-in & Referred)',
+    caseNumber: 'Case #',
+    queueCodeCol: 'Queue / Code',
+    patientMrnCol: 'Patient (MRN)',
+    sourceCol: 'Source',
+    walkIn: 'Walk-in',
+    viewDetails: 'View Details',
+    noClinicCases: 'No clinic cases found.',
+    caseHistoryTitle: 'Case History',
+    mrnShort: 'MRN',
+    doctorNotesDiagnosis: 'Doctor Consultation Notes & Diagnosis',
+    noNotesRecorded: 'No consultation notes recorded yet.',
+    labTestsResultsCount: 'Laboratory Tests & Results',
+    noLabTestsOrdered: 'No lab tests ordered.',
+    specimenCol: 'Specimen',
+    testCol: 'Test',
+    resultCol: 'Result',
+    pendingLabel: 'Pending',
+    prescribedMedsDispensing: 'Prescribed Medications & Dispensing',
+    noMedsPrescribed: 'No medications prescribed.',
+    drugCol: 'Drug',
+    dosageDurationCol: 'Dosage / Duration',
+    dispenseStatusCol: 'Dispense Status',
+    downloadVisitSummaryPdf: '📄 Download Visit Summary (PDF)',
+
+    // Hospital Doctor Consultation Portal
+    waitingPatientQueue: 'Waiting Patient Queue',
+    searchDoctorPlaceholder: '🔍 Search patient name, MRN or queue #...',
+    noPatientsWaiting: 'No patients currently waiting.',
+    queueCol: 'Queue #',
+    patientNameCol: 'Patient Name',
+    openCase: 'Open Case',
+    callIntoClinic: 'Call into Clinic',
+    consultingHeading: 'Consulting',
+    backToQueue: 'Back to Queue',
+    caseLabel: 'Case',
+    complaintLabel: 'Complaint',
+    clinicalNotesPlaceholder: 'Document clinical examination, vital signs, diagnosis, and care plan...',
+    completeConsultSave: 'Complete Consultation & Save',
+    consultSavedMsg: 'Consultation saved (Status: {status}).',
+    reqGlobalSecondOpinionBtn: '🌐 Request Global Second Opinion (Bridge 2)',
+    orderedLabTests: 'Ordered Lab Tests',
+    prescribedMeds: 'Prescribed Medications',
+    orderLabTestTitle: 'Order Laboratory Test',
+    selectTestCatalogue: 'Select Test from Hospital Catalogue',
+    chooseCatalogueItem: '-- Choose Catalogue Item --',
+    placeLabOrder: 'Place Lab Order',
+    orderedOk: 'Ordered',
+    labOrderedMsg: 'Lab test ordered. Specimen ID: {specimen}',
+    prescribeMedTitle: 'Prescribe Medication',
+    drugNamePlaceholder: 'e.g. Atorvastatin 20mg',
+    dosagePlaceholder: 'e.g. 20mg',
+    durationDaysLabel: 'Duration (days)',
+    sendToPharmacy: 'Send to Pharmacy',
+    prescribedMsg: 'Prescribed: {drug}',
+    reqIntlOpinionModalTitle: 'Request International Second Opinion',
+    reqIntlOpinionModalDesc: 'Route this case to the ALO Nurse desk for review by an accredited global specialist.',
+    reqGlobalSpecialty: 'Requested Global Specialty',
+    reqGlobalSpecialtyPlaceholder: 'e.g. Cardiothoracic Surgery',
+    specificClinicalQuestion: 'Specific Clinical Question for Global Specialist',
+    specificClinicalQuestionPlaceholder: 'Formulate clinical controversy or specific management question...',
+    consentingPersonName: 'Consenting Person Full Name',
+    consentingPersonPlaceholder: 'Patient or legal guardian full name',
+    patientExplicitConsentPrefix: 'Patient Explicit Consent Verified:',
+    patientExplicitConsentText: 'Patient authorizes sharing anonymized medical records with global specialists.',
+    submitOpinionRequest: 'Submit Opinion Request',
+    intlOpinionRequestedMsg: 'Global Second Opinion requested! Routed to ALO Nurse desk.',
+
+    // Hospital Laboratory Portal
+    labOrderQueue: 'Hospital Lab Order Queue',
+    noLabTestsPending: 'No laboratory tests currently pending.',
+    testNameCol: 'Test Name',
+    priorityCol: 'Priority',
+    resultsCol: 'Results',
+    abnormalBadge: 'ABNORMAL',
+    criticalBadge: 'CRITICAL',
+    enterResult: 'Enter Result',
+    tubeLabelBtn: '🏷️ Tube Label',
+    enterAmendResultTitle: 'Enter / Amend Result',
+    resultDataLabel: 'Result Data (JSON or Text)',
+    resultDataPlaceholder: 'e.g. {"cholesterol_total": 240, "unit": "mg/dL", "flag": "HIGH"}',
+    amendmentReasonLabel: 'Amendment Reason (Audit Log)',
+    amendmentReasonPlaceholder: 'Reason for result amendment',
+    saveVerifyResult: 'Save & Verify Result',
+    verifiedOk: 'Verified',
+    labResultsSubmittedMsg: 'Lab results submitted and verified.',
+    labCatalogueTitle: 'Lab Test Catalogue',
+    labCatalogueDesc: 'Add laboratory tests available at this hospital so Doctors can order them during consultation.',
+    categoryCol: 'Category',
+    testNameReq: 'Test Name *',
+    testNamePlaceholder: 'e.g. Complete Blood Count (CBC)',
+    categoryReq: 'Category *',
+    categoryPlaceholder: 'e.g. Hematology, Biochemistry',
+    specimenTypeReq: 'Specimen Type *',
+    descriptionOptional: 'Description (Optional)',
+    descriptionPlaceholder: 'Fasting required, etc.',
+    addLabTestBtn: '+ Add Lab Test',
+    labTestAddedMsg: 'Lab test "{name}" added to hospital catalogue.',
+    specBlood: 'Blood',
+    specUrine: 'Urine',
+    specSwab: 'Swab',
+    specStool: 'Stool',
+    specImaging: 'Imaging / Radiology',
+    specOther: 'Other',
+    tubeLabelTitle: 'Specimen Tube Label',
+    tubeLabelSubtitle: 'Standard 50mm x 25mm Thermal Label Preview',
+    printLabel: 'Print Label',
+
+    // Hospital Pharmacy Portal
+    pharmacyDeskTitle: 'Hospital Pharmacy Dispensing Desk',
+    noRxPending: 'No pending prescriptions in queue.',
+    prescriptionCol: 'Prescription',
+    dosageInstructionsCol: 'Dosage / Instructions',
+    dispensedOk: 'Dispensed',
+    rxDispensedMsg: 'Prescription dispensed.',
+    forDaysText: 'for {days} days',
+
+    // Hospital Admin Portal Additions
+    staffCreatedMsg: 'Staff member {name} ({role}) created successfully!',
+    staffStatusToggledMsg: 'Staff member {name} is now {status}.',
+    staffNamePlaceholder: 'e.g. Dr. Marcus Vance',
+    staffRoleLabel: 'Staff Role',
+    clinicalSpecialtyLabel: 'Clinical Specialty',
+    whatsappMobileLabel: 'WhatsApp Mobile (+CountryCode...)',
+    preferredLanguageLabel: 'Preferred Language',
+
+    // Nurse Desk & CaseOps Additions
+    patientQuestionHeader: 'PATIENT QUESTION / ENQUIRY:',
+    nurseFollowUpNote: 'Nurse Follow-up Note (Optional)',
+    nurseFollowUpPlaceholder: 'e.g. Called patient and guided to book consultation',
+    markCompleteFollowUp: '✓ Mark as Complete (Follow-up Done)',
+    completedOk: 'Completed',
+    nurseEnquiryClosed: '✓ This nurse enquiry has been closed.',
+    deidTag: '[De-Identified]',
+    removedOk: 'Removed',
+    confirmRemoveDoc: 'Remove "{name}"?',
+    uploadedOk: 'Uploaded',
+    translateComplaintPlaceholder: "Translate or refine the patient's complaint into clear English for the International Consultant...",
+    translatedHistoryPlaceholder: 'Translated symptoms, past history, or medications in English...',
+    compulsoryQuestionPlaceholder: 'Enter compulsory clinical question {n} in English...',
+    nurseReviewCompletedOk: 'Nurse review completed!',
+    initialReviewGuide: 'Review initial documents and clinical history. Click "{action}" to mark ready for staff assignment, or request additional documents.',
+    readyAssignmentGuide: 'Assign a dedicated Doctor / Specialist below, or refer the case directly to a Saudi partner day-clinic.',
+    specialistAssignedGuide: 'Doctor assigned. Coordinate appointment schedule, monitor opinion review, or release final report.',
+    paymentVerifiedOk: 'Payment Verified',
+    confirmPaymentSendLink: 'Confirm Payment & Send Link',
+    requestedOk: 'Requested',
+    movedOk: 'Moved',
+    assignedOk: 'Assigned',
+    appointmentDateTime: 'Appointment Date & Time',
+    meetUrlLabel: 'Google Meet Room Link (Paste valid Meet URL)',
+    selectIntlConsultantLabel: 'Select International Consultant',
+    caseSpecialtyLabel: 'Case Specialty',
+    selectIntlConsultantOption: '— Select International Consultant —',
+    noPhoneLabel: 'No phone',
+    chooseConsultantList: 'Choose from Consultant List',
+    intlSpecialistName: 'International Specialist Name',
+    intlSpecialistWhatsapp: 'International Specialist WhatsApp',
+    unlockMagicLinkWarning: '⚠ Complete all 3 compulsory questions & tick the Saudi Privacy Consent box above before sending the Magic Link.',
+    scheduledLinkReadyOk: 'Scheduled & Link Ready',
+    pasteMeetLinkPlaceholder: 'Paste valid Google Meet link (https://meet.google.com/...)',
+    meetLinkUpdatedOk: 'Meet Link Updated',
+    magicLinkSentOk: 'Magic Link Sent',
+    referredToLabel: 'Referred to:',
+    appointmentLabel: 'Appointment:',
+    checkinCodeLabel: 'Check-in Code:',
+    activeMagicLinkTitle: 'Active International Specialist Magic Link',
+    directSecureUrl: 'DIRECT SECURE URL (NO LOGIN / NO PASSWORD NEEDED):',
+    copyLinkBtn: '📋 Copy Link',
+    copiedMagicLinkAlert: 'Copied Magic Link to clipboard!',
+    openSpecialistReview: '↗ Open Specialist Review',
+    showOpenMagicLink: '🔗 Show / Open Specialist Magic Link',
+    reissueNewLink: '🔄 Reissue New Link',
+    linkReadyOk: 'Link Ready',
+    newLinkReadyOk: 'New Link Ready',
+    revokedOk: 'Revoked',
+    cancelledOk: 'Cancelled',
+    reportReadyGuide: 'The global specialist has submitted their clinical findings. Please review the report below before releasing it to the patient.',
+    noReportText: 'No report text available',
+    arabicTransRequiredWarning: '⚠ Arabic translation is mandatory before releasing the final report to the patient.',
+    releasedToPatientOk: 'Released to Patient',
+    reportReleasedFallback: 'Report released to patient',
+    waitingSpecialistReport: 'No specialist report submitted yet. It will appear here once the specialist submits their opinion.',
+    targetSaudiHospital: 'Target Saudi Hospital',
+    chooseHospitalOption: '-- Choose Hospital --',
+    appointmentDate: 'Appointment Date',
+    appointmentTimeOnly: 'Appointment Time',
+    referralNote: 'Referral Note',
+    triageReferralNotePlaceholder: 'Triage referral note',
+    bookSlotGenerateCode: 'Book Slot & Generate Check-in Code',
+
+    // Doctor Panel (CaseOps)
+    nurseTriageVitals: '🩺 Nurse Triage Vitals:',
+    triageObservations: 'Triage Observations:',
+    liveVideoRoom: '🔴 Live Video Room:',
+    activeSession: 'Active Session',
+    liveTripartiteWith: '🌐 Live Tripartite with Global Specialist:',
+    directTeleconsult: 'Direct Teleconsultation with Patient',
+    joinVideoCallMeet: '🎥 Join Video Call (Google Meet)',
+    startMedicalReview: 'Start Medical Review',
+    startedOk: 'Started',
+    submittedOk: 'Submitted',
+    addedOk: 'Added',
+    opinionSubmittedToNurseMsg: 'Medical opinion submitted to ALO Nurse for final release',
+
+    // IntlOpinionsQueue
+    intlQueueDesc: 'Bridge 2: Second opinion requests from Saudi partner hospitals',
+    activeOpinionRequests: 'Active Opinion Requests',
+    hospitalCol: 'Hospital',
+    clinicalQuestionCol: 'Clinical Question',
+    slaDueCol: 'SLA Due',
+    pendingReviewLabel: 'Pending Review',
+    selectFromDirectory: 'Select from Specialist Directory',
+    customSpecialistOption: '-- Or enter custom specialist below --',
+    specialistFullName: 'Specialist Full Name',
+    specialistWhatsappPhone: 'Specialist WhatsApp Phone (+CountryCode...)',
+    dispatchedToMsg: 'Dispatched to Dr. {name}! Magic link sent: {url}',
+
+    // Super Admin Console
+    fullNameRequiredErr: 'Full name is required.',
+    emailInviteRequiredErr: 'Email is required. An invitation email will be sent to activate the account.',
+    inviteSentMsg: 'Invitation email sent to {email}. Staff member can now activate their account.',
+    inviteResentMsg: 'Activation email resent to {email}.',
+    confirmDeleteStaff: 'Are you sure you want to permanently delete staff member "{name}" ({email})?\n\nThis will remove their profile from the database. This action cannot be undone.',
+    staffDeletedMsg: 'Staff member permanently deleted.',
+    confirmDeleteDrug: 'Are you sure you want to permanently delete drug "{name}" from the formulary? This cannot be undone.',
+    drugDeletedMsg: 'Drug permanently deleted.',
+    serviceAddedMsg: 'Service added.',
+    confirmDeleteService: 'Delete service "{name}" ({code})?',
+    serviceDeletedMsg: 'Service deleted.',
+    codeCol: 'Code',
+    catalogCol: 'Catalog',
+    addNewService: 'Add New Service',
+    serviceCodeReq: 'Service Code *',
+    serviceNameEnReq: 'Service Name (English) *',
+    serviceNameArLabel: 'Service Name (Arabic)',
+    inactiveOffOption: 'Inactive (OFF)',
+    activeOnOption: 'Active (ON)',
+    addServiceBtn: '+ Add Service',
+    hospitalProvisionedMsg: 'Hospital provisioned successfully!',
+    confirmDeleteHospital: 'Are you sure you want to permanently delete hospital "{name}" ({shortName})?',
+    hospitalDeletedMsg: 'Hospital "{name}" deleted.',
+    hospitalAdminCreatedMsg: 'Hospital Admin created! They can now log in via WhatsApp OTP.',
+    noAdminAssigned: 'No admin assigned',
+    hospitalLabel: 'Hospital',
+    phoneWhatsappMobile: 'Phone number (WhatsApp Mobile)',
+    specialtyCreatedMsg: 'Specialty created successfully!',
+    consultantRequiredErr: 'Consultant Name and Mobile Number are required.',
+    consultantAddedMsg: 'Added {name} ({specialty}) to International Consultants.',
+    confirmRemoveConsultant: 'Remove "{name}" ({phone}) from International Consultants?',
+    consultantRemovedMsg: '{name} removed.',
+    intlConsultantsDesc: 'Add International specialists with their specialty here. Nurses will see matching specialty consultants when dispatching a Magic Link.',
+    whatsappMobileCol: 'WhatsApp / Mobile',
+    noConsultantsYet: 'No international consultants added yet.',
+    addIntlConsultant: 'Add International Consultant',
+    consultantNameReq: 'Consultant Name *',
+    mobileWhatsappReq: 'Mobile / WhatsApp Number *',
+    addIntlConsultantBtn: '+ Add International Consultant',
+    confirmDeleteCase: 'Permanently delete Case "{caseNumber}" ({patientName})?\n\nAll case history, documents, reviews, prescriptions, and lab records will be removed from the database. This cannot be undone.',
+    caseDeletedMsg: 'Case {caseNumber} deleted.',
+    confirmBulkDeleteCases: 'Permanently delete {count} selected case(s) and all connected records from the database?',
+    selectedCasesDeletedMsg: 'Selected cases deleted.',
+    confirmDeleteAllCases: 'WARNING: Permanently delete ALL {count} cases and all connected documents, lab tests, prescriptions, and reviews from the database?',
+    allCasesDeletedMsg: 'All cases deleted.',
+    searchCasesPlaceholder: 'Search Case #, Patient, Phone, Status...',
+    deleteSelected: 'Delete Selected',
+    deleteAll: 'Delete All',
+    allDeletedOk: 'All Deleted',
+    deletedOk: 'Deleted',
+    loadingCases: 'Loading cases…',
+    sourceClinicCol: 'Source / Clinic',
+    serviceSpecialtyCol: 'Service / Specialty',
+    connectedDataCol: 'Connected Data',
+    noCasesFound: 'No cases found.',
+    confirmDeletePatient: 'Permanently delete Patient "{name}" ({phone}) and all {count} linked case(s)?\n\nThis cannot be undone.',
+    patientDeletedMsg: 'Patient "{name}" deleted.',
+    confirmBulkDeletePatients: 'Permanently delete {count} selected patient(s) and all their linked cases from the database?',
+    selectedPatientsDeletedMsg: 'Selected patients deleted.',
+    confirmDeleteAllPatients: 'WARNING: Permanently delete ALL {count} patients and ALL their linked cases & records from the database?',
+    allPatientsDeletedMsg: 'All patients deleted.',
+    allPatientsHeading: 'All Patients',
+    searchPatientsPlaceholder: 'Search Name, Phone, MRN, ID, Hospital...',
+    loadingPatients: 'Loading patients…',
+    phoneEmailCol: 'Phone / Email',
+    mrnNationalIdCol: 'MRN / National ID',
+    genderDobCol: 'Gender / DOB',
+    sourceHospitalCol: 'Source / Hospital',
+    casesCountCol: 'Cases',
+    noPatientsFound: 'No patients found.',
+
+    // Public Pages (Review, IntlReview, Kiosk, WaitingScreen, PatientTracker, ReportsUpload)
+    specialistReviewBadge: 'SPECIALIST REVIEW',
+    intlSpecialistPortalBadge: 'INTERNATIONAL SPECIALIST PORTAL',
+    clinicalMin50Err: 'Please complete Clinical Findings and Recommendations (minimum 50 characters each).',
+    answerAllQuestionsErr: 'Please answer all {count} compulsory clinical questions before submitting.',
+    infoRequestSentMsg: 'Information request sent to coordination team.',
+    liveTripartiteBadge: '🔴 LIVE TRIPARTITE VIDEO CONSULTATION',
+    scheduledLabel: 'Scheduled:',
+    tripartiteSessionTitle: 'Tripartite Clinical Session with Patient & Saudi Licensed Physician',
+    anchoringPhysician: 'Anchoring Physician:',
+    tripartiteInviteDesc: 'You are invited as the Senior International Specialist to co-consult on this case in real-time. Join the video room below:',
+    joinLiveMeetNow: '🎥 Join Live Google Meet Room Now',
+    linkLabel: 'Link:',
+    englishClinicalBrief: 'English Clinical Brief',
+    clinicalHistoryEn: 'Clinical History (EN):',
+    nurseDispatchNote: 'ALO Nurse Dispatch Note:',
+    previousRoundsCount: '{count} previous round(s)',
+    byLabel: 'by',
+    decisionLabel: 'Decision:',
+    clinicalAgreementLabel: 'Clinical Agreement:',
+    suggestedPathLabel: 'Suggested Path:',
+    urgencyLevelLabel: 'Urgency Level:',
+    min50CharsHint: 'min 50 chars',
+    findingsPlaceholder: 'Key observations from imaging, labs, and clinical records...',
+    diagnosticPlaceholder: 'Primary diagnosis, disease staging, and differentials...',
+    recommendationsPlaceholder: 'Detailed actionable management recommendations...',
+    followUpPlaceholder: 'Recommended follow-up interval and monitoring parameters...',
+    compulsoryQuestionsHeader: '❓ Compulsory Clinical Questions (Required)',
+    compulsoryQuestionsSub: 'Please answer all {count} questions below to complete your medical opinion.',
+    enterClinicalAnswerPlaceholder: 'Enter your clinical answer to Question {n}...',
+    requestInfoPlaceholder: 'Describe which specific medical records or clarification are required...',
+    opinionMin30Err: 'Opinion and recommendations require minimum 30 characters each.',
+    confirmSubmitSecondOpinion: 'Are you sure you want to submit your clinical second opinion? This cannot be undone.',
+    secondOpinionSubmittedDesc: 'Your consultation opinion and recommendations have been successfully appended to the Saudi hospital patient chart.',
+    secondOpinionConsultation: 'Second Opinion Consultation',
+    patientProfileAnonymized: 'Patient Profile: {age} · {gender} (Identity Anonymized)',
+    adultLabel: 'Adult',
+    yrsLabel: 'yrs',
+    consultationClinicalQuestion: 'Consultation Clinical Question',
+    attachedDocsScans: 'Hospital Attached Documents & Scans',
+    specialistOpinionCareRec: 'Specialist Opinion & Care Recommendations',
+    clinicalOpinionMin30: '2. Clinical Opinion / Assessment (min 30 chars)',
+    clinicalOpinionPlaceholder: 'Document your clinical evaluation and review of imaging/records...',
+    actionableCareRecMin30: '3. Actionable Care Recommendations (min 30 chars)',
+    actionableCareRecPlaceholder: 'Specific medical recommendations, surveillance intervals, drug adjustments, or procedures...',
+    charsCount: '{count}/30 characters',
+    submitSecondOpinionBtn: 'Submit Second Opinion to Saudi Clinic',
+    pairKioskLegacy: 'Pair Kiosk Tablet (Legacy Standby)',
+    pairKioskDesc: 'Enter the 6-digit hospital kiosk PIN to activate standby check-in display.',
+    pairTabletBtn: 'Pair Tablet',
+    invalidKioskPin: 'Invalid Kiosk PIN',
+    caseNotFoundForCode: 'Case not found for this code or already completed',
+    assignedConsultation: 'Assigned Consultation',
+    autoResetTimer: 'Screen will automatically reset for the next patient in {seconds}s',
+    finishDoneBtn: 'Finish / Done',
+    resetKioskPin: 'Reset Kiosk PIN',
+    realtimeBadge: 'REAL-TIME',
+    dayClinicServices: 'Day-Clinic Services',
+    noPatientsCalledScreen: 'No patients currently called. Please wait for your number.',
+    consultationClinic: 'Consultation Clinic',
+    waitingScreenFooter: 'Please proceed to your assigned room immediately when your number is called.',
+    liveBadge: '● LIVE',
+    invalidCheckinCode: 'Invalid check-in code',
+    verifyLinkInstruction: 'Please verify the link sent to your phone via WhatsApp or visit clinic reception.',
+    youHaveBeenCalled: '🔔 YOU HAVE BEEN CALLED!',
+    proceedToClinicRoom: "Please proceed immediately to the doctor's clinic room.",
+    inConsultationWithDoctor: 'In Consultation with Doctor',
+    waitingInClinic: 'Waiting in Clinic',
+    patientsAheadCount: '{count} patient(s) ahead',
+    appointmentScheduledTitle: 'Appointment Scheduled',
+    dateLabel: 'Date:',
+    timeLabel: 'Time:',
+    todayLabel: 'Today',
+    onArrivalLabel: 'On Arrival',
+    presentCodeAtReception: 'Please present code {code} at the clinic kiosk or reception on arrival.',
+    attendingPhysician: 'Attending Physician',
+    visitSummaryAvailable: 'Visit Summary Available',
+    invalidExpiredUploadLink: 'Invalid or expired upload link',
+    uploadLinkExpiredDesc: 'This document upload link may have expired or is invalid. Please contact AloDoc coordination.',
+    nurseNoteLabel: 'ALO Nurse Note:',
+    receivedStatus: '✓ Received',
+    waivedStatus: 'Waived',
+    pendingUploadStatus: 'Pending Upload',
+    chooseUploadFile: 'Choose & Upload File',
+    uploadedFileSuccess: 'Uploaded successfully: {name}',
+    fileUploadFailed: 'File upload failed',
+
+    // Patient CaseView / Book additions
+    viewEnglishRef: 'View English Clinical Reference',
+    call997Now: '📞 Call 997 Immediately',
+    filesCount: '{count} file(s)',
+    findingsHeader: 'FINDINGS',
+    recommendationHeader: 'RECOMMENDATION',
   },
   ar: {
-    app: 'الو دوك', home: 'الرئيسية', myCases: 'حالاتي', notifications: 'الإشعارات', logout: 'تسجيل الخروج', login: 'تسجيل الدخول',
+    app: 'ألو دكتور', home: 'الرئيسية', myCases: 'حالاتي', notifications: 'الإشعارات', logout: 'تسجيل الخروج', login: 'تسجيل الدخول',
     language: 'English (EN)', loading: 'جارٍ التحميل…', save: 'حفظ', submit: 'إرسال', cancel: 'إلغاء', back: 'رجوع',
-    view: 'عرض', open: 'فتح', refresh: 'تحديث', actions: 'إجراءات', status: 'الحالة', created: 'تاريخ الإنشاء',
+    close: 'إغلاق', removeBtn: 'إزالة', deleteBtn: 'حذف', okDone: 'تم', savedOk: 'تم الحفظ',
+    view: 'عرض', open: 'فتح', refresh: 'تحديث', actions: 'الإجراءات', status: 'الحالة', created: 'تاريخ الإنشاء',
     type: 'النوع', caseId: 'رقم الحالة', patient: 'المريض', doctor: 'الطبيب', nurse: 'الممرض', coordinator: 'ممرض ألو',
     intlConsultants: 'الاستشاريون الدوليون',
-    admin: 'المدير', specialty: 'التخصص', noItems: 'لا يوجد شيء بعد.', welcome: 'مرحبًا',
-    phone: 'رقم الهاتف', otp: 'رمز التحقق', sendOtp: 'إرسال الرمز', verify: 'تحقق ودخول', register: 'إنشاء حساب',
+    admin: 'المدير', specialty: 'التخصص', noItems: 'لا توجد عناصر بعد.', welcome: 'مرحبًا',
+    phone: 'رقم الجوال', otp: 'رمز التحقق', sendOtp: 'إرسال الرمز', verify: 'تحقق ودخول', register: 'إنشاء حساب',
     fullName: 'الاسم الكامل', dob: 'تاريخ الميلاد', gender: 'الجنس', male: 'ذكر', female: 'أنثى',
-    nationality: 'الجنسية', email: 'البريد الإلكتروني', emailOptional: 'البريد الإلكتروني (اختياري)', phoneOptional: 'رقم الهاتف (اختياري)', password: 'كلمة المرور', staffLogin: 'دخول الموظفين',
+    nationality: 'الجنسية', email: 'البريد الإلكتروني', emailOptional: 'البريد الإلكتروني (اختياري)', phoneOptional: 'رقم الجوال (اختياري)', password: 'كلمة المرور', staffLogin: 'دخول الموظفين',
     forgotPassword: 'نسيت كلمة المرور؟', resetPassword: 'إعادة تعيين كلمة المرور', sendResetLink: 'إرسال رابط إعادة التعيين', backToSignIn: 'العودة لتسجيل الدخول',
     resetLinkSent: 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.', newPassword: 'كلمة المرور الجديدة',
-    needsMyAction: 'مطلوب إجراء مني', withNurse: 'لدى التمريض', withDoctor: 'لدى الطبيب', waitingOnPatient: 'بانتظار المريض',
-    custodian: 'المسؤول الحالي', nextAction: 'الإجراء التالي', completeIntakeAndForward: 'إنهاء الفحص المبدئي والإحالة للطبيب',
-    finalizeAndSubmit: 'اعتماد الرأي الطبي وإرساله لتمريض ألو دكتور',
-    patientLogin: 'دخول المرضى', mockHint: 'الوضع التجريبي — الرمز: 123456',
-        phoneHint: 'استخدم الصيغة الدولية، مثال: +9665XXXXXXXX (مع + ورمز الدولة).',
-        newPatientHeading: 'جديد هنا؟ أنشئ حساب مريض',
-        newPatientHint: 'هذا الرقم جديد. أدخل الرمز وبياناتك أدناه ثم اضغط إنشاء حساب. الاسم الكامل مطلوب.',
-        returningPatientHeading: 'مرحبًا بعودتك — أدخل الرمز لتسجيل الدخول',
+    needsMyAction: 'يتطلب إجرائي', withNurse: 'لدى التمريض', withDoctor: 'لدى الطبيب', waitingOnPatient: 'بانتظار المريض',
+    custodian: 'المسؤول الحالي', nextAction: 'الإجراء التالي', completeIntakeAndForward: 'إنهاء الفرز المبدئي والإحالة للطبيب',
+    finalizeAndSubmit: 'اعتماد الرأي الطبي وإرساله لممرض ألو',
+    patientLogin: 'دخول المرضى', mockHint: 'الوضع التجريبي مفعل — الرمز: 123456',
+    phoneHint: 'استخدم الصيغة الدولية، مثال: +9665XXXXXXXX (مع علامة + ورمز الدولة).',
+    newPatientHeading: 'جديد هنا؟ أنشئ حساب مريض',
+    newPatientHint: 'هذا الرقم جديد. أدخل رمز التحقق وبياناتك أدناه ثم اضغط إنشاء حساب. الاسم الكامل مطلوب.',
+    returningPatientHeading: 'مرحبًا بعودتك — أدخل الرمز لتسجيل الدخول',
     consultation: 'استشارة طبية', gmo: 'رأي طبي عالمي', services: 'خدمات صحية',
     consultationDesc: 'موعد عن بُعد (Google Meet) أو حضوري مع طبيب محلي.',
-    gmoDesc: 'مراجعة مكتوبة لسجلاتك من مختص دولي.',
+    gmoDesc: 'مراجعة مكتوبة لسجلاتك الطبية من مختص دولي.',
     servicesDesc: 'صيدلة، علاج طبيعي، تمريض منزلي، حجامة والمزيد.',
     online: 'عن بُعد', inPerson: 'حضوري', followUp: 'متابعة', appointmentTime: 'التاريخ والوقت المفضل',
     reason: 'السبب / الوصف', symptoms: 'الأعراض', medications: 'الأدوية الحالية', allergies: 'الحساسية',
@@ -241,7 +699,7 @@ const DICT = {
     join: 'انضم للاستشارة', print: 'طباعة / حفظ PDF', requestFollowUp: 'طلب متابعة',
     requestService: 'طلب خدمة ذات صلة', meetLink: 'رابط Google Meet', scheduledFor: 'الموعد',
     consultationWith: 'استشارة مع', download: 'تنزيل',
-    catReport: 'تقرير طبي', catLab: 'نتيجة مختبر', catImaging: 'أشعة', catRx: 'وصفة طبية',
+    catReport: 'تقرير طبي', catDeidReport: 'تقرير طبي منزوع الهوية', catLab: 'نتيجة مختبر', catImaging: 'أشعة', catRx: 'وصفة طبية',
     catId: 'وثيقة هوية', catOther: 'أخرى',
     stSUBMITTED: 'تم استلام طلبك', stINITIAL_REVIEW: 'فريقنا يراجع حالتك',
     stADDITIONAL_INFO_REQUIRED: 'نحتاج بعض المستندات الإضافية منك',
@@ -250,37 +708,37 @@ const DICT = {
     stAPPOINTMENT_SCHEDULED: 'تم تأكيد موعدك', stIN_PROGRESS: 'استشارتك جارية',
     stREPORT_SUBMITTED: 'يجري إعداد تقريرك', stFOLLOW_UP: 'يوصى بمتابعة',
     stCOMPLETED: 'اكتملت حالتك', stCANCELLED: 'ملغاة',
-    dashboard: 'لوحة العمل', cases: 'الحالات', assign: 'إسناد', confirmPayment: 'تأكيد الدفع',
+    dashboard: 'لوحة التحكم', cases: 'الحالات', assign: 'إسناد', confirmPayment: 'تأكيد الدفع',
     requestDocs: 'طلب مستندات', cancelCase: 'إلغاء الحالة', escalate: 'تصعيد',
     release: 'مراجعة وإصدار التقرير', completeService: 'إتمام الخدمة', serviceCompleted: 'اكتمل طلب الخدمة. تواصل معنا إذا احتجت إلى أي شيء آخر.', schedule: 'جدولة الموعد', vitals: 'العلامات الحيوية',
     nursingNotes: 'ملاحظات التمريض', completeIntake: 'إتمام الفرز السريري في مكتب التمريض',
     notes: 'ملاحظات الاستشارة', submitReport: 'إرسال التقرير النهائي', formulary: 'اختيار من قائمة الأدوية',
-    freeText: 'نص حر', auditLog: 'سجل التدقيق', staff: 'الموظفون', sla: 'أهداف SLA', overdue: 'متأخر',
+    freeText: 'نص حر', auditLog: 'سجل التدقيق', staff: 'الموظفون', sla: 'أهداف مستوى الخدمة', overdue: 'متأخر',
     dueToday: 'مستحق اليوم', newCases: 'جديد', incomplete: 'غير مكتمل', unassigned: 'غير مُسند',
     activeReviews: 'مراجعات نشطة', upcoming: 'مواعيد قادمة', followUps: 'متابعات',
     intlReviews: 'مراجعات دولية', reportReady: 'تقارير بانتظار الإصدار',
     drugName: 'اسم الدواء', dosage: 'الجرعة', frequency: 'التكرار', duration: 'المدة', route: 'طريقة الإعطاء',
     instructions: 'تعليمات خاصة', addRx: 'إضافة وصفة', chiefComplaint: 'الشكوى الرئيسية',
-    findings: 'النتائج السريرية / الملاحظات', plan: 'الخطة', recommendation: 'التوصية النهائية',
+    findings: 'النتائج السريرية / الملاحظات', plan: 'الخطة العلاجية', recommendation: 'التوصية النهائية',
     requestInfo: 'طلب معلومات إضافية', submitOpinion: 'إرسال الرأي النهائي',
     saveDraft: 'حفظ مسودة',
     draftLabel: 'مسودة — غير مُرسلة',
-    linkExpired: 'انتهت صلاحية رابط المراجعة. يرجى التواصل مع الو دوك لطلب رابط جديد.',
+    linkExpired: 'انتهت صلاحية رابط المراجعة. يرجى التواصل مع ألو دكتور لطلب رابط جديد.',
     linkRevoked: 'هذا الرابط لم يعد نشطًا.',
-    linkInvalid: 'رابط المراجعة غير صالح. يرجى التواصل مع الو دوك.',
+    linkInvalid: 'رابط المراجعة غير صالح. يرجى التواصل مع ألو دكتور.',
     tooManyAttempts: 'محاولات كثيرة من شبكتك. يرجى الانتظار دقائق قليلة ثم المحاولة مجددًا.',
-    thankYou: 'شكرًا لك — تم إرسال مراجعتك.',
+    thankYou: 'شكرًا لك — تم إرسال مراجعتك بنجاح.',
     assignSpecialist: 'تعيين مختص دولي', specialistName: 'اسم المختص',
     specialistPhone: 'رقم واتساب المختص', revokeLink: 'إبطال الرابط', resendLink: 'إعادة إرسال / رابط جديد',
-    reviewStatus: 'المراجعة الدولية', sent: 'أُرسل', opened: 'فُتح الرابط', draftSaved: 'حُفظت مسودة',
+    reviewStatus: 'المراجعة الدولية', sent: 'أُرسل', opened: 'فُتح الرابط', draftSaved: 'حُفظت المسودة',
     submitted: 'أُرسلت', followUpRecommended: 'التوصية بمتابعة',
     timeframe: 'الإطار الزمني (مثال: بعد أسبوعين)', fuReason: 'السبب',
     confirmSubmit: 'هل أنت متأكد؟ لا يمكن التراجع عن هذا الإجراء.', missing: 'ناقص', uploaded: 'مرفوع',
     checklist: 'قائمة المستندات المطلوبة', previousConsultation: 'الاستشارة السابقة',
-    createStaff: 'إنشاء حساب موظف', inviteStaff: 'دعوة موظف جديد', resendInvite: 'إعادة إرسال الدعوة', deleteStaff: 'حذف', emailVerification: 'التحقق', verified: 'مؤكد', pendingActivation: 'قيد التفعيل', inviteStaffNotice: 'سيصل الموظف بريد إلكتروني يحتوي على رابط آمن لتعيين كلمة المرور وتفعيل حسابه.', activateAccount: 'تفعيل حساب الموظف', setYourPassword: 'تعيين كلمة المرور الخاصة بك', confirmPassword: 'تأكيد كلمة المرور', passwordRequirements: 'يجب ألا تقل كلمة المرور عن 10 خانات مع حرف كبير ورقم ورمز خاص واحد على الأقل.', activateAndSignIn: 'تفعيل الحساب وتسجيل الدخول', activationSuccess: 'تم تفعيل الحساب بنجاح! جاري التحويل...', addDrug: 'إضافة دواء', genericName: 'الاسم العلمي',
+    createStaff: 'إنشاء حساب موظف', inviteStaff: 'دعوة موظف جديد', resendInvite: 'إعادة إرسال الدعوة', deleteStaff: 'حذف', emailVerification: 'التحقق', verified: 'مؤكد', pendingActivation: 'قيد التفعيل', inviteStaffNotice: 'سيصل الموظف بريد إلكتروني يحتوي على رابط آمن لتعيين كلمة المرور وتفعيل حسابه.', activateAccount: 'تفعيل حساب الموظف', setYourPassword: 'تعيين كلمة المرور الخاصة بك', confirmPassword: 'تأكيد كلمة المرور', passwordRequirements: 'يجب ألا تقل كلمة المرور عن 10 خانات مع حرف كبير ورقم ورمز خاص واحد على الأقل.', activateAndSignIn: 'تفعيل الحساب وتسجيل الدخول', activationSuccess: 'تم تفعيل الحساب بنجاح! جارٍ التحويل...', addDrug: 'إضافة دواء', genericName: 'الاسم العلمي',
     brandName: 'الاسم التجاري', dosages: 'الجرعات الشائعة (مفصولة بفواصل)', targetMinutes: 'الهدف (دقائق)',
-    action: 'الإجراء', actor: 'المنفذ', resource: 'المورد', time: 'الوقت', ip: 'IP', markRead: 'تحديد كمقروء',
-    age: 'العمر', active: 'نشط', inactive: 'غير نشط', role: 'الدور', start: 'بدء الاستشارة',
+    action: 'الإجراء', actor: 'المنفذ', resource: 'المورد', time: 'الوقت', ip: 'عنوان IP', markRead: 'تحديد كمقروء',
+    age: 'العمر', active: 'نشط', inactive: 'غير نشط', role: 'الدور', roleCol: 'الدور الوظيفي', start: 'بدء الاستشارة',
     intakeDone: 'اكتمل الاستقبال — للقراءة فقط للتمريض', paymentNote: 'ملاحظة الدفع (مثال: مرجع التحويل)',
     cancelReason: 'سبب الإلغاء (مطلوب)', escalateNote: 'ملاحظة التصعيد',
     docsNote: 'ما هي المستندات المطلوبة؟', clinicName: 'اسم العيادة / المستشفى',
@@ -291,13 +749,13 @@ const DICT = {
     provisionSpecialty: 'إضافة تخصص طبي',
     todayAppointments: 'مواعيد اليوم', assignedCases: 'الحالات المُسندة', allCases: 'كل الحالات',
     bp: 'ضغط الدم', hr: 'معدل النبض', temp: 'الحرارة (°م)', weight: 'الوزن (كغ)',
-    height: 'الطول (سم)', spo2: 'الأكسجين (%)', autosaved: 'حفظ تلقائي', savedAt: 'حُفظ',
-    reviewLink: 'رابط المراجعة', expires: 'ينتهي', name: 'الاسم', deactivate: 'تعطيل',
+    height: 'الطول (سم)', spo2: 'تشبع الأكسجين (%)', autosaved: 'تم الحفظ التلقائي', savedAt: 'حُفظ في',
+    reviewLink: 'رابط المراجعة', expires: 'ينتهي في', name: 'الاسم', deactivate: 'تعطيل',
     activate: 'تفعيل', on: 'مفعّل', off: 'معطّل', filters: 'تصفية', apply: 'تطبيق',
     parentCase: 'الحالة الأصلية', serviceType: 'الخدمة', consultationType: 'نوع الاستشارة',
     gmoFlow: 'طلب رأي طبي عالمي', serviceFlow: 'طلب خدمة', bookFlow: 'حجز استشارة',
     step: 'خطوة', next: 'التالي', confirmBooking: 'تأكيد الحجز', optionalFiles: 'رفع ملفات اختياري',
-    noDoctor: 'لا يوجد طبيب متاح لهذا التخصص بعد — سيقوم المنسق بمطابقتك.',
+    noDoctor: 'لا يوجد طبيب متاح لهذا التخصص بعد — سيقوم ممرض ألو بمطابقتك.',
     profile: 'الملف الشخصي', unread: 'غير مقروء', chooseFiles: 'اختر الملفات', noFileChosen: 'لم يتم اختيار ملف', previewPdf: 'معاينة PDF',
     whatsapp: 'واتساب', waOtpChannel: 'رمز الدخول', waNotifyChannel: 'تحديثات الحالة',
     waOtpEnable: 'رمز التحقق عبر واتساب لتسجيل الدخول (تفعيل / تعطيل)',
@@ -308,15 +766,15 @@ const DICT = {
     waApiVersion: 'إصدار Graph API', waOtpTemplate: 'اسم قالب رمز التحقق', waOtpLang: 'اللغة الافتراضية لرمز التحقق',
     waProfileLang: 'استخدام لغة المريض المفضلة لرمز التحقق (يجب اعتماد نسخة تلك اللغة)',
     waNotifyTemplate: 'قالب تحديث الحالة (اختياري)', waNotifyLang: 'لغة قالب الحالة',
-    waNotifyHint: 'تحتاج تحديثات الحالة إلى قالب UTILITY خاص بالو دوك بمتغيرين في النص ({{1}} العنوان، {{2}} النص). أبقِ نصًا ثابتًا واضحًا حول المتغيرات — النص المكوّن من متغيرات فقط يُصنّف كـ MARKETING. اتركه فارغًا لاستخدام واتساب لرمز التحقق فقط.',
+    waNotifyHint: 'تحتاج تحديثات الحالة إلى قالب UTILITY خاص بألو دكتور بمتغيرين في النص ({{1}} العنوان، {{2}} النص). أبقِ نصًا ثابتًا واضحًا حول المتغيرات — النص المكوّن من متغيرات فقط يُصنّف كـ MARKETING. اتركه فارغًا لاستخدام واتساب لرمز التحقق فقط.',
     waCost: 'تُحسب رسوم رسائل التحقق لكل رسالة مُسلّمة. فعّل الخيار فقط بعد اعتماد القالب من Meta.',
     waMockHint: 'مفتاح الوضع التجريبي المحلي مفعّل (ENABLE_MOCK_WHATSAPP). لا يصل شيء إلى Meta؛ اضبطه على false للإرسال الحقيقي.',
     waTest: 'إرسال رمز تجريبي', waTestHint: 'يستخدم الإعدادات المحفوظة — احفظ التغييرات أولًا.',
     waTestOk: 'قبلت Meta الرسالة التجريبية — تحقق من الهاتف.',
     waTestMock: 'الوضع التجريبي: لم يتم إرسال أي رسالة.',
     waTemplates: 'القوالب المعتمدة على هذا الحساب', waLoadTemplates: 'تحميل القوالب',
-    waCategoryPolicy: 'سياسة التكلفة: يرسل الو دوك قوالب AUTHENTICATION (رمز التحقق) وUTILITY (الحالة) فقط. يُحظر MARKETING عند الحفظ وعند الإرسال.',
-    waMarketingFound: 'قوالب MARKETING على هذا الحساب — محظورة على الو دوك',
+    waCategoryPolicy: 'سياسة التكلفة: يرسل ألو دكتور قوالب AUTHENTICATION (رمز التحقق) وUTILITY (الحالة) فقط. يُحظر MARKETING عند الحفظ وعند الإرسال.',
+    waMarketingFound: 'قوالب MARKETING على هذا الحساب — محظورة على ألو دكتور',
     waRiskFound: 'نصوص من متغيرات فقط — قد تعيد Meta تصنيفها إلى MARKETING',
     waLang: 'اللغة', waVars: 'متغيرات النص',
     waMode_disabled: 'معطّل', waMode_not_configured: 'مفعّل — بيانات ناقصة',
@@ -346,42 +804,42 @@ const DICT = {
     publishReport: 'إصدار التقرير النهائي للمريض', reportPublished: 'تم إصدار التقرير النهائي',
     intlQueue: 'قائمة طلبات الرأي الطبي الدولي', dispatchSpecialist: 'إسناد الطلب لاستشاري دولي',
     hospitalsAdmin: 'المستشفيات والعيادات', provisionHospital: 'إضافة مستشفى شريك', addHospitalAdmin: 'إضافة مسؤول مستشفى',
-    addStaffMember: 'إضافة موظف للمستشفى', hospitalName: 'اسم المستشفى', shortName: 'الرمز المختصر',
+    addStaffMember: 'إضافة موظف للمستشفى', hospitalName: 'اسم المستشفى', shortName: 'الرمز المختصر', city: 'المدينة',
     kioskPin: 'رمز الكشك', roleDoctor: 'طبيب', roleReception: 'استقبال',
     roleLab: 'فني مختبر', rolePharmacy: 'صيدلي', roleHospitalAdmin: 'مسؤول مستشفى',
-    hospitalClinic: 'عيادة المستشفى', continueBtn: 'متابعة ←', signInWithOtp: '💬 الدخول برمز التحقق',
-    signingInAs: 'تسجيل الدخول بـ:', changePhone: 'تغيير الرقم', forgotViaOtp: '🔑 نسيت كلمة المرور؟ إعادة التعيين عبر OTP',
+    hospitalClinic: 'عيادة المستشفى', continueBtn: 'متابعة', signInWithOtp: '💬 الدخول برمز التحقق',
+    signingInAs: 'تسجيل الدخول بـ:', changePhone: 'تغيير الرقم', forgotViaOtp: '🔑 نسيت كلمة المرور؟ إعادة التعيين عبر رمز التحقق',
     verifyWhatsappOtp: 'التحقق من رمز واتساب', resendOtp: 'إعادة إرسال الرمز', verifyAndContinue: 'تحقق ومتابعة',
     hospitalLoginTitle: 'تسجيل دخول المستشفى والعيادة',
     hospitalLoginDesc: 'يدخل مسؤولو المستشفى وموظفو الاستقبال والطاقم بكلمة المرور أو برمز واتساب.',
     setPasswordHeading: '🔐 تعيين كلمة مرور لحسابك', resetPasswordHeading: '🔐 إعادة تعيين كلمة مرور حسابك',
-    savePasswordEnter: 'حفظ كلمة المرور والدخول', skipNow: 'تخطي الآن ←', doneLabel: '✓ تم',
-    nurseEnquiryTitle: '📞 استفسار التمريض — متابعة سريعة', pendingNurseCall: 'بانتظار اتصال الممرضة', followUpDone: '✓ تمت المتابعة',
-    nurseDeskTitle: '🩺 مكتب ممرضة ألو — إدارة مسار الرعاية الموحد',
-    nursePrepTitle: '🛡️ تجهيز التمريض: إخفاء الهوية، الترجمة و٣ أسئلة سريرية',
+    savePasswordEnter: 'حفظ كلمة المرور والدخول', skipNow: 'تخطي الآن', doneLabel: '✓ تم',
+    nurseEnquiryTitle: '📞 استفسار التمريض — متابعة سريعة', pendingNurseCall: 'بانتظار اتصال التمريض', followUpDone: '✓ تمت المتابعة',
+    nurseDeskTitle: '🩺 مكتب ممرض ألو — إدارة مسار الرعاية الموحد',
+    nursePrepTitle: '🛡️ تجهيز التمريض: إخفاء الهوية، الترجمة و3 أسئلة سريرية',
     readyForConsultant: '✓ جاهز للاستشاري', actionRequired: 'يتطلب إجراء',
-    deidSectionTitle: '١. تنزيل ملفات المريض ورفع الملفات بعد إخفاء الهوية',
+    deidSectionTitle: '1. تنزيل ملفات المريض ورفع الملفات بعد إخفاء الهوية',
     deidSectionDesc: 'قم بتنزيل مستندات المريض الأصلية وإخفاء جميع البيانات الشخصية (الاسم، الهوية/الإقامة، الهاتف، رقم الملف) ثم إعادة رفعها أدناه. يتم إرسال الملفات منزوعة الهوية فقط للاستشاري الدولي.',
-    uploadDeidBtn: '⬆ رفع مستند منزوع الهوية', uploadingText: 'جارٍ الرفع...',
+    uploadDeidBtn: '⬆ رفع مستند منزوع الهوية', uploadingText: 'جارٍ الرفع…',
     privacyConsentTitle: '⚠️ إقرار خصوصية الرعاية الصحية السعودية (PDPL / MOH)',
     privacyConsentQuestion: 'هل قمت بإخفاء جميع البيانات الشخصية للمريض (الاسم الكامل، الهوية، رقم الجوال، رقم الملف الطبي) من المستندات المرفوعة وفق النظام السعودي؟',
     privacyConsentAck: 'نعم، أؤكد وأوافق',
-    bilingualTransTitle: '٢. العرض ثنائي اللغة والترجمة الإنجليزية (تُرسل للاستشاري)',
+    bilingualTransTitle: '2. العرض ثنائي اللغة والترجمة الإنجليزية (تُرسل للاستشاري)',
     patientReasonOrig: 'طلب المريض الأصلي (عربي / إنجليزي):',
     englishClinicalSummary: 'الملخص السريري بالإنجليزية للاستشاري الدولي:',
     additionalEnglishHistory: 'التاريخ المرضي الإضافي بالإنجليزية (اختياري):',
-    compulsoryQuestionsTitle: '٣. الأسئلة السريرية الإلزامية للاستشاري (جميعها مطلوبة) *',
+    compulsoryQuestionsTitle: '3. الأسئلة السريرية الإلزامية للاستشاري (جميعها مطلوبة) *',
     compulsoryQuestionsDesc: 'يجب على الاستشاري الدولي الإجابة عن جميع الأسئلة الثلاثة قبل إرسال رأيه الطبي.',
     questionLabel: 'السؤال',
     saudiComplianceCheck: 'الامتثال للنظام السعودي (PDPL / MOH): أؤكد أن جميع البيانات الشخصية للمريض قد تم إخفاؤها من المستندات قبل إرسالها للاستشاري الدولي. *',
     completeNursePrep: '✓ إكمال تجهيز التمريض', caseStatusLabel: 'حالة الطلب:',
     docsNeededPlaceholder: 'ما المستندات المطلوبة؟',
-    approveMoveAssignment: '✓ اعتماد المستندات والانتقال للإسناد ←',
+    approveMoveAssignment: '✓ اعتماد المستندات والانتقال للإسناد',
     assignDoctorOption: 'إسناد طبيب — استشاري مرخص من الهيئة',
-    stream1Title: '🌍 المسار ١: رأي طبي ثانٍ مكتوب', stream2Title: '📅 المسار ٢: جدولة استشارة مرئية ورابط الاستشاري',
-    stream3Title: '🏥 المسار ٣: التحويل لعيادة مستشفى شريك في السعودية',
+    stream1Title: '🌍 المسار 1: رأي طبي ثانٍ مكتوب', stream2Title: '📅 المسار 2: جدولة استشارة مرئية ورابط الاستشاري',
+    stream3Title: '🏥 المسار 3: التحويل لعيادة مستشفى شريك في السعودية',
     sendMagicLink: '🔗 إرسال الرابط السحري', confirmSlotSendLink: '🔗 تأكيد الموعد وإرسال الرابط', confirmConsultSlot: 'تأكيد موعد الاستشارة',
-    enterManually: 'إدخال يدوي', consultantList: '← قائمة الاستشاريين',
+    enterManually: 'إدخال يدوي', consultantList: 'قائمة الاستشاريين',
     freshCase: 'حالة جديدة', additionalReports: 'تقارير إضافية', secondReview: 'مراجعة ثانية', followUpReview: 'مراجعة متابعة',
     finalReportPreviewTitle: 'معاينة التقرير الطبي النهائي', readyForRelease: 'الحالة: جاهز للإصدار',
     arabicFinalReportLabel: 'التقرير الطبي النهائي بالعربية للمريض (مطلوب *)',
@@ -391,22 +849,1052 @@ const DICT = {
     hospitalStaffMembers: 'أعضاء طاقم المستشفى', phoneE164: 'رقم الجوال (E.164)',
     activeLabel: 'نشط', inactiveLabel: 'غير نشط', activateBtn: 'تفعيل', deactivateBtn: 'تعطيل', currentUserLabel: 'المستخدم الحالي',
     doctorSlotTemplates: 'قوالب مواعيد الأطباء', weekdaysCol: 'أيام الأسبوع', timesCol: 'الأوقات', durationCol: 'المدة', activeCol: 'نشط',
-    nurseWorkflowQueues: 'قوائم سير عمل ممرضة ألو',
-    generateMagicLinkSendWa: 'إنشاء الرابط السحري وإرسال واتساب'
+    nurseWorkflowQueues: 'قوائم سير عمل ممرض ألو',
+    generateMagicLinkSendWa: 'إنشاء الرابط السحري وإرسال واتساب',
+
+    // Shared UI & Navigation
+    toggleMenu: 'تبديل القائمة',
+    showPassword: 'إظهار كلمة المرور',
+    hidePassword: 'إخفاء كلمة المرور',
+    slaHeader: 'مستوى الخدمة',
+    minUnit: 'دقيقة',
+    daysUnit: 'أيام',
+    yes: 'نعم',
+    no: 'لا',
+    optional: 'اختياري',
+    somethingWentWrong: 'حدث خطأ ما',
+
+    // Auth & Login Additions
+    enterPasswordError: 'يرجى إدخال كلمة المرور',
+    passwordMin6Error: 'يجب أن تكون كلمة المرور 6 أحرف على الأقل',
+    passwordsMismatchError: 'كلمتا المرور غير متطابقتين',
+    enterEmailError: 'يرجى إدخال البريد الإلكتروني.',
+    emailNotVerifiedError: 'البريد الإلكتروني غير مفعّل. يرجى تفعيل حسابك عبر رابط الدعوة المرسل إلى بريدك.',
+    hospPhonePlaceholder: '05XXXXXXXX أو +9665XXXXXXXX',
+    patientPhonePlaceholder: '+9665XXXXXXXX أو +91XXXXXXXXXX',
+    enterPasswordPlaceholder: 'أدخل كلمة المرور',
+    otpSentToWhatsapp: 'تم إرسال رمز التحقق إلى {phone} عبر واتساب.',
+    sixDigitCodePlaceholder: 'رمز من 6 أرقام',
+    resetPasswordDesc: 'أدخل كلمة المرور الجديدة أدناه. سيتم استبدال كلمة المرور القديمة فورًا.',
+    setPasswordDesc: 'عيّن كلمة مرور الآن لتسجيل الدخول مباشرة في المرة القادمة دون انتظار رمز واتساب!',
+    newPasswordMin6: 'كلمة المرور الجديدة (6 أحرف على الأقل)',
+    enterNewPassword: 'أدخل كلمة المرور الجديدة',
+    confirmNewPassword: 'تأكيد كلمة المرور الجديدة',
+    resetPasswordSignIn: 'إعادة تعيين كلمة المرور والدخول',
+    skipSignIn: 'تخطي وتسجيل الدخول',
+    forgotPasswordDesc: 'أدخل بريدك الإلكتروني المسجل كموظف. سنرسل لك رابطًا آمنًا لإعادة تعيين كلمة المرور.',
+    noActivationToken: 'لم يتم توفير رمز التفعيل. يرجى الضغط على رابط التفعيل في رسالة الدعوة.',
+    noResetToken: 'لم يتم توفير رمز إعادة التعيين. يرجى استخدام رابط إعادة تعيين كلمة المرور من بريدك الإلكتروني.',
+    passwordComplexityError: 'يرجى التأكد من استيفاء كلمة المرور لجميع المتطلبات وتطابقها مع التأكيد.',
+    validatingToken: 'جارٍ التحقق من الرمز…',
+    invalidActivationLink: 'رابط التفعيل غير صالح أو منتهي الصلاحية أو تم استخدامه مسبقًا. يرجى التواصل مع المشرف العام لإرسال دعوة جديدة.',
+    invalidResetLink: 'رابط إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية. يرجى طلب رابط جديد من صفحة تسجيل الدخول.',
+    enterStrongPassword: 'أدخل كلمة مرور قوية',
+    reenterPasswordConfirm: 'أعد إدخال كلمة المرور للتأكيد',
+    passwordReqTitle: 'متطلبات كلمة المرور:',
+    reqMin10: '10 أحرف على الأقل',
+    reqUpper: 'حرف إنجليزي كبير واحد على الأقل (A-Z)',
+    reqNumber: 'رقم واحد على الأقل (0-9)',
+    reqSpecial: 'رمز خاص واحد على الأقل (!@#$%^&*...)',
+    reqMatch: 'تطابق كلمتي المرور',
+    activating: 'جارٍ التفعيل…',
+    updating: 'جارٍ التحديث…',
+    passwordResetSuccess: 'تمت إعادة تعيين كلمة المرور بنجاح! جارٍ التحويل لتسجيل الدخول…',
+
+    // Hospital Reception Portal
+    fastCheckIn: 'تسجيل وصول المريض السريع',
+    enterCodePlaceholder: 'أدخل الرمز المكون من 6 خانات (مثال: ABC789)',
+    checkedInOk: 'تم تسجيل الوصول',
+    patientCheckedInMsg: 'تم تسجيل وصول المريض! رقم الانتظار: {queue}',
+    newWalkInPatient: 'مريض جديد (بدون موعد مسبق)',
+    registerWalkInPatient: 'تسجيل مريض جديد',
+    mrnLabel: 'رقم الملف الطبي (MRN)',
+    phoneWithCode: 'رقم الجوال (+966...)',
+    registerCreateCase: 'تسجيل المريض وإنشاء حالة عيادة',
+    patientRegisteredMsg: 'تم تسجيل المريض: {name} ({mrn})',
+    liveQueueBoard: 'لوحة الانتظار المباشرة لليوم',
+    searchReceptionPlaceholder: '🔍 ابحث باسم المريض، رقم الملف، رقم الدور أو الرمز...',
+    queueScheduled: 'مجدول',
+    queueArrivedWaiting: 'حضر / بالانتظار',
+    queueInClinic: 'داخل العيادة',
+    queueDoneCompleted: 'مكتمل',
+    noTime: 'بدون وقت',
+    codeLabel: 'الرمز',
+    checkInAction: 'تسجيل الوصول',
+    withDoctorLabel: 'مع',
+    viewHistory: 'عرض السجل',
+    pdfLabel: 'PDF',
+    clinicCaseHistory: 'سجل حالات العيادة (المباشرة والمحولة)',
+    caseNumber: 'رقم الحالة',
+    queueCodeCol: 'الدور / الرمز',
+    patientMrnCol: 'المريض (رقم الملف)',
+    sourceCol: 'المصدر',
+    walkIn: 'حضور مباشر',
+    viewDetails: 'عرض التفاصيل',
+    noClinicCases: 'لا توجد حالات عيادة.',
+    caseHistoryTitle: 'سجل الحالة',
+    mrnShort: 'رقم الملف',
+    doctorNotesDiagnosis: 'ملاحظات استشارة الطبيب والتشخيص',
+    noNotesRecorded: 'لم تُسجّل ملاحظات استشارة بعد.',
+    labTestsResultsCount: 'الفحوصات المخبرية والنتائج',
+    noLabTestsOrdered: 'لم تُطلب فحوصات مخبرية.',
+    specimenCol: 'العينة',
+    testCol: 'الفحص',
+    resultCol: 'النتيجة',
+    pendingLabel: 'قيد الانتظار',
+    prescribedMedsDispensing: 'الأدوية الموصوفة وحالة الصرف',
+    noMedsPrescribed: 'لم تُوصف أدوية.',
+    drugCol: 'الدواء',
+    dosageDurationCol: 'الجرعة / المدة',
+    dispenseStatusCol: 'حالة الصرف',
+    downloadVisitSummaryPdf: '📄 تنزيل ملخص الزيارة (PDF)',
+
+    // Hospital Doctor Consultation Portal
+    waitingPatientQueue: 'قائمة انتظار المرضى',
+    searchDoctorPlaceholder: '🔍 ابحث باسم المريض، رقم الملف أو رقم الدور...',
+    noPatientsWaiting: 'لا يوجد مرضى في الانتظار حاليًا.',
+    queueCol: 'رقم الدور',
+    patientNameCol: 'اسم المريض',
+    openCase: 'فتح الحالة',
+    callIntoClinic: 'استدعاء إلى العيادة',
+    consultingHeading: 'استشارة المريض',
+    backToQueue: 'العودة إلى قائمة الانتظار',
+    caseLabel: 'الحالة',
+    complaintLabel: 'الشكوى',
+    clinicalNotesPlaceholder: 'دوّن الفحص السريري والعلامات الحيوية والتشخيص وخطة الرعاية...',
+    completeConsultSave: 'إتمام الاستشارة والحفظ',
+    consultSavedMsg: 'تم حفظ الاستشارة (الحالة: {status}).',
+    reqGlobalSecondOpinionBtn: '🌐 طلب رأي طبي عالمي ثانٍ',
+    orderedLabTests: 'الفحوصات المخبرية المطلوبة',
+    prescribedMeds: 'الأدوية الموصوفة',
+    orderLabTestTitle: 'طلب فحص مخبري',
+    selectTestCatalogue: 'اختر الفحص من دليل المختبر',
+    chooseCatalogueItem: '-- اختر فحصًا من الدليل --',
+    placeLabOrder: 'إرسال طلب الفحص',
+    orderedOk: 'تم الطلب',
+    labOrderedMsg: 'تم طلب الفحص المخبري. رقم العينة: {specimen}',
+    prescribeMedTitle: 'كتابة وصفة دوائية',
+    drugNamePlaceholder: 'مثال: Atorvastatin 20mg',
+    dosagePlaceholder: 'مثال: 20mg',
+    durationDaysLabel: 'المدة (بالأيام)',
+    sendToPharmacy: 'إرسال إلى الصيدلية',
+    prescribedMsg: 'تم وصف الدواء: {drug}',
+    reqIntlOpinionModalTitle: 'طلب رأي طبي دولي ثانٍ',
+    reqIntlOpinionModalDesc: 'تحويل هذه الحالة إلى مكتب ممرض ألو لعرضها على استشاري دولي معتمد.',
+    reqGlobalSpecialty: 'التخصص الدولي المطلوب',
+    reqGlobalSpecialtyPlaceholder: 'مثال: جراحة القلب والصدر',
+    specificClinicalQuestion: 'السؤال السريري المحدد للاستشاري الدولي',
+    specificClinicalQuestionPlaceholder: 'صُغ السؤال السريري الدقيق أو نقطة الخلاف في خطة العلاج...',
+    consentingPersonName: 'الاسم الكامل للموافق',
+    consentingPersonPlaceholder: 'اسم المريض أو ولي الأمر القانوني',
+    patientExplicitConsentPrefix: 'تم التحقق من موافقة المريض الصريحة:',
+    patientExplicitConsentText: 'يفوّض المريض مشاركة سجلاته الطبية منزوعة الهوية مع الاستشاريين الدوليين.',
+    submitOpinionRequest: 'إرسال طلب الرأي الطبي',
+    intlOpinionRequestedMsg: 'تم إرسال طلب الرأي الطبي العالمي وإحالته إلى مكتب ممرض ألو.',
+
+    // Hospital Laboratory Portal
+    labOrderQueue: 'قائمة طلبات مختبر المستشفى',
+    noLabTestsPending: 'لا توجد فحوصات مخبرية معلقة حاليًا.',
+    testNameCol: 'اسم الفحص',
+    priorityCol: 'الأولوية',
+    resultsCol: 'النتائج',
+    abnormalBadge: 'غير طبيعية',
+    criticalBadge: 'حالة حرجة',
+    enterResult: 'إدخال النتيجة',
+    tubeLabelBtn: '🏷️ ملصق العينة',
+    enterAmendResultTitle: 'إدخال / تعديل النتيجة',
+    resultDataLabel: 'بيانات النتيجة (JSON أو نص)',
+    resultDataPlaceholder: 'مثال: {"cholesterol_total": 240, "unit": "mg/dL", "flag": "HIGH"}',
+    amendmentReasonLabel: 'سبب التعديل (سجل التدقيق)',
+    amendmentReasonPlaceholder: 'اذكر سبب تعديل النتيجة',
+    saveVerifyResult: 'حفظ واعتماد النتيجة',
+    verifiedOk: 'تم الاعتماد',
+    labResultsSubmittedMsg: 'تم حفظ واعتماد نتائج المختبر بنجاح.',
+    labCatalogueTitle: 'دليل الفحوصات المخبرية',
+    labCatalogueDesc: 'أضف الفحوصات المخبرية المتوفرة في هذا المستشفى ليتمكن الأطباء من طلبها أثناء الاستشارة.',
+    categoryCol: 'التصنيف',
+    testNameReq: 'اسم الفحص *',
+    testNamePlaceholder: 'مثال: صورة الدم الكاملة (CBC)',
+    categoryReq: 'التصنيف *',
+    categoryPlaceholder: 'مثال: أمراض الدم، الكيمياء الحيوية',
+    specimenTypeReq: 'نوع العينة *',
+    descriptionOptional: 'الوصف (اختياري)',
+    descriptionPlaceholder: 'يتطلب صيامًا، إلخ.',
+    addLabTestBtn: '+ إضافة فحص مخبري',
+    labTestAddedMsg: 'تمت إضافة الفحص المخبري "{name}" إلى دليل المستشفى.',
+    specBlood: 'دم',
+    specUrine: 'بول',
+    specSwab: 'مسحة',
+    specStool: 'براز',
+    specImaging: 'أشعة / تصوير طبي',
+    specOther: 'أخرى',
+    tubeLabelTitle: 'ملصق أنبوب العينة',
+    tubeLabelSubtitle: 'معاينة ملصق حراري قياسي 50مم × 25مم',
+    printLabel: 'طباعة الملصق',
+
+    // Hospital Pharmacy Portal
+    pharmacyDeskTitle: 'مكتب صرف أدوية صيدلية المستشفى',
+    noRxPending: 'لا توجد وصفات طبية معلقة في قائمة الانتظار.',
+    prescriptionCol: 'الوصفة الطبية',
+    dosageInstructionsCol: 'الجرعة / التعليمات',
+    dispensedOk: 'تم الصرف',
+    rxDispensedMsg: 'تم صرف الوصفة الطبية.',
+    forDaysText: 'لمدة {days} أيام',
+
+    // Hospital Admin Portal Additions
+    staffCreatedMsg: 'تم إنشاء حساب الموظف {name} ({role}) بنجاح!',
+    staffStatusToggledMsg: 'حالة الموظف {name} الآن: {status}.',
+    staffNamePlaceholder: 'مثال: د. خالد المنصور',
+    staffRoleLabel: 'الدور الوظيفي للموظف',
+    clinicalSpecialtyLabel: 'التخصص السريري',
+    whatsappMobileLabel: 'رقم واتساب (+رمز الدولة...)',
+    preferredLanguageLabel: 'اللغة المفضلة',
+
+    // Nurse Desk & CaseOps Additions
+    patientQuestionHeader: 'استفسار / سؤال المريض:',
+    nurseFollowUpNote: 'ملاحظة متابعة التمريض (اختياري)',
+    nurseFollowUpPlaceholder: 'مثال: تم الاتصال بالمريض وتوجيهه لحجز استشارة',
+    markCompleteFollowUp: '✓ تحديد كمكتمل (تمت المتابعة)',
+    completedOk: 'مكتمل',
+    nurseEnquiryClosed: '✓ تم إغلاق استفسار التمريض هذا.',
+    deidTag: '[منزوع الهوية]',
+    removedOk: 'تمت الإزالة',
+    confirmRemoveDoc: 'هل تريد إزالة "{name}"؟',
+    uploadedOk: 'تم الرفع',
+    translateComplaintPlaceholder: 'ترجم أو صُغ شكوى المريض بالإنجليزية بوضوح للاستشاري الدولي...',
+    translatedHistoryPlaceholder: 'الأعراض والتاريخ المرضي والأدوية مترجمة بالإنجليزية...',
+    compulsoryQuestionPlaceholder: 'أدخل السؤال السريري الإلزامي رقم {n} بالإنجليزية...',
+    nurseReviewCompletedOk: 'تم إكمال مراجعة التمريض!',
+    initialReviewGuide: 'راجع المستندات الأولية والتاريخ السريري. اضغط «{action}» للانتقال إلى مرحلة الإسناد، أو اطلب مستندات إضافية.',
+    readyAssignmentGuide: 'أسند الحالة إلى طبيب أو مختص أدناه، أو قم بتحويلها مباشرة إلى عيادة مستشفى شريك في السعودية.',
+    specialistAssignedGuide: 'تم تعيين الطبيب. نسّق موعد الاستشارة وتابع المراجعة الطبية أو أصدر التقرير النهائي.',
+    paymentVerifiedOk: 'تم تأكيد الدفع',
+    confirmPaymentSendLink: 'تأكيد الدفع وإرسال الرابط',
+    requestedOk: 'تم الطلب',
+    movedOk: 'تم النقل',
+    assignedOk: 'تم الإسناد',
+    appointmentDateTime: 'تاريخ ووقت الموعد',
+    meetUrlLabel: 'رابط غرفة Google Meet (الصق رابطًا صالحًا)',
+    selectIntlConsultantLabel: 'اختر الاستشاري الدولي',
+    caseSpecialtyLabel: 'تخصص الحالة',
+    selectIntlConsultantOption: '— اختر الاستشاري الدولي —',
+    noPhoneLabel: 'بدون رقم جوال',
+    chooseConsultantList: 'الاختيار من قائمة الاستشاريين',
+    intlSpecialistName: 'اسم الاستشاري الدولي',
+    intlSpecialistWhatsapp: 'رقم واتساب الاستشاري الدولي',
+    unlockMagicLinkWarning: '⚠ يرجى إكمال الأسئلة الثلاثة الإلزامية وتحديد مربع إقرار الخصوصية السعودي أعلاه قبل إرسال الرابط السحري.',
+    scheduledLinkReadyOk: 'تمت الجدولة وتجهيز الرابط',
+    pasteMeetLinkPlaceholder: 'الصق رابط Google Meet الصالح (https://meet.google.com/...)',
+    meetLinkUpdatedOk: 'تم تحديث رابط الاجتماع',
+    magicLinkSentOk: 'تم إرسال الرابط السحري',
+    referredToLabel: 'تم التحويل إلى:',
+    appointmentLabel: 'الموعد:',
+    checkinCodeLabel: 'رمز تسجيل الوصول:',
+    activeMagicLinkTitle: 'الرابط السحري النشط للاستشاري الدولي',
+    directSecureUrl: 'الرابط المباشر الآمن (بدون تسجيل دخول أو كلمة مرور):',
+    copyLinkBtn: '📋 نسخ الرابط',
+    copiedMagicLinkAlert: 'تم نسخ الرابط السحري إلى الحافظة!',
+    openSpecialistReview: '↗ فتح صفحة مراجعة الاستشاري',
+    showOpenMagicLink: '🔗 عرض / فتح الرابط السحري للاستشاري',
+    reissueNewLink: '🔄 إصدار رابط جديد',
+    linkReadyOk: 'الرابط جاهز',
+    newLinkReadyOk: 'الرابط الجديد جاهز',
+    revokedOk: 'تم الإبطال',
+    cancelledOk: 'تم الإلغاء',
+    reportReadyGuide: 'أرسل الاستشاري الدولي نتائجه السريرية. يرجى مراجعة التقرير أدناه قبل إصداره للمريض.',
+    noReportText: 'لا يتوفر نص للتقرير',
+    arabicTransRequiredWarning: '⚠ الترجمة العربية إلزامية قبل إصدار التقرير النهائي للمريض.',
+    releasedToPatientOk: 'تم الإصدار للمريض',
+    reportReleasedFallback: 'تم إصدار التقرير للمريض',
+    waitingSpecialistReport: 'لم يرسل الاستشاري التقرير بعد. سيظهر هنا فور إرسال الرأي الطبي.',
+    targetSaudiHospital: 'المستشفى السعودي المستهدف',
+    chooseHospitalOption: '-- اختر المستشفى --',
+    appointmentDate: 'تاريخ الموعد',
+    appointmentTimeOnly: 'وقت الموعد',
+    referralNote: 'ملاحظة التحويل',
+    triageReferralNotePlaceholder: 'ملاحظة الفرز والتحويل',
+    bookSlotGenerateCode: 'حجز الموعد وإنشاء رمز تسجيل الوصول',
+
+    // Doctor Panel (CaseOps)
+    nurseTriageVitals: '🩺 العلامات الحيوية (فرز التمريض):',
+    triageObservations: 'ملاحظات الفرز التمريضي:',
+    liveVideoRoom: '🔴 غرفة الاستشارة المرئية المباشرة:',
+    activeSession: 'جلسة نشطة',
+    liveTripartiteWith: '🌐 جلسة ثلاثية مباشرة مع الاستشاري الدولي:',
+    directTeleconsult: 'استشارة مرئية مباشرة مع المريض',
+    joinVideoCallMeet: '🎥 الانضمام لمكالمة الفيديو (Google Meet)',
+    startMedicalReview: 'بدء المراجعة الطبية',
+    startedOk: 'تم البدء',
+    submittedOk: 'تم الإرسال',
+    addedOk: 'تمت الإضافة',
+    opinionSubmittedToNurseMsg: 'تم إرسال الرأي الطبي إلى ممرض ألو للإصدار النهائي',
+
+    // IntlOpinionsQueue
+    intlQueueDesc: 'طلبات الرأي الطبي الثاني المحولة من المستشفيات الشريكة في السعودية',
+    activeOpinionRequests: 'طلبات الآراء الطبية النشطة',
+    hospitalCol: 'المستشفى',
+    clinicalQuestionCol: 'السؤال السريري',
+    slaDueCol: 'موعد الاستحقاق',
+    pendingReviewLabel: 'بانتظار المراجعة',
+    selectFromDirectory: 'اختر من دليل الاستشاريين',
+    customSpecialistOption: '-- أو أدخل بيانات استشاري مخصص أدناه --',
+    specialistFullName: 'الاسم الكامل للاستشاري',
+    specialistWhatsappPhone: 'رقم واتساب الاستشاري (+رمز الدولة...)',
+    dispatchedToMsg: 'تم الإرسال إلى د. {name}! رابط المراجعة: {url}',
+
+    // Super Admin Console
+    fullNameRequiredErr: 'الاسم الكامل مطلوب.',
+    emailInviteRequiredErr: 'البريد الإلكتروني مطلوب. سيتم إرسال دعوة لتفعيل الحساب.',
+    inviteSentMsg: 'تم إرسال بريد الدعوة إلى {email}. يمكن للموظف الآن تفعيل حسابه.',
+    inviteResentMsg: 'تمت إعادة إرسال بريد التفعيل إلى {email}.',
+    confirmDeleteStaff: 'هل أنت متأكد من الحذف النهائي للموظف «{name}» ({email})؟\n\nسيتم إزالة ملفه من قاعدة البيانات ولا يمكن التراجع عن هذا الإجراء.',
+    staffDeletedMsg: 'تم حذف الموظف نهائيًا.',
+    confirmDeleteDrug: 'هل أنت متأكد من الحذف النهائي للدواء «{name}» من قائمة الأدوية؟ لا يمكن التراجع عن هذا الإجراء.',
+    drugDeletedMsg: 'تم حذف الدواء نهائيًا.',
+    serviceAddedMsg: 'تمت إضافة الخدمة.',
+    confirmDeleteService: 'هل تريد حذف الخدمة «{name}» ({code})؟',
+    serviceDeletedMsg: 'تم حذف الخدمة.',
+    codeCol: 'الرمز',
+    catalogCol: 'الدليل',
+    addNewService: 'إضافة خدمة جديدة',
+    serviceCodeReq: 'رمز الخدمة *',
+    serviceNameEnReq: 'اسم الخدمة (إنجليزي) *',
+    serviceNameArLabel: 'اسم الخدمة (عربي)',
+    inactiveOffOption: 'غير نشطة (معطّل)',
+    activeOnOption: 'نشطة (مفعّل)',
+    addServiceBtn: '+ إضافة خدمة',
+    hospitalProvisionedMsg: 'تمت إضافة المستشفى بنجاح!',
+    confirmDeleteHospital: 'هل أنت متأكد من الحذف النهائي للمستشفى «{name}» ({shortName})؟',
+    hospitalDeletedMsg: 'تم حذف المستشفى «{name}».',
+    hospitalAdminCreatedMsg: 'تم إنشاء حساب مسؤول المستشفى! يمكنه الآن الدخول عبر رمز واتساب.',
+    noAdminAssigned: 'لم يُعيّن مسؤول',
+    hospitalLabel: 'المستشفى',
+    phoneWhatsappMobile: 'رقم الجوال (واتساب)',
+    specialtyCreatedMsg: 'تم إنشاء التخصص الطبي بنجاح!',
+    consultantRequiredErr: 'اسم الاستشاري ورقم الجوال مطلوبان.',
+    consultantAddedMsg: 'تمت إضافة {name} ({specialty}) إلى قائمة الاستشاريين الدوليين.',
+    confirmRemoveConsultant: 'هل تريد إزالة «{name}» ({phone}) من قائمة الاستشاريين الدوليين؟',
+    consultantRemovedMsg: 'تمت إزالة {name}.',
+    intlConsultantsDesc: 'أضف الاستشاريين الدوليين مع تخصصاتهم هنا. سيظهرون للممرضين حسب التخصص المطابق عند إرسال الرابط السحري.',
+    whatsappMobileCol: 'واتساب / الجوال',
+    noConsultantsYet: 'لم تتم إضافة استشاريين دوليين بعد.',
+    addIntlConsultant: 'إضافة استشاري دولي',
+    consultantNameReq: 'اسم الاستشاري *',
+    mobileWhatsappReq: 'رقم الجوال / واتساب *',
+    addIntlConsultantBtn: '+ إضافة استشاري دولي',
+    confirmDeleteCase: 'هل تريد الحذف النهائي للحالة «{caseNumber}» ({patientName})؟\n\nسيتم حذف جميع سجلات الحالة والمستندات والمراجعات والوصفات والتحاليل ولا يمكن التراجع عن ذلك.',
+    caseDeletedMsg: 'تم حذف الحالة {caseNumber}.',
+    confirmBulkDeleteCases: 'هل تريد الحذف النهائي لـ {count} حالة محددة وجميع السجلات المرتبطة بها؟',
+    selectedCasesDeletedMsg: 'تم حذف الحالات المحددة.',
+    confirmDeleteAllCases: 'تحذير: هل تريد الحذف النهائي لجميع الحالات ({count}) وكافة المستندات والتحاليل والوصفات والمراجعات المرتبطة بها؟',
+    allCasesDeletedMsg: 'تم حذف جميع الحالات.',
+    searchCasesPlaceholder: 'ابحث برقم الحالة، المريض، الجوال، الحالة...',
+    deleteSelected: 'حذف المحدد',
+    deleteAll: 'حذف الكل',
+    allDeletedOk: 'تم حذف الكل',
+    deletedOk: 'تم الحذف',
+    loadingCases: 'جارٍ تحميل الحالات…',
+    sourceClinicCol: 'المصدر / العيادة',
+    serviceSpecialtyCol: 'الخدمة / التخصص',
+    connectedDataCol: 'البيانات المرتبطة',
+    noCasesFound: 'لم يتم العثور على حالات.',
+    confirmDeletePatient: 'هل تريد الحذف النهائي للمريض «{name}» ({phone}) وجميع حالاته المرتبطة ({count})؟\n\nلا يمكن التراجع عن هذا الإجراء.',
+    patientDeletedMsg: 'تم حذف المريض «{name}».',
+    confirmBulkDeletePatients: 'هل تريد الحذف النهائي لـ {count} مريض محدد وجميع حالاتهم المرتبطة؟',
+    selectedPatientsDeletedMsg: 'تم حذف المرضى المحددين.',
+    confirmDeleteAllPatients: 'تحذير: هل تريد الحذف النهائي لجميع المرضى ({count}) وكافة حالاتهم وسجلاتهم المرتبطة؟',
+    allPatientsDeletedMsg: 'تم حذف جميع المرضى.',
+    allPatientsHeading: 'جميع المرضى',
+    searchPatientsPlaceholder: 'ابحث بالاسم، الجوال، رقم الملف، الهوية، المستشفى...',
+    loadingPatients: 'جارٍ تحميل بيانات المرضى…',
+    phoneEmailCol: 'الجوال / البريد الإلكتروني',
+    mrnNationalIdCol: 'رقم الملف / الهوية الوطنية',
+    genderDobCol: 'الجنس / تاريخ الميلاد',
+    sourceHospitalCol: 'المصدر / المستشفى',
+    casesCountCol: 'الحالات',
+    noPatientsFound: 'لم يتم العثور على مرضى.',
+
+    // Public Pages
+    specialistReviewBadge: 'مراجعة الاستشاري',
+    intlSpecialistPortalBadge: 'بوابة الاستشاري الدولي',
+    clinicalMin50Err: 'يرجى إكمال النتائج السريرية والتوصيات (50 حرفًا على الأقل لكل منهما).',
+    answerAllQuestionsErr: 'يرجى الإجابة عن جميع الأسئلة السريرية الإلزامية ({count}) قبل الإرسال.',
+    infoRequestSentMsg: 'تم إرسال طلب المعلومات إلى فريق التنسيق.',
+    liveTripartiteBadge: '🔴 استشارة مرئية ثلاثية مباشرة',
+    scheduledLabel: 'الموعد المجدول:',
+    tripartiteSessionTitle: 'جلسة سريرية ثلاثية مع المريض والطبيب المرخص في السعودية',
+    anchoringPhysician: 'الطبيب المضيف:',
+    tripartiteInviteDesc: 'أنت مدعو بصفتك استشاريًا دوليًا للمشاركة في هذه الاستشارة مباشرة. انضم إلى غرفة الفيديو أدناه:',
+    joinLiveMeetNow: '🎥 الانضمام إلى غرفة Google Meet الآن',
+    linkLabel: 'الرابط:',
+    englishClinicalBrief: 'الملخص السريري بالإنجليزية',
+    clinicalHistoryEn: 'التاريخ السريري (بالإنجليزية):',
+    nurseDispatchNote: 'ملاحظة ممرض ألو:',
+    previousRoundsCount: '{count} جولة سابقة',
+    byLabel: 'بواسطة',
+    decisionLabel: 'القرار:',
+    clinicalAgreementLabel: 'التوافق السريري:',
+    suggestedPathLabel: 'المسار المقترح:',
+    urgencyLevelLabel: 'مستوى الاستعجال:',
+    min50CharsHint: '50 حرفًا على الأقل',
+    findingsPlaceholder: 'الملاحظات الرئيسية من الأشعة والتحاليل والسجلات السريرية...',
+    diagnosticPlaceholder: 'التشخيص الأساسي ومرحلة المرض والتشخيصات التفريقية...',
+    recommendationsPlaceholder: 'توصيات الخطة العلاجية التفصيلية القابلة للتنفيذ...',
+    followUpPlaceholder: 'فترة المتابعة الموصى بها ومؤشرات المراقبة...',
+    compulsoryQuestionsHeader: '❓ الأسئلة السريرية الإلزامية (مطلوبة)',
+    compulsoryQuestionsSub: 'يرجى الإجابة عن جميع الأسئلة ({count}) أدناه لإكمال رأيك الطبي.',
+    enterClinicalAnswerPlaceholder: 'أدخل إجابتك السريرية على السؤال {n}...',
+    requestInfoPlaceholder: 'اذكر السجلات الطبية المحددة أو التوضيحات المطلوبة...',
+    opinionMin30Err: 'يتطلب الرأي الطبي والتوصيات 30 حرفًا على الأقل لكل منهما.',
+    confirmSubmitSecondOpinion: 'هل أنت متأكد من إرسال الرأي الطبي الثاني؟ لا يمكن التراجع عن هذا الإجراء.',
+    secondOpinionSubmittedDesc: 'تمت إضافة رأيك الاستشاري وتوصياتك إلى ملف المريض في المستشفى السعودي بنجاح.',
+    secondOpinionConsultation: 'استشارة الرأي الطبي الثاني',
+    patientProfileAnonymized: 'ملف المريض: {age} · {gender} (الهوية مخفية للخصوصية)',
+    adultLabel: 'بالغ',
+    yrsLabel: 'سنة',
+    consultationClinicalQuestion: 'السؤال السريري للاستشارة',
+    attachedDocsScans: 'المستندات والأشعة المرفقة من المستشفى',
+    specialistOpinionCareRec: 'رأي الاستشاري وتوصيات الرعاية',
+    clinicalOpinionMin30: '2. الرأي السريري / التقييم (30 حرفًا على الأقل)',
+    clinicalOpinionPlaceholder: 'دوّن تقييمك السريري ومراجعتك للأشعة والسجلات...',
+    actionableCareRecMin30: '3. توصيات الرعاية العملية (30 حرفًا على الأقل)',
+    actionableCareRecPlaceholder: 'توصيات طبية محددة، فترات المتابعة، تعديلات الأدوية أو الإجراءات...',
+    charsCount: '{count}/30 حرفًا',
+    submitSecondOpinionBtn: 'إرسال الرأي الطبي الثاني للعيادة',
+    pairKioskLegacy: 'ربط جهاز الكشك اللوحي (وضع الاحتياط)',
+    pairKioskDesc: 'أدخل رمز الكشك المكون من 6 خانات لتفعيل شاشة التسجيل الذاتي.',
+    pairTabletBtn: 'ربط الجهاز',
+    invalidKioskPin: 'رمز الكشك غير صالح',
+    caseNotFoundForCode: 'لم يتم العثور على حالة لهذا الرمز أو أنها مكتملة بالفعل',
+    assignedConsultation: 'عيادة الاستشارة المخصصة',
+    autoResetTimer: 'ستتم إعادة ضبط الشاشة تلقائيًا للمريض التالي خلال {seconds} ثانية',
+    finishDoneBtn: 'إنهاء / تم',
+    resetKioskPin: 'إعادة تعيين رمز الكشك',
+    realtimeBadge: 'مباشر',
+    dayClinicServices: 'خدمات العيادات اليومية',
+    noPatientsCalledScreen: 'لا يوجد مرضى تم استدعاؤهم حاليًا. يرجى انتظار رقمك.',
+    consultationClinic: 'عيادة الاستشارة',
+    waitingScreenFooter: 'يرجى التوجه إلى العيادة المحددة فور ظهور رقمك.',
+    liveBadge: '● مباشر',
+    invalidCheckinCode: 'رمز تسجيل الوصول غير صالح',
+    verifyLinkInstruction: 'يرجى التحقق من الرابط المرسل عبر واتساب أو مراجعة مكتب الاستقبال في العيادة.',
+    youHaveBeenCalled: '🔔 حان دورك الآن!',
+    proceedToClinicRoom: 'يرجى التوجه فورًا إلى غرفة الطبيب.',
+    inConsultationWithDoctor: 'في الاستشارة مع الطبيب',
+    waitingInClinic: 'بالانتظار في العيادة',
+    patientsAheadCount: 'أمامك {count} مريض/مرضى',
+    appointmentScheduledTitle: 'الموعد مجدول',
+    dateLabel: 'التاريخ:',
+    timeLabel: 'الوقت:',
+    todayLabel: 'اليوم',
+    onArrivalLabel: 'عند الوصول',
+    presentCodeAtReception: 'يرجى إبراز الرمز {code} في جهاز الاستقبال أو مكتب الاستقبال عند وصولك.',
+    attendingPhysician: 'الطبيب المعالج',
+    visitSummaryAvailable: 'ملخص الزيارة متاح',
+    invalidExpiredUploadLink: 'رابط الرفع غير صالح أو منتهي الصلاحية',
+    uploadLinkExpiredDesc: 'قد يكون رابط رفع المستندات منتهي الصلاحية أو غير صالح. يرجى التواصل مع فريق التنسيق في ألو دكتور.',
+    nurseNoteLabel: 'ملاحظة ممرض ألو:',
+    receivedStatus: '✓ تم الاستلام',
+    waivedStatus: 'معفى',
+    pendingUploadStatus: 'بانتظار الرفع',
+    chooseUploadFile: 'اختر الملف وارفعه',
+    uploadedFileSuccess: 'تم الرفع بنجاح: {name}',
+    fileUploadFailed: 'فشل رفع الملف',
+
+    // Patient CaseView / Book additions
+    viewEnglishRef: 'عرض المرجع الطبي بالإنجليزية',
+    call997Now: '📞 اتصل بـ 997 فورًا',
+    filesCount: '{count} ملف/ملفات',
+    findingsHeader: 'النتائج السريرية',
+    recommendationHeader: 'التوصية الطبية',
   }
 };
+
+const STATUS_AR = {
+  // Remote case statuses
+  SUBMITTED: 'تم استلام طلبك',
+  INITIAL_REVIEW: 'فريقنا يراجع حالتك',
+  ADDITIONAL_INFO_REQUIRED: 'نحتاج بعض المستندات الإضافية منك',
+  READY_FOR_ASSIGNMENT: 'يجري مطابقة حالتك مع مختص',
+  SPECIALIST_ASSIGNED: 'تم تعيين المختص لحالتك',
+  UNDER_MEDICAL_REVIEW: 'حالتك قيد المراجعة الطبية',
+  APPOINTMENT_SCHEDULED: 'تم تأكيد موعدك',
+  IN_PROGRESS: 'استشارتك جارية',
+  REPORT_SUBMITTED: 'يجري إعداد تقريرك',
+  FOLLOW_UP: 'يوصى بمتابعة',
+  COMPLETED: 'اكتملت حالتك',
+  CANCELLED: 'ملغاة',
+  // Hospital / Lab / Pharmacy / Queue / Review lowercase statuses
+  new: 'جديد',
+  scheduled: 'مجدول',
+  arrived: 'حضر / بالانتظار',
+  waiting: 'بالانتظار',
+  in_clinic: 'داخل العيادة',
+  in_consultation: 'في الاستشارة',
+  pending_lab: 'بانتظار المختبر',
+  pending_pharmacy: 'بانتظار الصيدلية',
+  done: 'مكتمل',
+  completed: 'مكتمل',
+  cancelled: 'ملغى',
+  requested: 'مطلوب',
+  collected: 'تم سحب العينة',
+  in_progress: 'قيد التنفيذ',
+  resulted: 'ظهرت النتيجة',
+  verified: 'معتمد',
+  amended: 'معدّل',
+  pending: 'قيد الانتظار',
+  overdue: 'متأخر',
+  prescribed: 'موصوف',
+  dispensed: 'تم الصرف',
+  submitted: 'مُرسل',
+  opened: 'مفتوح',
+  sent: 'أُرسل',
+  draft_saved: 'مسودة محفوظة',
+  normal: 'طبيعي',
+  abnormal: 'غير طبيعي',
+  critical: 'حرج',
+  active: 'نشط',
+  inactive: 'غير نشط',
+  hospital: 'حضور مباشر',
+  online: 'عن بُعد',
+  in_person: 'حضوري',
+  routine: 'روتيني',
+  urgent: 'عاجل',
+  stat: 'طارئ فوري',
+  emergent: 'حرج طارئ',
+  received: 'تم الاستلام',
+  waived: 'معفى',
+  // Service & Prescription types
+  CONSULTATION: 'استشارة طبية',
+  GMO: 'رأي طبي عالمي',
+  SERVICE: 'خدمات صحية',
+  ONLINE: 'عن بُعد',
+  IN_PERSON: 'حضوري',
+  WRITTEN: 'رأي مكتوب',
+  NURSE_ENQUIRY: 'استفسار تمريض',
+  FORMULARY: 'قائمة الأدوية',
+  FREE_TEXT: 'نص حر',
+  // Review chips & request types
+  agrees_with_preliminary: 'يوافق على الخطة المبدئية',
+  modifies_preliminary: 'يعدّل الخطة المقترحة',
+  disagrees: 'يعارض / يوصي بخطة بديلة',
+  medical_therapy: 'علاج دوائي',
+  interventional: 'إجراء تداخلي',
+  surgical: 'تدخل جراحي',
+  further_investigation: 'فحوصات إضافية',
+  fresh_case: 'حالة جديدة',
+  additional_reports: 'تقارير إضافية',
+  second_review: 'مراجعة ثانية',
+  follow_up: 'مراجعة متابعة',
+  // WhatsApp template status
+  APPROVED: 'معتمد',
+  PENDING: 'قيد المراجعة',
+  REJECTED: 'مرفوض',
+  UTILITY: 'خدمي (UTILITY)',
+  AUTHENTICATION: 'توثيق (AUTHENTICATION)',
+  MARKETING: 'تسويقي (MARKETING)',
+};
+
+const STATUS_EN = {
+  new: 'New',
+  scheduled: 'Scheduled',
+  arrived: 'Arrived',
+  waiting: 'Waiting',
+  in_clinic: 'In Clinic',
+  in_consultation: 'In Consultation',
+  pending_lab: 'Pending Lab',
+  pending_pharmacy: 'Pending Pharmacy',
+  done: 'Done',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  requested: 'Requested',
+  collected: 'Collected',
+  in_progress: 'In Progress',
+  resulted: 'Resulted',
+  verified: 'Verified',
+  amended: 'Amended',
+  pending: 'Pending',
+  overdue: 'Overdue',
+  prescribed: 'Prescribed',
+  dispensed: 'Dispensed',
+  submitted: 'Submitted',
+  opened: 'Opened',
+  sent: 'Sent',
+  normal: 'Normal',
+  abnormal: 'Abnormal',
+  critical: 'Critical',
+  active: 'Active',
+  inactive: 'Inactive',
+  hospital: 'Walk-in',
+  online: 'Online',
+  in_person: 'In-Person',
+  routine: 'Routine',
+  urgent: 'Urgent',
+  stat: 'STAT',
+  emergent: 'Emergent',
+  received: 'Received',
+  waived: 'Waived',
+  agrees_with_preliminary: 'Agrees with Preliminary Plan',
+  modifies_preliminary: 'Modifies Proposed Plan',
+  disagrees: 'Disagrees / Recommends Alternative',
+  medical_therapy: 'Medical Therapy',
+  interventional: 'Interventional',
+  surgical: 'Surgical',
+  further_investigation: 'Further Investigation',
+  fresh_case: 'Fresh Case',
+  additional_reports: 'Additional Reports',
+  second_review: 'Second Review',
+  follow_up: 'Follow-Up Review',
+};
+
+const ROLE_AR = {
+  admin: 'المدير العام',
+  hospital_admin: 'مسؤول المستشفى',
+  doctor: 'طبيب',
+  nurse: 'ممرض',
+  coordinator: 'ممرض ألو',
+  reception: 'موظف استقبال',
+  lab: 'فني مختبر',
+  pharmacy: 'صيدلي',
+  patient: 'مريض',
+  international: 'استشاري دولي',
+  system: 'النظام',
+  anonymous: 'زائر',
+  ALO_NURSE: 'ممرض ألو',
+  COORDINATOR: 'ممرض ألو',
+  NURSE: 'ممرض ألو',
+  DOCTOR: 'الطبيب',
+  PATIENT: 'المريض',
+};
+
+const ROLE_EN = {
+  ALO_NURSE: 'ALO NURSE',
+  COORDINATOR: 'ALO NURSE',
+  NURSE: 'ALO NURSE',
+  DOCTOR: 'DOCTOR',
+  PATIENT: 'PATIENT',
+  hospital_admin: 'Hospital Admin',
+  reception: 'Reception',
+  lab: 'Lab Technician',
+  pharmacy: 'Pharmacist',
+  international: 'International Specialist',
+  system: 'System',
+  anonymous: 'Anonymous',
+};
+
+const DYNAMIC_AR = {
+  // Specialties & Departments
+  'General': 'عام',
+  'General Practice': 'الطب العام',
+  'General Medicine': 'الطب العام',
+  'Cardiology': 'أمراض القلب',
+  'Neurology': 'طب الأعصاب',
+  'Orthopedics': 'جراحة العظام',
+  'Oncology': 'الأورام',
+  'Pediatrics': 'طب الأطفال',
+  'Dermatology': 'الأمراض الجلدية',
+  'Internal Medicine': 'الطب الباطني',
+  'Triage': 'الفرز السريري',
+  'Surgery': 'الجراحة العامة',
+  'Cardiothoracic Surgery': 'جراحة القلب والصدر',
+  'Endocrinology': 'الغدد الصماء',
+  'Gastroenterology': 'أمراض الجهاز الهضمي',
+  'Pulmonology': 'الأمراض الصدرية',
+  'Nephrology': 'أمراض الكلى',
+  'Urology': 'المسالك البولية',
+  'Ophthalmology': 'طب العيون',
+  'ENT': 'الأنف والأذن والحنجرة',
+  'Obstetrics & Gynecology': 'النساء والولادة',
+  'Psychiatry': 'الطب النفسي',
+  'Radiology': 'الأشعة',
+  // Specimen types & Lab categories
+  'Blood': 'دم',
+  'Urine': 'بول',
+  'Swab': 'مسحة',
+  'Stool': 'براز',
+  'Imaging': 'أشعة',
+  'Imaging / Radiology': 'أشعة / تصوير طبي',
+  'Other': 'أخرى',
+  'Hematology': 'أمراض الدم',
+  'Biochemistry': 'الكيمياء الحيوية',
+  'Microbiology': 'الأحياء الدقيقة',
+  'Immunology': 'المناعة',
+  // Medication frequencies & routes
+  'Once daily': 'مرة واحدة يوميًا',
+  'Twice daily': 'مرتان يوميًا',
+  'Three times daily': 'ثلاث مرات يوميًا',
+  'Every 8 hours': 'كل 8 ساعات',
+  'Every 12 hours': 'كل 12 ساعة',
+  'As needed': 'عند اللزوم',
+  'Oral': 'عن طريق الفم',
+  'IV': 'وريدي',
+  'IM': 'عضلي',
+  'Topical': 'موضعي',
+  // Cities
+  'Riyadh': 'الرياض',
+  'Jeddah': 'جدة',
+  'Dammam': 'الدمام',
+  'Makkah': 'مكة المكرمة',
+  'Madinah': 'المدينة المنورة',
+  'Khobar': 'الخبر',
+  // Weekdays
+  'Sun': 'الأحد', 'Mon': 'الاثنين', 'Tue': 'الثلاثاء', 'Wed': 'الأربعاء',
+  'Thu': 'الخميس', 'Fri': 'الجمعة', 'Sat': 'السبت',
+  'Sunday': 'الأحد', 'Monday': 'الاثنين', 'Tuesday': 'الثلاثاء', 'Wednesday': 'الأربعاء',
+  'Thursday': 'الخميس', 'Friday': 'الجمعة', 'Saturday': 'السبت',
+  // Hospital fallback names
+  'Hospital Clinic': 'عيادة المستشفى',
+  'Saudi Clinic': 'العيادة السعودية',
+  'ALO Telehealth Room': 'غرفة الرعاية عن بُعد - ألو دكتور',
+};
+
+const WORKFLOW_STAGE_AR = {
+  'Case Received': 'استلام الحالة',
+  'Awaiting Documents': 'بانتظار المستندات',
+  'Nurse Check Complete': 'اكتمل فحص الممرض',
+  'Ready for Nurse Check': 'جاهز لفحص الممرض',
+  'Nurse Review': 'مراجعة الممرض',
+  'Consultant Review': 'مراجعة المختص',
+  'Specialist Assigned': 'تم تعيين المختص',
+  'Under Medical Review': 'قيد المراجعة الطبية',
+  'Opinion Prepared': 'تم إعداد الرأي الطبي',
+  'Delivered & Complete': 'مكتملة ومسلمة للمريض',
+  'Follow-up Recommended': 'يوصى بمتابعة',
+  'Cancelled': 'ملغاة',
+};
+
+const WORKFLOW_ACTION_AR = {
+  'Nurse: Review documents & verify payment': 'الممرض: مراجعة المستندات وتأكيد الدفع',
+  'Confirm payment & review submitted documents': 'تأكيد الدفع ومراجعة المستندات المقدمة',
+  'Complete nurse check & select consultant': 'إكمال فحص الممرض واختيار المختص',
+  'Patient must upload requested medical reports': 'يجب على المريض رفع التقارير الطبية المطلوبة',
+  'Select consultant & send Magic Link 👉': 'اختر المختص وأرسل الرابط',
+  'Nurse: Verify documents & vitals': 'الممرض: التحقق من المستندات والعلامات الحيوية',
+  'Nurse reviewing reports & recording vitals': 'الممرض يراجع التقارير ويسجل العلامات الحيوية',
+  'Consultant reviewing case & preparing opinion': 'المختص يدرس الحالة ويعد الرأي الطبي',
+  'Nurse managing consultant review': 'الممرض يتابع المراجعة الطبية',
+  'Consultant conducting review / writing report': 'المختص يجري المراجعة ويكتب التقرير',
+  'Consultant submitted opinion 👉 Nurse to release report to patient': 'المختص سلّم الرأي الطبي — الممرض يعتمد ويرسل التقرير للمريض',
+  'Final medical opinion released. Available for download.': 'تم نشر الرأي الطبي النهائي. متاح للتحميل.',
+  'Follow-up consultation recommended by physician': 'يوصي الطبيب باستشارة متابعة',
+  'Case cancelled': 'تم إلغاء الحالة',
+};
+
+const PURPOSE_KEYS = {
+  'Diagnosis Confirmation': 'purposeDiagnosis',
+  'Treatment Plan Review': 'purposeTreatment',
+  'Surgery Assessment': 'purposeSurgery',
+  'Treatment Options Review': 'purposeOptions',
+  'Complex Case Review': 'purposeComplex',
+  'Additional / Second Opinion': 'purposeSecond',
+};
+
+const DOC_CAT_KEYS = {
+  'Medical Report': 'catReport',
+  'De-identified Medical Report': 'catDeidReport',
+  'Lab Result': 'catLab',
+  'Imaging': 'catImaging',
+  'Prescription': 'catRx',
+  'ID Document': 'catId',
+  'Other': 'catOther',
+};
+
+const NEXT_STEP_AR = {
+  'Our team will begin reviewing your case shortly.': 'سيبدأ فريقنا بمراجعة حالتك قريبًا.',
+  'Our team is reviewing your documents. We will update you within 24 hours.': 'يراجع فريقنا مستنداتك. سنوافيك بالمستجدات خلال 24 ساعة.',
+  'Please upload the requested documents so your case can proceed.': 'يرجى رفع المستندات المطلوبة لتتمكن حالتك من المتابعة.',
+  'We are matching your case with the right specialist.': 'نعمل على مطابقة حالتك مع المختص المناسب.',
+  'Your specialist has been assigned and will review your case.': 'تم تعيين مختص لحالتك وسيقوم بمراجعتها.',
+  'The specialist is reviewing your records. You will be notified when the opinion is ready.': 'يراجع المختص سجلاتك. سنعلمك عند جاهزية الرأي الطبي.',
+  'Your appointment is confirmed. The meeting link appears 2 hours before your appointment.': 'موعدك مؤكد. سيظهر رابط الاجتماع قبل ساعتين من الموعد.',
+  'Your consultation is in progress.': 'استشارتك جارية.',
+  'Your report is being prepared. You will be notified when it is ready.': 'يجري إعداد تقريرك. سنعلمك عند جاهزيته.',
+  'A follow-up is recommended. You can request it from this case.': 'يوصى بمتابعة. يمكنك طلبها من هذه الحالة.',
+  'Your case is complete. Your report is available below.': 'اكتملت حالتك. تقريرك متاح أدناه.',
+  'This case has been cancelled. Contact us if you need help.': 'تم إلغاء هذه الحالة. تواصل معنا إذا احتجت مساعدة.',
+};
+
+const API_ERROR_AR = {
+  'Something went wrong': 'حدث خطأ ما',
+  'Case not found': 'الحالة غير موجودة',
+  'Case not found with this check-in code': 'لم يتم العثور على حالة برمز تسجيل الوصول هذا',
+  'Full name is required': 'الاسم الكامل مطلوب',
+  'MRN is required': 'رقم الملف الطبي مطلوب',
+  'Lab test not found': 'الفحص المخبري غير موجود',
+  'amendment_reason is required when editing verified lab results': 'سبب التعديل مطلوب عند تعديل نتائج مخبرية معتمدة',
+  'Comment text required': 'نص التعليق مطلوب',
+  'drug_name and dosage are required': 'اسم الدواء والجرعة مطلوبان',
+  'name, category, and specimen_type are required': 'الاسم والتصنيف ونوع العينة مطلوبة',
+  'hospital_id is required': 'معرّف المستشفى مطلوب',
+  'Selected hospital not found or inactive': 'المستشفى المحدد غير موجود أو غير نشط',
+  'Case patient profile not found': 'ملف المريض غير موجود',
+  'The selected clinic slot is no longer available': 'الموعد المختار في العيادة لم يعد متاحًا',
+  'The doctor is already booked for this slot': 'الطبيب محجوز بالفعل في هذا الموعد',
+  'Invalid Kiosk PIN': 'رمز الكشك غير صالح',
+  'Invalid credentials': 'بيانات الدخول غير صحيحة',
+  'Invalid or expired token': 'الرمز غير صالح أو منتهي الصلاحية',
+  'Unauthorized': 'غير مصرح بالوصول',
+  'Forbidden': 'الوصول مرفوض',
+};
+
+export function translateStatus(status, lang = 'ar') {
+  if (!status) return '—';
+  const s = String(status).trim();
+  if (lang === 'ar') {
+    if (DICT.ar['st' + s]) return DICT.ar['st' + s];
+    if (STATUS_AR[s]) return STATUS_AR[s];
+    const lower = s.toLowerCase();
+    if (STATUS_AR[lower]) return STATUS_AR[lower];
+    return s;
+  }
+  if (DICT.en['st' + s]) return DICT.en['st' + s];
+  if (STATUS_EN[s]) return STATUS_EN[s];
+  const lower = s.toLowerCase();
+  if (STATUS_EN[lower]) return STATUS_EN[lower];
+  return s;
+}
+
+export function translateRole(role, lang = 'ar') {
+  if (!role) return '—';
+  const r = String(role).trim();
+  if (lang === 'ar') return ROLE_AR[r] || DICT.ar[r] || r;
+  return ROLE_EN[r] || DICT.en[r] || r;
+}
+
+export function translatePurpose(purpose, lang = 'ar') {
+  if (!purpose) return '—';
+  const key = PURPOSE_KEYS[purpose];
+  if (key) return (DICT[lang]?.[key] || DICT.en[key] || purpose);
+  return purpose;
+}
+
+export function translateDocCategory(cat, lang = 'ar') {
+  if (!cat) return DICT[lang]?.catOther || 'Other';
+  const key = DOC_CAT_KEYS[cat];
+  if (key) return DICT[lang]?.[key] || DICT.en[key] || cat;
+  return cat;
+}
+
+export function translateDynamic(val, lang = 'ar') {
+  if (!val) return '';
+  const s = String(val).trim();
+  if (lang !== 'ar') return s;
+  if (DYNAMIC_AR[s]) return DYNAMIC_AR[s];
+  // Comma-separated weekdays e.g. "Sun, Mon, Tue"
+  if (s.includes(',')) {
+    return s.split(',').map(part => {
+      const p = part.trim();
+      return DYNAMIC_AR[p] || p;
+    }).join('، ');
+  }
+  return s;
+}
+
+export function translateNextStep(nextStep, status, lang = 'ar') {
+  if (!nextStep) return '';
+  if (lang !== 'ar') return nextStep;
+  if (NEXT_STEP_AR[nextStep]) return NEXT_STEP_AR[nextStep];
+  if (status && DICT.ar['st' + status]) return DICT.ar['st' + status];
+  return nextStep;
+}
+
+export function translateWorkflowStage(workflow, lang = 'ar') {
+  if (!workflow) return '';
+  if (lang !== 'ar') return workflow.stage_label || '';
+  const current = workflow.stages?.find(s => s.isCurrent);
+  if (current?.titleAr) return current.titleAr;
+  return WORKFLOW_STAGE_AR[workflow.stage_label] || workflow.stage_label || '';
+}
+
+export function translateWorkflowNextAction(workflow, status, lang = 'ar') {
+  if (!workflow) return '—';
+  if (lang === 'ar') {
+    if (workflow.next_action_ar) return workflow.next_action_ar;
+    if (workflow.next_action && WORKFLOW_ACTION_AR[workflow.next_action]) {
+      return WORKFLOW_ACTION_AR[workflow.next_action];
+    }
+    return workflow.next_action || translateStatus(status, 'ar') || '—';
+  }
+  return workflow.next_action_en || workflow.next_action || '—';
+}
+
+export function translateTimelineNote(note, lang = 'ar') {
+  if (!note || lang !== 'ar') return note;
+  const s = String(note);
+  if (s === 'Nurse enquiry follow-up completed') return 'اكتملت متابعة استفسار التمريض';
+  if (s === 'Service delivered') return 'تم تقديم الخدمة';
+  if (s === 'Referred from online triage consultation') return 'تم التحويل من استشارة الفرز عن بُعد';
+  let m = s.match(/^Lab test ordered:\s*(.+?)\s*\((.+)\)$/);
+  if (m) return `تم طلب فحص مخبري: ${m[1]} (${m[2]})`;
+  m = s.match(/^Lab results verified for\s*(.+?)\s*\((.+)\)$/);
+  if (m) return `تم اعتماد نتائج الفحص المخبري لـ ${m[1]} (${translateStatus(m[2], 'ar')})`;
+  m = s.match(/^Prescription issued:\s*(.+)$/);
+  if (m) return `تم إصدار وصفة طبية: ${m[1]}`;
+  m = s.match(/^Payment confirmed(?::\s*(.*))?$/);
+  if (m) return m[1] ? `تم تأكيد الدفع: ${m[1]}` : 'تم تأكيد الدفع';
+  return s;
+}
+
+export function translateNotification(n, lang = 'ar') {
+  if (!n) return { title: '', body: '' };
+  if (lang !== 'ar') return { title: n.title || '', body: n.body || '' };
+  if (n.title_ar && n.body_ar) return { title: n.title_ar, body: n.body_ar };
+
+  const title = String(n.title || '');
+  const body = String(n.body || '');
+
+  // Title translations
+  let titleAr = n.title_ar || title;
+  const TITLE_MAP = {
+    'New case submitted': 'تم تقديم حالة جديدة',
+    'Medical Case Received': 'تم استلام الحالة الطبية',
+    'Case Received': 'تم استلام الحالة',
+    'Clinic Appointment Confirmed': 'تم تأكيد موعد العيادة',
+    'Hospital Case Specialist Opinion Request': 'طلب رأي استشاري لحالة مستشفى',
+    'International Second Opinion Arrived': 'وصل الرأي الطبي الدولي الثاني',
+    'International Opinion Completed': 'اكتمل الرأي الطبي الدولي',
+    'Medical Case Review': 'مراجعة حالة طبية',
+    '🚨 Patient Cancelled: Worsening Symptoms': '🚨 ألغى المريض: تدهور الأعراض',
+    'Additional Reports Requested': 'مطلوب تقارير طبية إضافية',
+    'Requested Reports Completed': 'اكتملت التقارير المطلوبة',
+    'Requested Documents Completed': 'اكتملت المستندات المطلوبة',
+    'Medical Report Released': 'تم إصدار التقرير الطبي',
+    'Online Consultation Assigned': 'تم إسناد استشارة مرئية',
+    'Appointment Confirmed': 'تم تأكيد الموعد',
+    'Specialist draft saved': 'تم حفظ مسودة الاستشاري',
+    'Review Submitted': 'تم إرسال المراجعة الطبية',
+    'Case Information Needed': 'مطلوب معلومات إضافية للحالة',
+    'Intake completed': 'اكتمل الفرز التمريضي',
+    'Report ready': 'التقرير جاهز للمراجعة',
+    'Documents uploaded': 'تم رفع مستندات جديدة',
+    'Case escalated': 'تم تصعيد الحالة',
+    'Payment confirmed': 'تم تأكيد الدفع',
+  };
+
+  if (TITLE_MAP[title]) {
+    titleAr = TITLE_MAP[title];
+  } else if (title.startsWith('Critical Lab Result:')) {
+    titleAr = `نتيجة مخبرية حرجة: ${title.replace('Critical Lab Result:', '').trim()}`;
+  } else if (title.startsWith('International Second Opinion Requested')) {
+    const specMatch = title.match(/\((.+)\)/);
+    titleAr = specMatch
+      ? `طلب رأي طبي دولي ثانٍ (${translateDynamic(specMatch[1], 'ar')})`
+      : 'طلب رأي طبي دولي ثانٍ';
+  } else if (title.startsWith('Medical Review Round')) {
+    const num = title.replace('Medical Review Round', '').trim();
+    titleAr = `جولة المراجعة الطبية ${num}`;
+  }
+
+  // Body translations (preserving Case IDs, names, specimen IDs)
+  let bodyAr = n.body_ar || body;
+  let m;
+  if ((m = body.match(/^Case\s+(\S+)\s+\((.+?)\)\s+is awaiting review\.$/))) {
+    bodyAr = `الحالة ${m[1]} (${translateStatus(m[2], 'ar')}) بانتظار المراجعة.`;
+  } else if ((m = body.match(/^Case ID:\s*(\S+)\.\s*Status:\s*Received\./))) {
+    bodyAr = `رقم الحالة: ${m[1]}. الحالة: تم الاستلام. يمكنك متابعة حالتك من بوابة المرضى.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*Your final specialist consultation report.*$/))) {
+    bodyAr = `الحالة ${m[1]}: أصبح تقرير الاستشارة النهائي متاحًا الآن في حسابك.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*Our medical team requires additional reports.*$/))) {
+    bodyAr = `الحالة ${m[1]}: يحتاج فريقنا الطبي إلى تقارير إضافية لمتابعة حالتك.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*all requested documents have been uploaded\.?$/i))) {
+    bodyAr = `الحالة ${m[1]}: تم رفع جميع المستندات المطلوبة.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*Patient has uploaded all requested documents\.?$/i))) {
+    bodyAr = `الحالة ${m[1]}: قام المريض برفع جميع المستندات المطلوبة.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*Dr\.\s*(.+?)\s+submitted/i))) {
+    bodyAr = `الحالة ${m[1]}: أرسل د. ${m[2]} الرأي الطبي للمراجعة والإصدار.`;
+  } else if ((m = body.match(/^Test\s+(.+?)\s+\((.+?)\)\s+has critical findings\.\s*Immediate review required\.$/))) {
+    bodyAr = `الفحص ${m[1]} (${m[2]}) يحتوي على نتائج حرجة. يلزم المراجعة الفورية.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*Patient cancelled reporting worsening symptoms\./))) {
+    bodyAr = `الحالة ${m[1]}: ألغى المريض الموعد بسبب تدهور الأعراض.`;
+  } else if ((m = body.match(/^Dr\.\s*(.+?)\s+from\s+(.+?)\s+requested an international second opinion/))) {
+    bodyAr = `طلب د. ${m[1]} من ${m[2]} رأيًا طبيًا دوليًا ثانيًا.`;
+  } else if ((m = body.match(/^Global specialist submitted opinion for hospital case\s+(\S+)/))) {
+    bodyAr = `أرسل الاستشاري الدولي رأيه الطبي لحالة المستشفى ${m[1]}.`;
+  } else if ((m = body.match(/^The requested international second opinion in\s+(.+?)\s+is/))) {
+    bodyAr = `اكتمل الرأي الطبي الدولي المطلوب في تخصص ${translateDynamic(m[1], 'ar')} وأُرفق بملف المريض.`;
+  } else if ((m = body.match(/^Case\s+(\S+):\s*your appointment is confirmed/i))) {
+    bodyAr = `الحالة ${m[1]}: تم تأكيد موعدك.`;
+  } else if ((m = body.match(/^Dr\.\s*(.+?)\s+saved a draft opinion/i))) {
+    bodyAr = `حفظ د. ${m[1]} مسودة الرأي الطبي.`;
+  } else if ((m = body.match(/^Dr\.\s*(.+?)\s+requests:\s*(.+)$/))) {
+    bodyAr = `طلب د. ${m[1]}: ${m[2]}`;
+  }
+
+  return { title: titleAr, body: bodyAr };
+}
+
+export function translateApiError(msg, lang = 'ar') {
+  if (!msg) return lang === 'ar' ? DICT.ar.somethingWentWrong : DICT.en.somethingWentWrong;
+  if (lang !== 'ar') return msg;
+  const s = String(msg).trim();
+  if (API_ERROR_AR[s]) return API_ERROR_AR[s];
+  const mrnDup = s.match(/^A patient with MRN (.+) already exists in this hospital$/);
+  if (mrnDup) return `يوجد مريض مسجل بالفعل برقم الملف الطبي ${mrnDup[1]} في هذا المستشفى.`;
+  return s;
+}
+
+export function formatOverdue(mins, lang = 'ar') {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (lang === 'ar') {
+    return h > 0 ? `${h} س ${m} د` : `${m} د`;
+  }
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+export function dirArrow(direction, lang = 'ar') {
+  if (direction === 'back') return lang === 'ar' ? '→' : '←';
+  return lang === 'ar' ? '←' : '→';
+}
+
+function getInitialLang() {
+  if (typeof window === 'undefined') return 'ar';
+  const saved = localStorage.getItem('alodoc_lang');
+  return saved === 'en' || saved === 'ar' ? saved : 'ar';
+}
+
+function applyDocumentLang(lang) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.setAttribute('data-lang', lang);
+  if (document.body) {
+    document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+  document.title = lang === 'ar' ? 'ألو دكتور | ALO DOCTOR' : 'ALO DOCTOR';
+}
+
+// Apply synchronously on initial module evaluation to avoid LTR/RTL flash
+applyDocumentLang(getInitialLang());
 
 const I18nCtx = createContext(null);
 
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(localStorage.getItem('alodoc_lang') || 'ar');
+  const [lang, setLangState] = useState(getInitialLang);
+
   useEffect(() => {
     localStorage.setItem('alodoc_lang', lang);
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    applyDocumentLang(lang);
   }, [lang]);
-  const t = key => DICT[lang][key] ?? DICT.en[key] ?? key;
-  const toggle = () => setLang(l => (l === 'en' ? 'ar' : 'en'));
+
+  const setLang = (nextLang) => {
+    const valid = nextLang === 'en' || nextLang === 'ar' ? nextLang : 'ar';
+    if (typeof window !== 'undefined') localStorage.setItem('alodoc_lang', valid);
+    applyDocumentLang(valid);
+    setLangState(valid);
+  };
+
+  const t = (key, vars) => {
+    let str = DICT[lang]?.[key] ?? DICT.en[key] ?? key;
+    if (vars && typeof str === 'string') {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replaceAll(`{${k}}`, v ?? '');
+      }
+    }
+    return str;
+  };
+
+  const toggle = () => setLang(lang === 'en' ? 'ar' : 'en');
   return <I18nCtx.Provider value={{ lang, t, toggle, setLang }}>{children}</I18nCtx.Provider>;
 }
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateRole, translatePurpose, translateDocCategory, translateDynamic, dirArrow } from '../../lib/i18n';
 import { Msg, Field, StatusBadge, Timeline, DocumentList, FileUploader, useAsync, ActionButton } from '../../components/ui';
 import CaseStepper from '../../components/CaseStepper';
 
@@ -11,10 +11,11 @@ const REQUIRED_DOCS = { GMO: ['Medical Report', 'Imaging', 'Lab Result'], CONSUL
 
 function ActionMsg({ state }) { return <Msg err={state.err} ok={state.ok} />; }
 function useAction(reload) {
+  const { t } = useI18n();
   const [state, setState] = useState({ err: '', ok: '' });
-  const run = async (fn, okMsg = 'OK') => {
+  const run = async (fn, okMsg) => {
     setState({ err: '', ok: '' });
-    try { await fn(); setState({ err: '', ok: okMsg }); reload(); }
+    try { await fn(); setState({ err: '', ok: okMsg || t('savedOk') }); reload(); }
     catch (e) { setState({ err: errMsg(e), ok: '' }); }
   };
   return [state, run];
@@ -113,35 +114,35 @@ function NurseDesk({ c, reload }) {
     return (
       <section className="box" style={{ borderColor: isClosed ? '#16a34a' : '#0284c7', background: isClosed ? '#f0fdf4' : '#f8fafc' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-          <h2 style={{ margin: 0 }}>📞 Nurse Enquiry — Quick Follow-Up</h2>
+          <h2 style={{ margin: 0 }}>{t('nurseEnquiryTitle')}</h2>
           <span className="badge" style={{ background: isClosed ? '#dcfce7' : '#e0f2fe', color: isClosed ? '#166534' : '#0369a1' }}>
-            {isClosed ? '✓ Follow-Up Done' : 'Pending Nurse Call'}
+            {isClosed ? t('followUpDone') : t('pendingNurseCall')}
           </span>
         </div>
         <ActionMsg state={state} />
         <p style={{ margin: '6px 0' }}>
-          <strong>Patient Name:</strong> {c.patient?.full_name || '—'} ·{' '}
-          <strong>Mobile:</strong>{' '}
+          <strong>{t('patient')}:</strong> {c.patient?.full_name || '—'} ·{' '}
+          <strong>{t('phone')}:</strong>{' '}
           {c.patient?.phone ? <a href={`tel:${c.patient.phone}`} dir="ltr">{c.patient.phone}</a> : '—'}
         </p>
         <div style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: 6, padding: 12, margin: '10px 0' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 4 }}>PATIENT QUESTION / ENQUIRY:</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 4 }}>{t('patientQuestionHeader')}</div>
           <div style={{ whiteSpace: 'pre-wrap' }}>{c.reason || '—'}</div>
         </div>
 
         {!isClosed ? (
           <div style={{ marginTop: 12 }}>
-            <Field label="Nurse Follow-up Note (Optional)">
+            <Field label={t('nurseFollowUpNote')}>
               <input
                 value={followUpNote}
                 onChange={e => setFollowUpNote(e.target.value)}
-                placeholder="e.g. Called patient and guided to book consultation"
+                placeholder={t('nurseFollowUpPlaceholder')}
                 style={{ maxWidth: 480 }}
               />
             </Field>
             <div className="row" style={{ marginTop: 10, gap: 10, alignItems: 'center' }}>
               <ActionButton
-                okText="Completed"
+                okText={t('completedOk')}
                 style={{ background: '#16a34a', borderColor: '#16a34a', color: '#fff', fontWeight: 700, padding: '8px 18px' }}
                 onClick={async () => {
                   await api.patch(`/cases/${c.id}/status`, {
@@ -152,7 +153,7 @@ function NurseDesk({ c, reload }) {
                   reload();
                 }}
               >
-                ✓ Mark as Complete (Follow-up Done)
+                {t('markCompleteFollowUp')}
               </ActionButton>
             </div>
             <div className="row" style={{ marginTop: 10 }}>
@@ -161,7 +162,7 @@ function NurseDesk({ c, reload }) {
             </div>
           </div>
         ) : (
-          <p className="muted" style={{ marginTop: 8 }}>✓ This nurse enquiry has been closed.</p>
+          <p className="muted" style={{ marginTop: 8 }}>{t('nurseEnquiryClosed')}</p>
         )}
       </section>
     );
@@ -214,24 +215,24 @@ function NurseDesk({ c, reload }) {
                 return (
                   <div key={d.id} className="row" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px dashed #e2e8f0', fontSize: '0.85rem', alignItems: 'center', gap: 8 }}>
                     <span>
-                      {isDeid ? '🟢 [De-Identified] ' : '📄 '}
-                      <strong>{d.file_name}</strong> <span className="muted">({d.category})</span>
+                      {isDeid ? `🟢 ${t('deidTag')} ` : '📄 '}
+                      <strong>{d.file_name}</strong> <span className="muted">({translateDocCategory(d.category, lang)})</span>
                     </span>
                     <span className="row" style={{ gap: 6, alignItems: 'center' }}>
                       <a href={`/api/v1/cases/${c.id}/documents/${d.id}?download=1`} target="_blank" rel="noreferrer" className="btn" style={{ padding: '2px 8px', fontSize: '0.78rem', textDecoration: 'none' }}>
-                        ⬇ Download
+                        ⬇ {t('download')}
                       </a>
                       {isDeid && !readOnlyIntake && (
                         <ActionButton
-                          okText="Removed"
+                          okText={t('removedOk')}
                           style={{ padding: '2px 8px', fontSize: '0.78rem', color: '#dc2626', borderColor: '#fca5a5', background: '#fff' }}
                           onClick={async () => {
-                            if (!window.confirm(`Remove "${d.file_name}"?`)) return false;
+                            if (!window.confirm(t('confirmRemoveDoc', { name: d.file_name }))) return false;
                             await api.delete(`/cases/${c.id}/documents/${d.id}`);
                             setTimeout(reload, 850);
                           }}
                         >
-                          🗑 Remove
+                          🗑 {t('removeBtn')}
                         </ActionButton>
                       )}
                     </span>
@@ -241,11 +242,13 @@ function NurseDesk({ c, reload }) {
             </div>
           )}
           <div className="row" style={{ gap: 8, marginTop: 8, alignItems: 'center' }}>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={e => setDeidFile(e.target.files?.[0] || null)} />
+            <input id="deid-file-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }} onChange={e => setDeidFile(e.target.files?.[0] || null)} />
+            <label htmlFor="deid-file-input" className="btn" style={{ margin: 0 }}>{t('chooseFiles')}</label>
+            <span className="muted">{deidFile ? deidFile.name : t('noFileChosen')}</span>
             <ActionButton
               disabled={!deidFile || deidUploading}
               className="btn"
-              okText="Uploaded"
+              okText={t('uploadedOk')}
               onClick={uploadDeidentifiedDoc}
             >
               {t('uploadDeidBtn')}
@@ -269,7 +272,7 @@ function NurseDesk({ c, reload }) {
                 {t('privacyConsentAck')}
               </button>
               <button type="button" className="btn" onClick={() => setShowConsentModal(false)}>
-                Close
+                {t('close')}
               </button>
             </div>
           </div>
@@ -290,18 +293,19 @@ function NurseDesk({ c, reload }) {
             <div>
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>{t('patientReasonOrig')}</label>
               <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, padding: 8, fontSize: '0.85rem', minHeight: 70 }}>
-                <div><strong>Reason:</strong> {c.reason || '—'}</div>
+                <div><strong>{t('reason')}:</strong> {c.reason || '—'}</div>
                 <div className="muted" style={{ marginTop: 4 }}>
-                  Symptoms: {c.history?.symptoms || '—'} · Diagnosis: {c.history?.diagnosis || '—'} · Meds: {c.history?.medications || '—'}
+                  {t('symptoms')}: {c.history?.symptoms || '—'} · {t('diagnosis')}: {c.history?.diagnosis || '—'} · {t('medications')}: {c.history?.medications || '—'}
                 </div>
               </div>
             </div>
             <div>
               <Field label={t('englishClinicalSummary')}>
                 <textarea
+                  dir="ltr"
                   value={transEnReason}
                   onChange={e => setTransEnReason(e.target.value)}
-                  placeholder="Translate or refine the patient's complaint into clear English for the International Consultant..."
+                  placeholder={t('translateComplaintPlaceholder')}
                   style={{ minHeight: 70 }}
                 />
               </Field>
@@ -309,9 +313,10 @@ function NurseDesk({ c, reload }) {
           </div>
           <Field label={t('additionalEnglishHistory')}>
             <input
+              dir="ltr"
               value={transEnHistory}
               onChange={e => setTransEnHistory(e.target.value)}
-              placeholder="Translated symptoms, past history, or medications in English..."
+              placeholder={t('translatedHistoryPlaceholder')}
             />
           </Field>
         </div>
@@ -325,13 +330,14 @@ function NurseDesk({ c, reload }) {
           {[0, 1, 2].map(idx => (
             <Field key={idx} label={`${t('questionLabel')} ${idx + 1} *`}>
               <input
+                dir="ltr"
                 value={questions[idx] || ''}
                 onChange={e => {
                   const next = [...questions];
                   next[idx] = e.target.value;
                   setQuestions(next);
                 }}
-                placeholder={`Enter compulsory clinical question ${idx + 1} in English...`}
+                placeholder={t('compulsoryQuestionPlaceholder', { n: idx + 1 })}
               />
             </Field>
           ))}
@@ -348,11 +354,11 @@ function NurseDesk({ c, reload }) {
         </div>
 
         <div className="row" style={{ marginTop: 12, justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" className="btn" onClick={() => setDeskTab(1)}>{lang === 'ar' ? '→ السابق' : '← Back'}</button>
+          <button type="button" className="btn" onClick={() => setDeskTab(1)}>{dirArrow('back', lang)} {t('back')}</button>
           <div className="row" style={{ gap: 8 }}>
             {!readOnlyIntake && (
               <ActionButton
-                okText="Nurse review completed!"
+                okText={t('nurseReviewCompletedOk')}
                 onClick={async () => { await api.post(`/cases/${c.id}/intake-complete`); setTimeout(reload, 850); }}
                 style={{ background: '#059669', borderColor: '#059669', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
               >
@@ -369,26 +375,26 @@ function NurseDesk({ c, reload }) {
       {deskTab === 3 && (
         <div>
       {/* Case Progression & Actions */}
-      <div style={{ background: '#f8f8f8', borderLeft: '4px solid #0284c7', padding: '10px 14px', marginBottom: 12, fontSize: 13 }}>
+      <div style={{ background: '#f8f8f8', borderInlineStart: '4px solid #0284c7', padding: '10px 14px', marginBottom: 12, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <strong>{t('caseStatusLabel')}</strong> <StatusBadge status={c.status} />
         </div>
         {c.status === 'INITIAL_REVIEW' && (
-          <p style={{ margin: '4px 0 0' }}>Review initial documents and clinical history. Click <strong>"{t('unassigned')} →"</strong> to mark ready for staff assignment, or request additional documents.</p>
+          <p style={{ margin: '4px 0 0' }}>{t('initialReviewGuide', { action: t('unassigned') })}</p>
         )}
         {c.status === 'READY_FOR_ASSIGNMENT' && (
-          <p style={{ margin: '4px 0 0' }}>Assign a dedicated Doctor / Specialist below, or refer the case directly to a Saudi partner day-clinic.</p>
+          <p style={{ margin: '4px 0 0' }}>{t('readyAssignmentGuide')}</p>
         )}
         {c.status === 'SPECIALIST_ASSIGNED' && (
-          <p style={{ margin: '4px 0 0' }}>Doctor assigned. Coordinate appointment schedule, monitor opinion review, or release final report.</p>
+          <p style={{ margin: '4px 0 0' }}>{t('specialistAssignedGuide')}</p>
         )}
       </div>
 
       {!c.payment_confirmed && ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ maxWidth: 320 }} placeholder={t('paymentNote')} value={payNote} onChange={e => setPayNote(e.target.value)} />
-          <ActionButton okText="Payment Verified" onClick={async () => { await api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }); setTimeout(reload, 850); }}>
-            {t('confirmPayment')} & Send Link
+          <ActionButton okText={t('paymentVerifiedOk')} onClick={async () => { await api.post(`/cases/${c.id}/confirm-payment`, { note: payNote }); setTimeout(reload, 850); }}>
+            {t('confirmPaymentSendLink')}
           </ActionButton>
         </div>
       )}
@@ -397,7 +403,7 @@ function NurseDesk({ c, reload }) {
       {['INITIAL_REVIEW', 'READY_FOR_ASSIGNMENT'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
           <input style={{ maxWidth: 320 }} placeholder={t('docsNote')} value={docsNote} onChange={e => setDocsNote(e.target.value)} />
-          <ActionButton okText="Requested" onClick={async () => { await api.post(`/cases/${c.id}/request-documents`, { note: docsNote }); reload(); }}>
+          <ActionButton okText={t('requestedOk')} onClick={async () => { await api.post(`/cases/${c.id}/request-documents`, { note: docsNote }); reload(); }}>
             {t('requestDocs')}
           </ActionButton>
         </div>
@@ -406,11 +412,11 @@ function NurseDesk({ c, reload }) {
       {c.status === 'INITIAL_REVIEW' && (
         <div className="row" style={{ marginTop: 8 }}>
           <ActionButton
-            okText="Moved"
+            okText={t('movedOk')}
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600 }}
             onClick={async () => { await api.patch(`/cases/${c.id}/status`, { to: 'READY_FOR_ASSIGNMENT', version: c.version }); setTimeout(reload, 850); }}
           >
-            {t('approveMoveAssignment')}
+            {t('approveMoveAssignment')} {dirArrow('next', lang)}
           </ActionButton>
         </div>
       )}
@@ -420,10 +426,10 @@ function NurseDesk({ c, reload }) {
           <select data-testid="assign-staff" style={{ maxWidth: 360 }} value={staffId} onChange={e => setStaffId(e.target.value)}>
             <option value="">{t('assignDoctorOption')}</option>
             {directory.filter(s => ['doctor', 'nurse'].includes(s.role)).map(s => (
-              <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · SCFHS: ${s.specialty}` : ''})</option>
+              <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · ${translateDynamic(s.specialty, lang)}` : ''})</option>
             ))}
           </select>
-          <ActionButton disabled={!staffId} okText="Assigned" onClick={async () => { await api.post(`/cases/${c.id}/assign`, { staff_id: staffId }); reload(); }}>
+          <ActionButton disabled={!staffId} okText={t('assignedOk')} onClick={async () => { await api.post(`/cases/${c.id}/assign`, { staff_id: staffId }); reload(); }}>
             {t('assign')}
           </ActionButton>
         </div>
@@ -431,10 +437,10 @@ function NurseDesk({ c, reload }) {
 
       {c.service_type === 'CONSULTATION' && ['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status) && (
         <div style={{ marginTop: 12, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', background: '#fdfdfe' }}>
-          <h4 style={{ margin: '0 0 8px' }}>📅 Stream 2: Online Consultation Scheduling & Consultant Magic Link</h4>
+          <h4 style={{ margin: '0 0 8px' }}>{t('stream2Title')}</h4>
           <div className="grid2">
-            <Field label="Appointment Date & Time"><input type="datetime-local" value={schedAt} onChange={e => setSchedAt(e.target.value)} /></Field>
-            <Field label="Google Meet Room Link (Paste valid Meet URL)">
+            <Field label={t('appointmentDateTime')}><input type="datetime-local" value={schedAt} onChange={e => setSchedAt(e.target.value)} /></Field>
+            <Field label={t('meetUrlLabel')}>
               <input placeholder="https://meet.google.com/xxx-xxxx-xxx" value={meet} onChange={e => setMeet(e.target.value)} dir="ltr" />
             </Field>
           </div>
@@ -442,7 +448,7 @@ function NurseDesk({ c, reload }) {
             {tripartite && (
               <div style={{ marginTop: 8 }}>
                 {!manualSpec && sortedConsultants.length > 0 ? (
-                  <Field label={`Select International Consultant${c.specialty ? ` (Case Specialty: ${c.specialty})` : ''}`}>
+                  <Field label={`${t('selectIntlConsultantLabel')}${c.specialty ? ` (${t('caseSpecialtyLabel')}: ${translateDynamic(c.specialty, lang)})` : ''}`}>
                     <div className="row" style={{ gap: 8 }}>
                       <select
                         value={triSpecialist.id || ''}
@@ -453,27 +459,27 @@ function NurseDesk({ c, reload }) {
                         }}
                         style={{ flex: 1, minWidth: 260 }}
                       >
-                        <option value="">— Select International Consultant —</option>
+                        <option value="">{t('selectIntlConsultantOption')}</option>
                         {sortedConsultants.map(ic => {
                           const isMatch = c.specialty && ic.specialty?.toLowerCase() === c.specialty.toLowerCase();
                           return (
                             <option key={ic.id} value={ic.id}>
-                              {isMatch ? '★ ' : ''}{ic.full_name} — {ic.specialty || 'General Medicine'} ({ic.phone_e164 || 'No phone'})
+                              {isMatch ? '★ ' : ''}{ic.full_name} — {translateDynamic(ic.specialty || 'General Medicine', lang)} ({ic.phone_e164 || t('noPhoneLabel')})
                             </option>
                           );
                         })}
                       </select>
-                      <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(true)}>Enter manually</button>
+                      <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(true)}>{t('enterManually')}</button>
                     </div>
                   </Field>
                 ) : (
                   <div>
                     <div className="grid2">
-                      <Field label="Indian Specialist Name"><input placeholder="e.g. Dr. Ramesh Patel" value={triSpecialist.name} onChange={e => setTriSpecialist({ ...triSpecialist, name: e.target.value })} /></Field>
-                      <Field label="Indian Specialist WhatsApp"><input placeholder="+91XXXXXXXXXX" value={triSpecialist.phone} onChange={e => setTriSpecialist({ ...triSpecialist, phone: e.target.value })} dir="ltr" /></Field>
+                      <Field label={t('intlSpecialistName')}><input placeholder="e.g. Dr. Ramesh Patel" value={triSpecialist.name} onChange={e => setTriSpecialist({ ...triSpecialist, name: e.target.value })} /></Field>
+                      <Field label={t('intlSpecialistWhatsapp')}><input placeholder="+91XXXXXXXXXX" value={triSpecialist.phone} onChange={e => setTriSpecialist({ ...triSpecialist, phone: e.target.value })} dir="ltr" /></Field>
                     </div>
                     {sortedConsultants.length > 0 && (
-                      <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px', marginTop: 6 }} onClick={() => setManualSpec(false)}>← Choose from Consultant List</button>
+                      <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px', marginTop: 6 }} onClick={() => setManualSpec(false)}>{dirArrow('back', lang)} {t('chooseConsultantList')}</button>
                     )}
                   </div>
                 )}
@@ -482,13 +488,13 @@ function NurseDesk({ c, reload }) {
           </div>
           {!canDispatchToConsultant && (
             <p style={{ color: '#dc2626', fontSize: '0.82rem', margin: '8px 0 0' }}>
-              ⚠ Complete all 3 compulsory questions & tick the Saudi Privacy Consent box above before sending the Magic Link.
+              {t('unlockMagicLinkWarning')}
             </p>
           )}
           <div className="row" style={{ marginTop: 10 }}>
             <ActionButton
               disabled={!schedAt || (triSpecialist.name && !canDispatchToConsultant)}
-              okText="Scheduled & Link Ready"
+              okText={t('scheduledLinkReadyOk')}
               onClick={async () => {
                 const res = await api.post(`/cases/${c.id}/schedule`, {
                   scheduled_at: new Date(schedAt).toISOString(),
@@ -513,7 +519,7 @@ function NurseDesk({ c, reload }) {
               }}
               style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600 }}
             >
-              {tripartite ? '🔗 Confirm Slot & Send Magic Link' : 'Confirm Consultation Slot'}
+              {tripartite ? t('confirmSlotSendLink') : t('confirmConsultSlot')}
             </ActionButton>
           </div>
         </div>
@@ -521,18 +527,18 @@ function NurseDesk({ c, reload }) {
 
       {c.service_type === 'CONSULTATION' && c.consultation && (
         <div className="row" style={{ marginTop: 8 }}>
-          <input style={{ maxWidth: 360 }} placeholder="Paste valid Google Meet link (https://meet.google.com/...)" value={meet} onChange={e => setMeet(e.target.value)} dir="ltr" />
-          <ActionButton okText="Meet Link Updated" onClick={async () => { await api.patch(`/cases/${c.id}/meet-link`, { meet_url: meet }); reload(); }}>{t('meetLink')}</ActionButton>
-          {c.consultation.meet_url && <span className="muted">{c.consultation.meet_url}</span>}
+          <input style={{ maxWidth: 360 }} placeholder={t('pasteMeetLinkPlaceholder')} value={meet} onChange={e => setMeet(e.target.value)} dir="ltr" />
+          <ActionButton okText={t('meetLinkUpdatedOk')} onClick={async () => { await api.patch(`/cases/${c.id}/meet-link`, { meet_url: meet }); reload(); }}>{t('meetLink')}</ActionButton>
+          {c.consultation.meet_url && <span className="muted" dir="ltr">{c.consultation.meet_url}</span>}
         </div>
       )}
 
       {c.service_type === 'GMO' && ['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status) && (
         <div style={{ marginTop: 12, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '12px', background: '#fdfdfe' }}>
-          <h4 style={{ margin: '0 0 8px' }}>{t('stream1Title')}{c.specialty ? ` · ${c.specialty}` : ''}</h4>
+          <h4 style={{ margin: '0 0 8px' }}>{t('stream1Title')}{c.specialty ? ` · ${translateDynamic(c.specialty, lang)}` : ''}</h4>
           {!canDispatchToConsultant && (
             <p style={{ color: '#dc2626', fontSize: '0.82rem', margin: '0 0 8px' }}>
-              ⚠ Complete all 3 compulsory questions & tick the Saudi Privacy Consent box above to unlock sending the Magic Link.
+              {t('unlockMagicLinkWarning')}
             </p>
           )}
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -547,36 +553,36 @@ function NurseDesk({ c, reload }) {
                   }}
                   style={{ minWidth: 260, flex: 1 }}
                 >
-                  <option value="">— Select International Consultant —</option>
+                  <option value="">{t('selectIntlConsultantOption')}</option>
                   {sortedConsultants.map(ic => {
                     const isMatch = c.specialty && ic.specialty?.toLowerCase() === c.specialty.toLowerCase();
                     return (
                       <option key={ic.id} value={ic.id}>
-                        {isMatch ? '★ ' : ''}{ic.full_name} — {ic.specialty || 'General Medicine'} ({ic.phone_e164 || 'No phone'})
+                        {isMatch ? '★ ' : ''}{ic.full_name} — {translateDynamic(ic.specialty || 'General Medicine', lang)} ({ic.phone_e164 || t('noPhoneLabel')})
                       </option>
                     );
                   })}
                 </select>
-                <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(true)}>Enter manually</button>
+                <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(true)}>{t('enterManually')}</button>
               </>
             ) : (
               <>
                 <input style={{ maxWidth: 200 }} placeholder={t('specialistName')} value={spec.name} onChange={e => setSpec({ ...spec, name: e.target.value })} />
                 <input style={{ maxWidth: 180 }} placeholder="+91XXXXXXXXXX" value={spec.phone} onChange={e => setSpec({ ...spec, phone: e.target.value })} dir="ltr" />
                 {sortedConsultants.length > 0 && (
-                  <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(false)}>← Consultant List</button>
+                  <button type="button" className="btn" style={{ fontSize: '0.8rem', padding: '4px 8px' }} onClick={() => setManualSpec(false)}>{dirArrow('back', lang)} {t('consultantList')}</button>
                 )}
               </>
             )}
             <select value={spec.request_type || 'fresh_case'} onChange={e => setSpec({ ...spec, request_type: e.target.value })} style={{ maxWidth: 160 }}>
-              <option value="fresh_case">Fresh Case</option>
-              <option value="additional_reports">Additional Reports</option>
-              <option value="second_review">Second Review</option>
-              <option value="follow_up">Follow-Up Review</option>
+              <option value="fresh_case">{t('freshCase')}</option>
+              <option value="additional_reports">{t('additionalReports')}</option>
+              <option value="second_review">{t('secondReview')}</option>
+              <option value="follow_up">{t('followUpReview')}</option>
             </select>
             <ActionButton
               disabled={!spec.name || !spec.phone || !canDispatchToConsultant}
-              okText="Magic Link Sent"
+              okText={t('magicLinkSentOk')}
               style={{ background: canDispatchToConsultant ? '#0284c7' : '#94a3b8', borderColor: canDispatchToConsultant ? '#0284c7' : '#94a3b8', color: '#fff', fontWeight: 600 }}
               onClick={async () => {
                 const res = await api.post(`/cases/${c.id}/reviews/dispatch`, {
@@ -607,12 +613,12 @@ function NurseDesk({ c, reload }) {
       {/* Bridge 1: Refer to Saudi Hospital Day-Clinic (Stream 3) */}
       {['INITIAL_REVIEW', 'READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status) && (
         <div style={{ marginTop: 14, border: '1px solid #cbd5e1', borderRadius: '8px', padding: 12, background: '#fafafa' }}>
-          <h3>🏥 Stream 3: Refer to Saudi Hospital Partner Day-Clinic</h3>
+          <h3>{t('stream3Title')}</h3>
           {c.hospital_handoff ? (
             <div>
-              <p>✓ <strong>Referred to:</strong> {c.hospital_handoff.hospital_name || c.hospital_handoff.hospital_id}</p>
-              <p className="muted">Appointment: {c.hospital_handoff.appointment_date} {c.hospital_handoff.appointment_time} · Case: {c.hospital_handoff.hospital_case_number}</p>
-              <span className="badge" style={{ fontSize: 16 }}>Check-in Code: {c.hospital_handoff.checkin_code}</span>
+              <p>✓ <strong>{t('referredToLabel')}</strong> {c.hospital_handoff.hospital_name || c.hospital_handoff.hospital_id}</p>
+              <p className="muted">{t('appointmentLabel')} <span dir="ltr">{c.hospital_handoff.appointment_date} {c.hospital_handoff.appointment_time}</span> · {t('caseLabel')}: <span dir="ltr">{c.hospital_handoff.hospital_case_number}</span></p>
+              <span className="badge" style={{ fontSize: 16 }}>{t('checkinCodeLabel')} <span dir="ltr">{c.hospital_handoff.checkin_code}</span></span>
             </div>
           ) : (
             <Bridge1ReferralForm caseId={c.id} onReferred={reload} />
@@ -620,32 +626,33 @@ function NurseDesk({ c, reload }) {
         </div>
       )}
 
-      {/* Active Specialist Magic Link Console (Visible whenever a link exists, or for assigned/scheduled cases) */}
+      {/* Active Specialist Magic Link Console */}
       {(generatedLink || latestLink || ['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED', 'APPOINTMENT_SCHEDULED', 'IN_PROGRESS', 'REVIEW_RECEIVED'].includes(c.status)) && (
         <div style={{ marginTop: 14, border: '1px solid #0284c7', borderRadius: '8px', padding: 14, background: '#f0f9ff' }}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ margin: 0, color: '#0369a1', display: 'flex', alignItems: 'center', gap: 6 }}>
-              🔗 <span>Active Indian Specialist Magic Link</span>
+              🔗 <span>{t('activeMagicLinkTitle')}</span>
             </h4>
             {latestLink && (
               <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '0.8rem' }}>
-                Status: {linkState} {latestLink.revoked_at ? `[${t('linkRevoked')}]` : ''}
+                {t('status')}: {linkState} {latestLink.revoked_at ? `[${t('linkRevoked')}]` : ''}
               </span>
             )}
           </div>
 
           {latestLink && (
             <p className="muted" style={{ margin: '6px 0 10px', fontSize: '0.85rem' }}>
-              <strong>Doctor:</strong> {latestLink.specialist_name} · <strong>WhatsApp:</strong> {latestLink.specialist_phone} · <strong>Expires:</strong> {fmtDate(latestLink.expires_at)}
+              <strong>{t('doctor')}:</strong> {latestLink.specialist_name} · <strong>{t('whatsapp')}:</strong> <span dir="ltr">{latestLink.specialist_phone}</span> · <strong>{t('expires')}:</strong> {fmtDate(latestLink.expires_at)}
             </p>
           )}
 
           {generatedLink ? (
             <div style={{ background: '#fff', border: '1px solid #bae6fd', borderRadius: 6, padding: 10, marginTop: 8 }}>
-              <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: 4, fontWeight: 600 }}>DIRECT SECURE URL (NO LOGIN / NO PASSWORD NEEDED):</div>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: 4, fontWeight: 600 }}>{t('directSecureUrl')}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <input
                   readOnly
+                  dir="ltr"
                   value={generatedLink}
                   style={{ flex: 1, minWidth: 260, fontFamily: 'monospace', fontSize: '0.82rem', padding: '6px 10px', background: '#f8fafc' }}
                   onClick={e => e.target.select()}
@@ -654,12 +661,12 @@ function NurseDesk({ c, reload }) {
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(generatedLink);
-                    alert('Copied Magic Link to clipboard!');
+                    alert(t('copiedMagicLinkAlert'));
                   }}
                   className="btn"
                   style={{ padding: '6px 12px', fontSize: '0.85rem' }}
                 >
-                  📋 Copy Link
+                  {t('copyLinkBtn')}
                 </button>
                 <a
                   href={generatedLink}
@@ -668,14 +675,14 @@ function NurseDesk({ c, reload }) {
                   className="btn"
                   style={{ padding: '6px 12px', fontSize: '0.85rem', background: '#0284c7', color: '#fff', textDecoration: 'none', fontWeight: 600 }}
                 >
-                  ↗ Open Specialist Review
+                  {t('openSpecialistReview')}
                 </a>
               </div>
             </div>
           ) : (
             <div style={{ marginTop: 8 }}>
               <ActionButton
-                okText="Link Ready"
+                okText={t('linkReadyOk')}
                 onClick={async () => {
                   const res = await api.post(`/cases/${c.id}/reissue-link`, {});
                   if (res.data?.review_url) {
@@ -688,7 +695,7 @@ function NurseDesk({ c, reload }) {
                 }}
                 style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontSize: '0.85rem', padding: '6px 14px', fontWeight: 600 }}
               >
-                🔗 Show / Open Specialist Magic Link
+                {t('showOpenMagicLink')}
               </ActionButton>
             </div>
           )}
@@ -696,7 +703,7 @@ function NurseDesk({ c, reload }) {
           <div className="row" style={{ marginTop: 10, gap: 10 }}>
             {generatedLink && (
               <ActionButton
-                okText="New Link Ready"
+                okText={t('newLinkReadyOk')}
                 onClick={async () => {
                   const res = await api.post(`/cases/${c.id}/reissue-link`, {});
                   if (res.data?.review_url) {
@@ -709,12 +716,12 @@ function NurseDesk({ c, reload }) {
                 }}
                 style={{ fontSize: '0.8rem', padding: '4px 8px' }}
               >
-                🔄 Reissue New Link
+                {t('reissueNewLink')}
               </ActionButton>
             )}
             {latestLink && !latestLink.revoked_at && (
               <ActionButton
-                okText="Revoked"
+                okText={t('revokedOk')}
                 onClick={async () => { await api.post(`/cases/${c.id}/revoke-link`); reload(); }}
                 style={{ fontSize: '0.8rem', padding: '4px 8px', color: '#dc2626' }}
               >
@@ -727,7 +734,7 @@ function NurseDesk({ c, reload }) {
 
       {c.service_type === 'SERVICE' && ['SPECIALIST_ASSIGNED', 'IN_PROGRESS'].includes(c.status) && (
         <div className="row" style={{ marginTop: 8 }}>
-          <ActionButton okText="Completed" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.patch(`/cases/${c.id}/status`, { to: 'COMPLETED', version: c.version, note: 'Service delivered' }); reload(); }}>
+          <ActionButton okText={t('completedOk')} onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.patch(`/cases/${c.id}/status`, { to: 'COMPLETED', version: c.version, note: 'Service delivered' }); reload(); }}>
             {t('completeService')}
           </ActionButton>
         </div>
@@ -736,7 +743,7 @@ function NurseDesk({ c, reload }) {
         <div style={{ marginTop: 12 }}>
           <div className="row" style={{ marginTop: 8 }}>
             <input style={{ maxWidth: 280 }} placeholder={t('cancelReason')} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
-            <ActionButton disabled={!cancelReason.trim()} okText="Cancelled" onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.post(`/cases/${c.id}/cancel`, { reason: cancelReason }); reload(); }}>
+            <ActionButton disabled={!cancelReason.trim()} okText={t('cancelledOk')} onClick={async () => { if (!window.confirm(t('confirmSubmit'))) return false; await api.post(`/cases/${c.id}/cancel`, { reason: cancelReason }); reload(); }}>
               {t('cancelCase')}
             </ActionButton>
           </div>
@@ -753,20 +760,20 @@ function NurseDesk({ c, reload }) {
         <div style={{ marginTop: 14, border: '2px solid #16a34a', borderRadius: '8px', padding: 14, background: '#f0fdf4' }}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: '0 0 8px', color: '#166534', display: 'flex', alignItems: 'center', gap: 6 }}>
-              📄 <span>Final Medical Opinion Report Preview</span>
+              📄 <span>{t('finalReportPreviewTitle')}</span>
             </h3>
             <span className="badge" style={{ background: '#dcfce7', color: '#166534', fontWeight: 600 }}>
-              Status: Ready for Release
+              {t('readyForRelease')}
             </span>
           </div>
           <p className="muted" style={{ margin: '4px 0 10px', fontSize: '0.85rem' }}>
-            The global specialist has submitted their clinical findings. Please review the report below before releasing it to the patient.
+            {t('reportReadyGuide')}
           </p>
-          <pre className="report" style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '12px', whiteSpace: 'pre-wrap' }}>
-            {reportText || 'No report text available'}
+          <pre className="report" dir="ltr" style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '12px', whiteSpace: 'pre-wrap' }}>
+            {reportText || t('noReportText')}
           </pre>
           <div style={{ marginTop: 12 }}>
-            <Field label="Arabic Final Report for Patient (التقرير الطبي النهائي بالعربية — Required *)">
+            <Field label={t('arabicFinalReportLabel')}>
               <textarea
                 dir="rtl"
                 required
@@ -778,22 +785,22 @@ function NurseDesk({ c, reload }) {
             </Field>
             {!finalReportAr.trim() && (
               <p style={{ color: '#dc2626', fontSize: '0.82rem', margin: '4px 0 0' }}>
-                ⚠ Arabic translation is mandatory before releasing the final report to the patient.
+                {t('arabicTransRequiredWarning')}
               </p>
             )}
           </div>
           <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <ActionButton
               disabled={!finalReportAr.trim()}
-              okText="Released to Patient"
+              okText={t('releasedToPatientOk')}
               style={{ background: finalReportAr.trim() ? '#16a34a' : '#94a3b8', borderColor: finalReportAr.trim() ? '#16a34a' : '#94a3b8', color: '#fff', fontWeight: 700, padding: '10px 22px', fontSize: '1rem', borderRadius: '6px', cursor: finalReportAr.trim() ? 'pointer' : 'not-allowed' }}
               onClick={async () => {
-                if (!window.confirm(t('confirmSubmit') || 'Confirm release Arabic report to patient?')) return false;
+                if (!window.confirm(t('confirmSubmit'))) return false;
                 await api.post(`/cases/${c.id}/release`, { final_report_ar: finalReportAr.trim() });
                 reload();
               }}
             >
-              ✓ Release Final Report to Patient
+              {t('releaseFinalReportBtn')}
             </ActionButton>
             <a
               className="btn"
@@ -801,7 +808,7 @@ function NurseDesk({ c, reload }) {
               download={`Medical_Report_${c.case_number}.pdf`}
               style={{ textDecoration: 'none', display: 'inline-block', padding: '10px 16px' }}
             >
-              📥 Download PDF Report
+              {t('downloadPdfReport')}
             </a>
           </div>
         </div>
@@ -812,12 +819,12 @@ function NurseDesk({ c, reload }) {
         <div style={{ marginTop: 14, border: '1px solid #86efac', borderRadius: '8px', padding: 14, background: '#f0fdf4' }}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ margin: 0, color: '#166534', display: 'flex', alignItems: 'center', gap: 6 }}>
-              ✓ <span>Medical Report Released & Delivered to Patient</span>
+              ✓ <span>{t('reportReleasedTitle')}</span>
             </h4>
-            <span className="badge" style={{ background: '#dcfce7', color: '#166534', fontWeight: 600 }}>COMPLETED</span>
+            <span className="badge" style={{ background: '#dcfce7', color: '#166534', fontWeight: 600 }}>{translateStatus(c.status, lang)}</span>
           </div>
           <pre className="report" style={{ background: '#fff', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '12px', marginTop: 10, whiteSpace: 'pre-wrap' }}>
-            {reportText || c.final_report_en || 'Report released to patient'}
+            {(lang === 'ar' && c.final_report_ar) || reportText || c.final_report_en || t('reportReleasedFallback')}
           </pre>
           <div style={{ marginTop: 10 }}>
             <a
@@ -826,7 +833,7 @@ function NurseDesk({ c, reload }) {
               download={`Medical_Report_${c.case_number}.pdf`}
               style={{ textDecoration: 'none', display: 'inline-block', padding: '8px 14px' }}
             >
-              📥 Download PDF Report
+              {t('downloadPdfReport')}
             </a>
           </div>
         </div>
@@ -850,7 +857,7 @@ const CoordinatorPanel = NurseDesk;
 const NursePanel = NurseDesk;
 
 function DoctorPanel({ c, reload }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [state, run] = useAction(reload);
   const [notes, setNotes] = useState(null);
   const [savedAt, setSavedAt] = useState('');
@@ -911,25 +918,25 @@ function DoctorPanel({ c, reload }) {
 
       {c.vitals?.[0] && (
         <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px 14px', marginBottom: '14px', fontSize: '0.88rem' }}>
-          <strong style={{ color: '#0f172a' }}>🩺 Nurse Triage Vitals:</strong>{' '}
-          BP: {c.vitals[0].blood_pressure || '—'} · HR: {c.vitals[0].heart_rate ?? '—'} bpm · Temp: {c.vitals[0].temperature ?? '—'} °C · SpO2: {c.vitals[0].spo2 ?? '—'}% · Weight: {c.vitals[0].weight ?? '—'} kg
-          {c.vitals[0].nursing_notes && <div style={{ marginTop: '4px', color: '#475569' }}><em>Triage Observations: {c.vitals[0].nursing_notes}</em></div>}
+          <strong style={{ color: '#0f172a' }}>{t('nurseTriageVitals')}</strong>{' '}
+          {t('bp')}: {c.vitals[0].blood_pressure || '—'} · {t('hr')}: {c.vitals[0].heart_rate ?? '—'} · {t('temp')}: {c.vitals[0].temperature ?? '—'} · {t('spo2')}: {c.vitals[0].spo2 ?? '—'} · {t('weight')}: {c.vitals[0].weight ?? '—'}
+          {c.vitals[0].nursing_notes && <div style={{ marginTop: '4px', color: '#475569' }}><em>{t('triageObservations')} {c.vitals[0].nursing_notes}</em></div>}
         </div>
       )}
 
       {parentCtx && (
         <details open>
-          <summary>{t('previousConsultation')} — {parentCtx.case_number}</summary>
+          <summary>{t('previousConsultation')} — <span dir="ltr">{parentCtx.case_number}</span></summary>
           <div className="inner">
             {parentCtx.consultation?.final_report && <pre className="report">{parentCtx.consultation.final_report}</pre>}
             {parentCtx.consultation?.notes_draft?.diagnosis && <p>{t('diagnosis')}: {parentCtx.consultation.notes_draft.diagnosis}</p>}
-            {parentCtx.review && <pre className="report">{`FINDINGS:\n${parentCtx.review.findings}\n\nRECOMMENDATION:\n${parentCtx.review.recommendation}`}</pre>}
+            {parentCtx.review && <pre className="report">{`${t('findingsHeader')}:\n${parentCtx.review.findings}\n\n${t('recommendationHeader')}:\n${parentCtx.review.recommendation}`}</pre>}
           </div>
         </details>
       )}
 
       {!!c.vitals?.length && (
-        <p className="muted">{t('vitals')}: BP {c.vitals[0].blood_pressure || '—'} · HR {c.vitals[0].heart_rate ?? '—'} · T {c.vitals[0].temperature ?? '—'} · SpO2 {c.vitals[0].spo2 ?? '—'} {c.vitals[0].nursing_notes ? `· ${c.vitals[0].nursing_notes}` : ''}</p>
+        <p className="muted">{t('vitals')}: {t('bp')} {c.vitals[0].blood_pressure || '—'} · {t('hr')} {c.vitals[0].heart_rate ?? '—'} · {t('temp')} {c.vitals[0].temperature ?? '—'} · {t('spo2')} {c.vitals[0].spo2 ?? '—'} {c.vitals[0].nursing_notes ? `· ${c.vitals[0].nursing_notes}` : ''}</p>
       )}
 
       {/* Live Video Session & Tripartite Control Banner for Doctor */}
@@ -937,14 +944,14 @@ function DoctorPanel({ c, reload }) {
         <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '6px', padding: '12px 14px', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <strong style={{ color: '#166534', display: 'block', fontSize: '0.95rem' }}>
-              🔴 Live Video Room: {c.consultation.scheduled_at ? fmtDate(c.consultation.scheduled_at) : 'Active Session'}
+              {t('liveVideoRoom')} {c.consultation.scheduled_at ? fmtDate(c.consultation.scheduled_at) : t('activeSession')}
             </strong>
             {c.magic_links?.[0]?.specialist_name ? (
               <span style={{ fontSize: '0.85rem', color: '#15803d' }}>
-                🌐 Live Tripartite with Global Specialist: <strong>{c.magic_links[0].specialist_name}</strong> ({c.magic_links[0].specialist_phone})
+                {t('liveTripartiteWith')} <strong>{c.magic_links[0].specialist_name}</strong> (<span dir="ltr">{c.magic_links[0].specialist_phone}</span>)
               </span>
             ) : (
-              <span style={{ fontSize: '0.85rem', color: '#15803d' }}>Direct Teleconsultation with Patient</span>
+              <span style={{ fontSize: '0.85rem', color: '#15803d' }}>{t('directTeleconsult')}</span>
             )}
           </div>
           <a
@@ -954,7 +961,7 @@ function DoctorPanel({ c, reload }) {
             rel="noreferrer"
             style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '8px 16px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
-            🎥 Join Video Call (Google Meet) →
+            {t('joinVideoCallMeet')} {dirArrow('next', lang)}
           </a>
         </div>
       )}
@@ -962,11 +969,11 @@ function DoctorPanel({ c, reload }) {
       <div className="row">
         {['SPECIALIST_ASSIGNED', 'APPOINTMENT_SCHEDULED'].includes(c.status) && (
           <ActionButton
-            okText="Started"
+            okText={t('startedOk')}
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600, padding: '6px 14px' }}
             onClick={async () => { await api.post(`/cases/${c.id}/start`); reload(); }}
           >
-            ▶ {c.service_type === 'GMO' ? 'Start Medical Review' : t('start')}
+            ▶ {c.service_type === 'GMO' ? t('startMedicalReview') : t('start')}
           </ActionButton>
         )}
       </div>
@@ -980,8 +987,8 @@ function DoctorPanel({ c, reload }) {
           <Field label={t('findings')}><textarea value={notes.findings} onChange={e => setNote('findings', e.target.value)} /></Field>
           <Field label={t('plan')}><textarea value={notes.plan} onChange={e => setNote('plan', e.target.value)} /></Field>
           <div className="row">
-            <ActionButton okText="Saved" onClick={saveNotes}>{t('save')}</ActionButton>
-            {savedAt && <span className="muted">{t('savedAt')}: {fmtDate(savedAt)} ({t('autosaved')} 60s)</span>}
+            <ActionButton okText={t('savedOk')} onClick={saveNotes}>{t('save')}</ActionButton>
+            {savedAt && <span className="muted">{t('savedAt')}: {fmtDate(savedAt)} ({t('autosaved')})</span>}
           </div>
         </>
       )}
@@ -1001,13 +1008,13 @@ function DoctorPanel({ c, reload }) {
           )}
           <ActionButton
             disabled={!report.trim()}
-            okText="Submitted"
+            okText={t('submittedOk')}
             style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff', fontWeight: 600, padding: '8px 16px' }}
             onClick={async () => {
               if (!window.confirm(t('confirmSubmit'))) return false;
               await api.post(`/cases/${c.id}/report`, { report, follow_up_recommended: fu.on, follow_up_timeframe: fu.timeframe, follow_up_type: fu.type, follow_up_reason: fu.reason });
               reload();
-              return 'Medical opinion submitted to ALO Nurse for final release';
+              return t('opinionSubmittedToNurseMsg');
             }}
           >
             ✓ {t('finalizeAndSubmit')}
@@ -1040,7 +1047,7 @@ function DoctorPanel({ c, reload }) {
             <Field label={t('route')}><input value={rx.route} onChange={e => setRx({ ...rx, route: e.target.value })} /></Field>
             <Field label={t('instructions')}><input value={rx.special_instructions} onChange={e => setRx({ ...rx, special_instructions: e.target.value })} /></Field>
           </div>
-          <ActionButton disabled={!rx.drug_name.trim()} okText="Added" onClick={async () => {
+          <ActionButton disabled={!rx.drug_name.trim()} okText={t('addedOk')} onClick={async () => {
             await api.post(`/cases/${c.id}/prescriptions`, { ...rx, source: rxTab });
             setRx({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
             reload();
@@ -1049,21 +1056,23 @@ function DoctorPanel({ c, reload }) {
       )}
 
       {!!c.prescriptions?.length && (
-        <table>
-          <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th><th>{t('type')}</th></tr></thead>
-          <tbody>
-            {c.prescriptions.map(x => (
-              <tr key={x.id}><td>{x.drug_name}</td><td>{x.dosage || '—'}</td><td>{x.frequency || '—'}</td><td>{x.duration || '—'}</td><td>{x.route || '—'}</td><td>{x.source}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="alo-table-wrap">
+          <table>
+            <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th><th>{t('type')}</th></tr></thead>
+            <tbody>
+              {c.prescriptions.map(x => (
+                <tr key={x.id}><td>{x.drug_name}</td><td>{x.dosage || '—'}</td><td>{translateDynamic(x.frequency, lang) || '—'}</td><td>{x.duration || '—'}</td><td>{translateDynamic(x.route, lang) || '—'}</td><td>{translateStatus(x.source, lang)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
 }
 
 function Bridge1ReferralForm({ caseId, onReferred }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [hospitals, setHospitals] = useState([]);
   const [hospId, setHospId] = useState('');
   const [apptDate, setApptDate] = useState('');
@@ -1099,26 +1108,26 @@ function Bridge1ReferralForm({ caseId, onReferred }) {
     <form onSubmit={doRefer} style={{ marginTop: 8 }}>
       <Msg err={err} />
       <div className="grid2">
-        <Field label="Target Saudi Hospital">
+        <Field label={t('targetSaudiHospital')}>
           <select required value={hospId} onChange={e => setHospId(e.target.value)}>
-            <option value="">-- Choose Hospital --</option>
-            {hospitals.map(h => <option key={h.id} value={h.id}>{h.name} ({h.city})</option>)}
+            <option value="">{t('chooseHospitalOption')}</option>
+            {hospitals.map(h => <option key={h.id} value={h.id}>{h.name} ({translateDynamic(h.city, lang)})</option>)}
           </select>
         </Field>
-        <Field label="Appointment Date">
+        <Field label={t('appointmentDate')}>
           <input type="date" value={apptDate} onChange={e => setApptDate(e.target.value)} />
         </Field>
       </div>
       <div className="grid2">
-        <Field label="Appointment Time">
+        <Field label={t('appointmentTimeOnly')}>
           <input type="time" value={apptTime} onChange={e => setApptTime(e.target.value)} />
         </Field>
-        <Field label="Referral Note">
-          <input value={summary} onChange={e => setSummary(e.target.value)} placeholder="Triage referral note" />
+        <Field label={t('referralNote')}>
+          <input value={summary} onChange={e => setSummary(e.target.value)} placeholder={t('triageReferralNotePlaceholder')} />
         </Field>
       </div>
       <button type="submit" disabled={busy || !hospId} style={{ marginTop: 8 }}>
-        {busy ? t('loading') : 'Book Slot & Generate Check-in Code'}
+        {busy ? t('loading') : t('bookSlotGenerateCode')}
       </button>
     </form>
   );
@@ -1126,7 +1135,7 @@ function Bridge1ReferralForm({ caseId, onReferred }) {
 
 export default function CaseOps() {
   const { id } = useParams();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { session } = useAuth();
   const role = session?.role;
   const { data: c, err, loading, reload } = useAsync(() => api.get(`/cases/${id}`).then(r => r.data), [id]);
@@ -1141,7 +1150,7 @@ export default function CaseOps() {
         <h1>{c.case_number}</h1>
         <button onClick={reload}>{t('refresh')}</button>
       </div>
-      <p><StatusBadge status={c.status} /> <span className="muted">{c.service_type}{c.service_subtype ? ` / ${c.service_subtype}` : ''} · {c.specialty || ''} · {t('created')}: {fmtDate(c.created_at)}</span></p>
+      <p><StatusBadge status={c.status} /> <span className="muted">{translateStatus(c.service_type, lang)}{c.service_subtype ? ` / ${translateStatus(c.service_subtype, lang)}` : ''} · {c.specialty ? translateDynamic(c.specialty, lang) : ''} · {t('created')}: {fmtDate(c.created_at)}</span></p>
       {c.escalated && <p><strong>[{t('escalate')}]</strong></p>}
 
       {/* DEC-070: Live Courier Stepper at top of Case Operations (hidden for one-way Nurse Enquiry) */}
@@ -1151,7 +1160,7 @@ export default function CaseOps() {
 
       <section className="box">
         <h2>{t('patientInfo')}</h2>
-        <p>{c.patient?.full_name} · {c.patient?.phone} · {c.patient?.dob || '—'} · {c.patient?.gender || '—'} · {c.patient?.nationality || '—'}</p>
+        <p>{c.patient?.full_name} · <span dir="ltr">{c.patient?.phone}</span> · {c.patient?.dob || '—'} · {c.patient?.gender === 'MALE' ? t('male') : c.patient?.gender === 'FEMALE' ? t('female') : (c.patient?.gender || '—')} · {c.patient?.nationality || '—'}</p>
         <h3>{t('reason')}</h3><p>{c.reason}</p>
         {c.history && Object.keys(c.history).length > 0 && (
           <p className="muted">
@@ -1159,7 +1168,7 @@ export default function CaseOps() {
             {c.history.preferred_time ? ` · ${t('appointmentTime')}: ${fmtDate(c.history.preferred_time)}` : ''}
           </p>
         )}
-        {c.purpose && <p>{t('purpose')}: {c.purpose}</p>}
+        {c.purpose && <p>{t('purpose')}: {translatePurpose(c.purpose, lang)}</p>}
       </section>
 
       {['nurse', 'coordinator', 'admin'].includes(role) && <NurseDesk c={c} reload={reload} />}
@@ -1168,7 +1177,7 @@ export default function CaseOps() {
       <section className="box">
         <h2>{t('assignments')}</h2>
         {!c.assignments?.length && <p className="muted">{t('noItems')}</p>}
-        {c.assignments?.map(a => <p key={a.id}>{a.staff?.full_name || a.staff_id} — {t(a.role || 'nurse')}{a.staff?.specialty ? ` · ${a.staff.specialty}` : ''}</p>)}
+        {c.assignments?.map(a => <p key={a.id}>{a.staff?.full_name || a.staff_id} — {translateRole(a.role || 'nurse', lang)}{a.staff?.specialty ? ` · ${translateDynamic(a.staff.specialty, lang)}` : ''}</p>)}
       </section>
 
       <section className="box">
@@ -1179,8 +1188,8 @@ export default function CaseOps() {
 
       {c.review && (
         <section className="box">
-          <h2>{t('intlReviews')} [{c.review.status}]</h2>
-          {c.review.findings && <pre className="report">{`FINDINGS:\n${c.review.findings}\n\nRECOMMENDATION:\n${c.review.recommendation || ''}`}</pre>}
+          <h2>{t('intlReviews')} [{translateStatus(c.review.status, lang)}]</h2>
+          {c.review.findings && <pre className="report">{`${t('findingsHeader')}:\n${c.review.findings}\n\n${t('recommendationHeader')}:\n${c.review.recommendation || ''}`}</pre>}
         </section>
       )}
 

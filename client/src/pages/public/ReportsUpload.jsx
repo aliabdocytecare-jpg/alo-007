@@ -17,7 +17,7 @@ export default function ReportsUpload() {
   const fetchRequest = () => {
     api.get(`/public/reports-request/${token}`)
       .then(r => setData(r.data))
-      .catch(e => setErr(errMsg(e) || 'Invalid or expired upload link'))
+      .catch(e => setErr(errMsg(e) || t('invalidExpiredUploadLink')))
       .finally(() => setLoading(false));
   };
 
@@ -37,10 +37,10 @@ export default function ReportsUpload() {
       fd.append('item_index', index);
 
       await api.post(`/public/reports-request/${token}/upload`, fd);
-      setOk(`Uploaded successfully: ${file.name}`);
+      setOk(t('uploadedFileSuccess', { name: file.name }));
       fetchRequest();
     } catch (e) {
-      setErr(errMsg(e) || 'File upload failed');
+      setErr(errMsg(e) || t('fileUploadFailed'));
     } finally {
       setUploadingIdx(null);
     }
@@ -61,7 +61,7 @@ export default function ReportsUpload() {
         {header}
         <section className="box">
           <Msg err={err} />
-          <p className="muted">This document upload link may have expired or is invalid. Please contact AloDoc coordination.</p>
+          <p className="muted">{t('uploadLinkExpiredDesc')}</p>
         </section>
       </div>
     );
@@ -77,7 +77,7 @@ export default function ReportsUpload() {
         <h1>{t('reportsUpload')}</h1>
         <p className="muted">{t('caseId')}: <strong>{caseNumber}</strong></p>
         <p>{t('reportsUploadHelp')}</p>
-        {data?.notes && <p className="muted"><strong>ALO Nurse Note:</strong> {data.notes}</p>}
+        {data?.notes && <p className="muted"><strong>{t('nurseNoteLabel')}</strong> {data.notes}</p>}
 
         <Msg err={err} ok={ok} />
 
@@ -90,7 +90,7 @@ export default function ReportsUpload() {
                   {item.name} {item.required && <span style={{ color: '#000', fontWeight: 'bold' }}>*</span>}
                 </strong>
                 <span className="badge">
-                  {item.status === 'received' ? '✓ Received' : item.status === 'waived' ? 'Waived' : 'Pending Upload'}
+                  {item.status === 'received' ? t('receivedStatus') : item.status === 'waived' ? t('waivedStatus') : t('pendingUploadStatus')}
                 </span>
               </div>
               {item.description && <p className="muted" style={{ margin: '6px 0' }}>{item.description}</p>}
@@ -105,7 +105,7 @@ export default function ReportsUpload() {
                     disabled={uploadingIdx === idx}
                   />
                   <label htmlFor={`file-input-${idx}`} className="btn" style={{ cursor: 'pointer' }}>
-                    {uploadingIdx === idx ? t('loading') : 'Choose & Upload File'}
+                    {uploadingIdx === idx ? t('loading') : t('chooseUploadFile')}
                   </label>
                 </div>
               )}

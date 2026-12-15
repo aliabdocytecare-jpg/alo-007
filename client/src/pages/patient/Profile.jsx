@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, dirArrow } from '../../lib/i18n';
 import { Msg, useAsync } from '../../components/ui';
 
 export default function Profile() {
@@ -16,7 +16,7 @@ export default function Profile() {
     <div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <h1>{t('profile')}</h1>
-        <Link className="btn" to="/">← {isAr ? 'الرئيسية' : 'Home'}</Link>
+        <Link className="btn" to="/">{dirArrow('back', lang)} {t('home')}</Link>
       </div>
       <Msg err={err} />
       {loading && !p.full_name && <p className="muted">{t('loading')}</p>}

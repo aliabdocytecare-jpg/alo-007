@@ -42,7 +42,7 @@ function loginPathForSession(session) {
 
 function Layout({ children }) {
   const { session, logout } = useAuth();
-  const { t, toggle } = useI18n();
+  const { lang, t, toggle } = useI18n();
   const nav = useNavigate();
   const [unread, setUnread] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 860 : true));
@@ -65,7 +65,7 @@ function Layout({ children }) {
     nav(dest, { replace: true });
   };
   const hospId = session?.hospital_id || session?.profile?.hospital_id || session?.hospital?.id;
-  const tenantName = session?.tenant?.name || session?.hospital?.name || 'Hospital Clinic';
+  const tenantName = (lang === 'ar' && (session?.tenant?.name_ar || session?.hospital?.name_ar)) || session?.tenant?.name || session?.hospital?.name || t('hospitalClinic');
 
   const isPatient = session?.kind === 'patient';
   const useSideNav = Boolean(session) && !isPatient;
@@ -107,7 +107,7 @@ function Layout({ children }) {
         <button
           type="button"
           className="alo-hamburger-btn"
-          aria-label="Toggle Menu"
+          aria-label={t('toggleMenu')}
           onClick={() => setSidebarOpen(o => !o)}
         >
           ☰

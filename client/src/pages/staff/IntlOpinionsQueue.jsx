@@ -1,11 +1,11 @@
 // DEC-056: ALO Platform Coordinator — International Second Opinions Queue (Bridge 2)
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateStatus, translateDynamic } from '../../lib/i18n';
 import { Msg, Field, Spinner } from '../../components/ui';
 
 export default function IntlOpinionsQueue() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [opinions, setOpinions] = useState([]);
   const [specialists, setSpecialists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +59,7 @@ export default function IntlOpinionsQueue() {
     try {
       const { data } = await api.post(`/staff/intl-opinions/${selectedReq.id}/dispatch`, dispForm);
       setDone(true);
-      setOk(`Dispatched to Dr. ${dispForm.specialist_name}! Magic link sent: ${data.review_url}`);
+      setOk(t('dispatchedToMsg', { name: dispForm.specialist_name, url: data.review_url }));
       setTimeout(() => {
         setDone(false);
         setSelectedReq(null);
@@ -77,8 +77,8 @@ export default function IntlOpinionsQueue() {
     <div className="wrap">
       <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
         <div>
-          <h1 style={{ margin: 0, border: 'none', padding: 0 }}>International Second Opinions Queue</h1>
-          <p className="muted" style={{ margin: '4px 0 0' }}>Bridge 2: Second opinion requests from Saudi partner hospitals</p>
+          <h1 style={{ margin: 0, border: 'none', padding: 0 }}>{t('intlQueue')}</h1>
+          <p className="muted" style={{ margin: '4px 0 0' }}>{t('intlQueueDesc')}</p>
         </div>
         <button onClick={reload}>{t('refresh')}</button>
       </div>
@@ -86,64 +86,66 @@ export default function IntlOpinionsQueue() {
       <Msg err={err} ok={ok} />
 
       <section className="box" style={{ marginTop: 16 }}>
-        <h2>Active Opinion Requests ({opinions.length})</h2>
+        <h2>{t('activeOpinionRequests')} ({opinions.length})</h2>
         {!opinions.length && <p className="muted">{t('noItems')}</p>}
-        <table>
-          <thead>
-            <tr><th>Hospital</th><th>Specialty</th><th>Clinical Question</th><th>SLA Due</th><th>Status</th><th>Action</th></tr>
-          </thead>
-          <tbody>
-            {opinions.map(o => (
-              <tr key={o.id}>
-                <td><strong>{o.hospitals?.name}</strong> ({o.hospitals?.city})</td>
-                <td>{o.specialty}</td>
-                <td style={{ maxWidth: 300 }}>
-                  <div style={{ maxHeight: 60, overflowY: 'hidden', textOverflow: 'ellipsis' }}>
-                    {o.clinical_question}
-                  </div>
-                  <span className="muted" style={{ fontSize: 11 }}>Doctor: {o.staff_users?.full_name}</span>
-                </td>
-                <td><span className="badge">{fmtDate(o.due_at)}</span></td>
-                <td><span className="badge">{o.status}</span></td>
-                <td>
-                  {o.status === 'requested' ? (
-                    <button onClick={() => { setSelectedReq(o); onSpecialistSelect(''); }}>
-                      Dispatch to Specialist
-                    </button>
-                  ) : (
-                    <span className="muted">
-                      {o.status === 'submitted' ? '✓ Completed' : 'Pending Review'}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="alo-table-wrap">
+          <table>
+            <thead>
+              <tr><th>{t('hospitalCol')}</th><th>{t('specialty')}</th><th>{t('clinicalQuestionCol')}</th><th>{t('slaDueCol')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
+            </thead>
+            <tbody>
+              {opinions.map(o => (
+                <tr key={o.id}>
+                  <td><strong>{o.hospitals?.name}</strong> ({translateDynamic(o.hospitals?.city, lang)})</td>
+                  <td>{translateDynamic(o.specialty, lang)}</td>
+                  <td style={{ maxWidth: 300 }}>
+                    <div style={{ maxHeight: 60, overflowY: 'hidden', textOverflow: 'ellipsis' }}>
+                      {o.clinical_question}
+                    </div>
+                    <span className="muted" style={{ fontSize: 11 }}>{t('doctor')}: {o.staff_users?.full_name}</span>
+                  </td>
+                  <td><span className="badge">{fmtDate(o.due_at)}</span></td>
+                  <td><span className="badge">{translateStatus(o.status, lang)}</span></td>
+                  <td>
+                    {o.status === 'requested' ? (
+                      <button onClick={() => { setSelectedReq(o); onSpecialistSelect(''); }}>
+                        {t('dispatchSpecialist')}
+                      </button>
+                    ) : (
+                      <span className="muted">
+                        {o.status === 'submitted' ? `✓ ${translateStatus('completed', lang)}` : t('pendingReviewLabel')}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {/* Dispatch Modal */}
       {selectedReq && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
           <div className="box" style={{ background: '#fff', maxWidth: 600, width: '90%' }}>
-            <h2>Dispatch to Global Specialist</h2>
+            <h2>{t('dispatchSpecialist')}</h2>
             <p className="muted">
-              Hospital: <strong>{selectedReq.hospitals?.name}</strong> · Specialty: <strong>{selectedReq.specialty}</strong>
+              {t('hospitalCol')}: <strong>{selectedReq.hospitals?.name}</strong> · {t('specialty')}: <strong>{translateDynamic(selectedReq.specialty, lang)}</strong>
             </p>
 
             <form onSubmit={dispatchToSpecialist}>
-              <Field label="Select from Specialist Directory">
+              <Field label={t('selectFromDirectory')}>
                 <select value={dispForm.specialist_id} onChange={e => onSpecialistSelect(e.target.value)}>
-                  <option value="">-- Or enter custom specialist below --</option>
+                  <option value="">{t('customSpecialistOption')}</option>
                   {specialists.map(s => (
                     <option key={s.id} value={s.id}>
-                      {s.full_name} ({s.specialty} - {s.institution || s.country})
+                      {s.full_name} ({translateDynamic(s.specialty, lang)} - {s.institution || s.country})
                     </option>
                   ))}
                 </select>
               </Field>
 
-              <Field label="Specialist Full Name">
+              <Field label={t('specialistFullName')}>
                 <input
                   required
                   value={dispForm.specialist_name}
@@ -152,12 +154,13 @@ export default function IntlOpinionsQueue() {
                 />
               </Field>
 
-              <Field label="Specialist WhatsApp Phone (+CountryCode...)">
+              <Field label={t('specialistWhatsappPhone')}>
                 <input
                   required
+                  dir="ltr"
                   value={dispForm.specialist_phone}
                   onChange={e => setDispForm({ ...dispForm, specialist_phone: e.target.value })}
-                  placeholder="e.g. +12165550199"
+                  placeholder="+12165550199"
                 />
               </Field>
 
@@ -176,7 +179,7 @@ export default function IntlOpinionsQueue() {
                   {done ? t('doneLabel') : busy ? t('loading') : t('generateMagicLinkSendWa')}
                 </button>
                 {busy && <Spinner />}
-                <button type="button" disabled={busy} onClick={() => setSelectedReq(null)}>Cancel</button>
+                <button type="button" disabled={busy} onClick={() => setSelectedReq(null)}>{t('cancel')}</button>
               </div>
             </form>
           </div>

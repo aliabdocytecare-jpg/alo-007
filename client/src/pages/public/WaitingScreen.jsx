@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { useI18n } from '../../lib/i18n';
+import { useI18n, translateDynamic } from '../../lib/i18n';
 
 function playAirportChime() {
   try {
@@ -41,7 +41,7 @@ function playAirportChime() {
 
 export default function WaitingScreen() {
   const { pin } = useParams();
-  const { t, toggle } = useI18n();
+  const { t, toggle, lang } = useI18n();
   const [data, setData] = useState(null);
   const [timeStr, setTimeStr] = useState('');
   const [isLive, setIsLive] = useState(false);
@@ -123,19 +123,19 @@ export default function WaitingScreen() {
             {isLive && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '2px 8px', border: '1px solid #000', borderRadius: 12, fontWeight: 700 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#000' }} />
-                REAL-TIME
+                {t('realtimeBadge')}
               </span>
             )}
           </div>
-          <p className="muted" style={{ margin: '4px 0 0 0', fontSize: 16 }}>{data?.city || data?.hospital?.city || 'Day-Clinic Services'}</p>
+          <p className="muted" style={{ margin: '4px 0 0 0', fontSize: 16 }}>{translateDynamic(data?.city || data?.hospital?.city, lang) || t('dayClinicServices')}</p>
         </div>
         <div style={{ textAlign: 'end' }}>
-          <div style={{ fontSize: 36, fontWeight: 700, fontFamily: 'monospace' }}>{timeStr}</div>
+          <div style={{ fontSize: 36, fontWeight: 700, fontFamily: 'monospace' }} dir="ltr">{timeStr}</div>
           <button onClick={toggle} style={{ marginTop: 4 }}>{t('language')}</button>
         </div>
       </header>
 
-      <main style={{ flex: 1, display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 24, marginTop: 24 }}>
+      <main className="alo-waiting-grid">
         {/* Left Column: NOW CALLING */}
         <section style={{ border: '3px solid #000', padding: 24 }}>
           <h2 style={{ fontSize: 24, margin: '0 0 16px 0', borderBottom: '2px solid #000', paddingBottom: 8 }}>
@@ -143,16 +143,16 @@ export default function WaitingScreen() {
           </h2>
           {!calling.length && (
             <p className="muted" style={{ fontSize: 20, textAlign: 'center', margin: '40px 0' }}>
-              No patients currently called. Please wait for your number.
+              {t('noPatientsCalledScreen')}
             </p>
           )}
           {calling.map((c, i) => (
             <div key={i} style={{ border: '2px solid #000', padding: 20, marginBottom: 16, background: '#000', color: '#fff' }}>
-              <div style={{ fontSize: 72, fontWeight: 900, letterSpacing: 4 }}>
+              <div style={{ fontSize: 72, fontWeight: 900, letterSpacing: 4 }} dir="ltr">
                 {c.queue_number}
               </div>
               <div style={{ fontSize: 22, marginTop: 8, opacity: 0.9 }}>
-                {c.doctor_name || 'Consultation Clinic'}
+                {c.doctor_name || t('consultationClinic')}
               </div>
             </div>
           ))}
@@ -171,8 +171,8 @@ export default function WaitingScreen() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 16 }}>
             {waiting.map((w, i) => (
               <div key={i} style={{ border: '2px solid #000', padding: 16, textAlign: 'center' }}>
-                <div style={{ fontSize: 32, fontWeight: 800 }}>{w.queue_number}</div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>~{w.estimated_wait_min}m</div>
+                <div style={{ fontSize: 32, fontWeight: 800 }} dir="ltr">{w.queue_number}</div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>~{w.estimated_wait_min} {t('minUnit')}</div>
               </div>
             ))}
           </div>
@@ -180,7 +180,7 @@ export default function WaitingScreen() {
       </main>
 
       <footer style={{ borderTop: '2px solid #000', marginTop: 24, paddingTop: 12, textAlign: 'center', fontSize: 14 }}>
-        <p className="muted">Please proceed to your assigned room immediately when your number is called. / يرجى التوجه إلى عيادتك فور ظهور رقمك.</p>
+        <p className="muted">{t('waitingScreenFooter')}</p>
       </footer>
     </div>
   );
