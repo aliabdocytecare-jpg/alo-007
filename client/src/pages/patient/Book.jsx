@@ -114,8 +114,10 @@ export default function Book() {
   const title = type === 'CONSULTATION' ? t('bookFlow') : type === 'GMO' ? t('gmoFlow') : t('serviceFlow');
   const isAr = lang === 'ar';
   const isGmo = type === 'GMO';
+  const isConsultation = type === 'CONSULTATION';
+  const isDoctorFirst = isGmo || isConsultation;
 
-  const wizardSteps = isGmo ? [
+  const wizardSteps = isDoctorFirst ? [
     { num: 1, key: 'doctor', label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
     { num: 2, key: 'symptoms', label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
     { num: 3, key: 'files', label: isAr ? 'رفع الملفات' : 'Upload Files' },
@@ -255,7 +257,7 @@ export default function Book() {
       {/* STEP: Doctor & Specialty */}
       {activeKey === 'doctor' && (
         <section className="box">
-          <h2>{step}. {isGmo ? (isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty') : (isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor')}</h2>
+          <h2>{step}. {isDoctorFirst ? (isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty') : (isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor')}</h2>
           {type === 'CONSULTATION' && (
             <>
               <Field label={t('consultationType')}>
@@ -341,8 +343,11 @@ export default function Book() {
             {isGmo && (
               <div style={{ marginTop: 4 }}><strong>{t('purpose')}:</strong> {purposeEntry ? t(purposeEntry[1]) : (purpose || '—')}</div>
             )}
+            {isConsultation && preferred && (
+              <div style={{ marginTop: 4 }}><strong>{t('appointmentTime')}:</strong> <span dir="ltr">{preferred.replace('T', ' ')}</span></div>
+            )}
             <div style={{ marginTop: 4 }}><strong>{t('reason')}:</strong> {reason}</div>
-            {type !== 'SERVICE' && (isGmo || hasHistoryValues) && (
+            {type !== 'SERVICE' && (isDoctorFirst || hasHistoryValues) && (
               <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #D9E3EF' }}>
                 <div><strong>{t('symptoms')}:</strong> {history.symptoms || '—'}</div>
                 <div style={{ marginTop: 4 }}><strong>{t('medications')}:</strong> {history.medications || '—'}</div>
