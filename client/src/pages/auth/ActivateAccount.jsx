@@ -106,7 +106,7 @@ export default function ActivateAccount() {
             <p style={{ color: '#dc2626', marginBottom: '1.5rem' }}>
               The activation link is invalid, expired, or has already been used. Please contact your Super Admin to receive a new invitation.
             </p>
-            <Link to="/login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
+            <Link to="/staff-login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
               {t('back')} to Sign In
             </Link>
           </div>

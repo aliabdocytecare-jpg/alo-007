@@ -70,7 +70,7 @@ export default function ResetPassword() {
 
       setOkMsg(res.data?.message || 'Password reset successfully! Redirecting to sign in...');
       setTimeout(() => {
-        nav('/login', { replace: true });
+        nav('/staff-login', { replace: true });
       }, 1500);
     } catch (e) {
       setErr(errMsg(e));
@@ -99,7 +99,7 @@ export default function ResetPassword() {
             <p style={{ color: '#dc2626', marginBottom: '1.5rem' }}>
               The password reset link is invalid or has expired. Please request a new password reset link from the sign-in page.
             </p>
-            <Link to="/login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
+            <Link to="/staff-login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
               {t('backToSignIn')}
             </Link>
           </div>

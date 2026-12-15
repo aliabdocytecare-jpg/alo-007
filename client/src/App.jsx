@@ -26,6 +26,20 @@ import IntlOpinionsQueue from './pages/staff/IntlOpinionsQueue';
 import { ErrorBoundary } from './components/ui';
 import { SidebarProvider, useSidebarMenu } from './lib/sidebar';
 
+const LOGIN_PATH_KEY = 'alodoc_login_path';
+
+function loginPathForSession(session) {
+  if (!session) return '/login';
+  const hospId = session.hospital_id || session.profile?.hospital_id || session.hospital?.id;
+  if (hospId || ['hospital_admin', 'reception', 'lab', 'pharmacy'].includes(session.role)) {
+    return '/hospital-login';
+  }
+  if (session.kind === 'staff' || ['admin', 'nurse', 'coordinator', 'doctor'].includes(session.role)) {
+    return '/staff-login';
+  }
+  return '/login';
+}
+
 function Layout({ children }) {
   const { session, logout } = useAuth();
   const { t, toggle } = useI18n();
@@ -36,6 +50,7 @@ function Layout({ children }) {
 
   useEffect(() => {
     if (!session) return;
+    try { sessionStorage.setItem(LOGIN_PATH_KEY, loginPathForSession(session)); } catch {}
     let live = true;
     const poll = () => api.get('/notifications').then(r => { if (live) setUnread(r.data.unread); }).catch(() => {});
     poll();
@@ -43,7 +58,12 @@ function Layout({ children }) {
     return () => { live = false; clearInterval(iv); };
   }, [session]);
 
-  const doLogout = async () => { await logout(); nav('/login'); };
+  const doLogout = async () => {
+    const dest = loginPathForSession(session);
+    try { sessionStorage.setItem(LOGIN_PATH_KEY, dest); } catch {}
+    await logout();
+    nav(dest, { replace: true });
+  };
   const hospId = session?.hospital_id || session?.profile?.hospital_id || session?.hospital?.id;
   const tenantName = session?.tenant?.name || session?.hospital?.name || 'Hospital Clinic';
 
@@ -165,11 +185,15 @@ function Layout({ children }) {
   );
 }
 
-function Guard({ roles, children }) {
+function Guard({ roles, loginPath = null, children }) {
   const { session } = useAuth();
   const { t } = useI18n();
   if (session === undefined) return <Layout><p>{t('loading')}</p></Layout>;
-  if (!session) return <Navigate to="/login" replace />;
+  if (!session) {
+    let fallbackLogin = '/login';
+    try { fallbackLogin = sessionStorage.getItem(LOGIN_PATH_KEY) || '/login'; } catch {}
+    return <Navigate to={loginPath || fallbackLogin} replace />;
+  }
   const hospId = session.hospital_id || session.profile?.hospital_id || session.hospital?.id;
   if (roles && !roles.includes(session.role) && !roles.includes(session.kind)) {
     const dest = session.kind === 'patient'
@@ -217,21 +241,21 @@ export default function App() {
 
         {/* Public Landing & Patient Portal */}
         <Route path="/" element={<PublicOrPatientHome />} />
-        <Route path="/book" element={<Guard roles={['patient']}><Book /></Guard>} />
-        <Route path="/cases" element={<Guard roles={['patient']}><MyCases /></Guard>} />
-        <Route path="/cases/:id" element={<Guard roles={['patient']}><CaseView /></Guard>} />
-        <Route path="/profile" element={<Guard roles={['patient']}><Profile /></Guard>} />
+        <Route path="/book" element={<Guard roles={['patient']} loginPath="/login"><Book /></Guard>} />
+        <Route path="/cases" element={<Guard roles={['patient']} loginPath="/login"><MyCases /></Guard>} />
+        <Route path="/cases/:id" element={<Guard roles={['patient']} loginPath="/login"><CaseView /></Guard>} />
+        <Route path="/profile" element={<Guard roles={['patient']} loginPath="/login"><Profile /></Guard>} />
 
         {/* Staff & Admin Portals */}
         <Route path="/notifications" element={<Guard><Notifications /></Guard>} />
-        <Route path="/staff" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']}><StaffDashboard /></Guard>} />
-        <Route path="/staff/cases/:id" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']}><CaseOps /></Guard>} />
-        <Route path="/staff/intl-opinions" element={<Guard roles={['nurse', 'coordinator', 'admin']}><IntlOpinionsQueue /></Guard>} />
-        <Route path="/admin" element={<Guard roles={['admin']}><Admin /></Guard>} />
+        <Route path="/staff" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']} loginPath="/staff-login"><StaffDashboard /></Guard>} />
+        <Route path="/staff/cases/:id" element={<Guard roles={['nurse', 'coordinator', 'doctor', 'admin']} loginPath="/staff-login"><CaseOps /></Guard>} />
+        <Route path="/staff/intl-opinions" element={<Guard roles={['nurse', 'coordinator', 'admin']} loginPath="/staff-login"><IntlOpinionsQueue /></Guard>} />
+        <Route path="/admin" element={<Guard roles={['admin']} loginPath="/staff-login"><Admin /></Guard>} />
 
         {/* Hospital Clinic Portal */}
-        <Route path="/hospital" element={<Guard roles={['hospital_admin', 'doctor', 'reception', 'lab', 'pharmacy']}><HospitalDashboard /></Guard>} />
-        <Route path="/hospital/*" element={<Guard roles={['hospital_admin', 'doctor', 'reception', 'lab', 'pharmacy']}><HospitalDashboard /></Guard>} />
+        <Route path="/hospital" element={<Guard roles={['hospital_admin', 'doctor', 'reception', 'lab', 'pharmacy']} loginPath="/hospital-login"><HospitalDashboard /></Guard>} />
+        <Route path="/hospital/*" element={<Guard roles={['hospital_admin', 'doctor', 'reception', 'lab', 'pharmacy']} loginPath="/hospital-login"><HospitalDashboard /></Guard>} />
 
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
