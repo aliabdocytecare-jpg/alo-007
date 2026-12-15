@@ -103,7 +103,7 @@ function NurseDesk({ c, reload }) {
     || (c.review?.status === 'SUBMITTED' ? `FINDINGS:\n${c.review.findings}\n\nRECOMMENDATION:\n${c.review.recommendation}` : null)
     || (latestCaseRev?.clinical_findings ? `FINDINGS:\n${latestCaseRev.clinical_findings}\n\nRECOMMENDATION:\n${latestCaseRev.recommendations || latestCaseRev.diagnostic_assessment}` : null)
     || c.final_report_en
-    || (c.status === 'REPORT_SUBMITTED' ? 'Medical specialist has submitted the opinion report. Ready for review and release.' : null);
+    || (c.status === 'REPORT_SUBMITTED' ? (lang === 'ar' ? 'أرسل الأخصائي الطبي تقرير الرأي الطبي. جاهز للمراجعة والإصدار.' : 'Medical specialist has submitted the opinion report. Ready for review and release.') : null);
 
   const required = REQUIRED_DOCS[c.service_type] || [];
   const have = new Set((c.documents || []).map(d => d.category));
@@ -475,7 +475,7 @@ function NurseDesk({ c, reload }) {
                 ) : (
                   <div>
                     <div className="grid2">
-                      <Field label={t('intlSpecialistName')}><input placeholder="e.g. Dr. Ramesh Patel" value={triSpecialist.name} onChange={e => setTriSpecialist({ ...triSpecialist, name: e.target.value })} /></Field>
+                      <Field label={t('intlSpecialistName')}><input placeholder={lang === 'ar' ? 'مثال: د. راميش باتيل' : 'e.g. Dr. Ramesh Patel'} value={triSpecialist.name} onChange={e => setTriSpecialist({ ...triSpecialist, name: e.target.value })} /></Field>
                       <Field label={t('intlSpecialistWhatsapp')}><input placeholder="+91XXXXXXXXXX" value={triSpecialist.phone} onChange={e => setTriSpecialist({ ...triSpecialist, phone: e.target.value })} dir="ltr" /></Field>
                     </div>
                     {sortedConsultants.length > 0 && (
@@ -779,7 +779,7 @@ function NurseDesk({ c, reload }) {
                 required
                 value={finalReportAr}
                 onChange={e => setFinalReportAr(e.target.value)}
-                placeholder="اكتب الترجمة العربية الكاملة للتقرير الطبي (مطلوب قبل الإرسال للمريض)..."
+                placeholder={lang === 'ar' ? 'اكتب الترجمة العربية الكاملة للتقرير الطبي (مطلوب قبل الإرسال للمريض)...' : 'Write the full Arabic translation of the medical report (required before sending to patient)...'}
                 style={{ minHeight: 100, background: '#fff', borderColor: !finalReportAr.trim() ? '#fca5a5' : '#86efac' }}
               />
             </Field>

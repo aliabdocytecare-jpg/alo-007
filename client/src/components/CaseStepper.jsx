@@ -35,7 +35,7 @@ export default function CaseStepper({ workflow, status, compact = false }) {
       {/* Top Header: Current Stage Label & Custodian Pill */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? '16px' : '24px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
-          <span style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: '#64748b', fontWeight: 600 }}>
+          <span style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: lang === 'ar' ? 'normal' : '0.5px', color: '#64748b', fontWeight: 600 }}>
             {lang === 'ar' ? `المرحلة ${currentStage} من 5` : `Stage ${currentStage} of 5`}
           </span>
           <h3 style={{ margin: '2px 0 0', fontSize: compact ? '1.05rem' : '1.2rem', color: '#0f172a' }}>

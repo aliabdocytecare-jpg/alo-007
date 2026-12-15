@@ -150,7 +150,7 @@ export default function IntlOpinionsQueue() {
                   required
                   value={dispForm.specialist_name}
                   onChange={e => setDispForm({ ...dispForm, specialist_name: e.target.value })}
-                  placeholder="e.g. Dr. David Nunez"
+                  placeholder={lang === 'ar' ? 'مثال: د. ديفيد نونيز' : 'e.g. Dr. David Nunez'}
                 />
               </Field>
 

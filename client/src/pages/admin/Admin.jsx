@@ -518,18 +518,20 @@ function WhatsAppTab() {
         <p className="muted">{t('waRiskFound')}: {riskTemplates.map(label).join(', ')}</p>
       )}
       {!!templates?.length && (
-        <table>
-          <thead><tr><th>{t('name')}</th><th>{t('waLang')}</th><th>{t('category')}</th><th>{t('status')}</th><th>{t('waVars')}</th></tr></thead>
-          <tbody>
-            {templates.map((tpl, i) => (
-              <tr key={`${tpl.name}-${tpl.language}-${i}`}>
-                <td dir="ltr">{tpl.name}</td><td dir="ltr">{tpl.language}</td>
-                <td style={tpl.category === 'MARKETING' ? { color: '#b3261e', fontWeight: 600 } : undefined}>{translateStatus(tpl.category, lang)}</td>
-                <td>{translateStatus(tpl.status, lang)}</td><td>{tpl.body_vars}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="alo-table-wrap">
+          <table>
+            <thead><tr><th>{t('name')}</th><th>{t('waLang')}</th><th>{t('category')}</th><th>{t('status')}</th><th>{t('waVars')}</th></tr></thead>
+            <tbody>
+              {templates.map((tpl, i) => (
+                <tr key={`${tpl.name}-${tpl.language}-${i}`}>
+                  <td dir="ltr">{tpl.name}</td><td dir="ltr">{tpl.language}</td>
+                  <td style={tpl.category === 'MARKETING' ? { color: '#b3261e', fontWeight: 600 } : undefined}>{translateStatus(tpl.category, lang)}</td>
+                  <td>{translateStatus(tpl.status, lang)}</td><td>{tpl.body_vars}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -540,7 +542,7 @@ function HospitalsTab() {
   const { data: hospData, err: hospErr, reload: reloadHosps } = useAsync(() => api.get('/admin/hospitals').then(r => r.data.hospitals || []));
   const { data: staffData, reload: reloadStaff } = useAsync(() => api.get('/admin/staff').then(r => r.data || []));
 
-  const [form, setForm] = useState({ name: '', short_name: '', city: 'Riyadh', phone: '' });
+  const [form, setForm] = useState({ name: '', short_name: '', city: '', phone: '' });
   const [adminModalHosp, setAdminModalHosp] = useState(null);
   const [adminForm, setAdminForm] = useState({ full_name: '', phone: '', preferred_lang: 'en' });
   const [state, setState] = useState({ err: '', ok: '' });
@@ -558,11 +560,11 @@ function HospitalsTab() {
       await api.post('/admin/hospitals', {
         name: form.name.trim(),
         short_name: form.short_name.trim().toUpperCase() || form.name.slice(0, 4).toUpperCase(),
-        city: form.city.trim(),
+        city: form.city.trim() || 'Riyadh',
         phone: form.phone.trim() || null
       });
       setState({ ok: t('hospitalProvisionedMsg'), err: '' });
-      setForm({ name: '', short_name: '', city: 'Riyadh', phone: '' });
+      setForm({ name: '', short_name: '', city: '', phone: '' });
       reloadAll();
     } catch (err) {
       setState({ err: errMsg(err), ok: '' });
@@ -745,7 +747,7 @@ function HospitalsTab() {
           <Field label={t('hospitalName')}>
             <input
               required
-              placeholder="e.g. King Fahd Medical City"
+              placeholder={lang === 'ar' ? 'مثال: مدينة الملك فهد الطبية' : 'e.g. King Fahd Medical City'}
               value={form.name}
               onChange={e => setForm({ ...form, name: e.target.value })}
             />
@@ -760,8 +762,7 @@ function HospitalsTab() {
           </Field>
           <Field label={t('city')}>
             <input
-              required
-              placeholder="e.g. Riyadh"
+              placeholder={lang === 'ar' ? 'مثال: الرياض' : 'e.g. Riyadh'}
               value={form.city}
               onChange={e => setForm({ ...form, city: e.target.value })}
             />
@@ -966,7 +967,7 @@ function ConsultantsTab() {
             <input
               value={form.full_name}
               onChange={e => setForm({ ...form, full_name: e.target.value })}
-              placeholder="e.g. Dr. Ramesh Patel"
+              placeholder={lang === 'ar' ? 'مثال: د. راميش باتيل' : 'e.g. Dr. Ramesh Patel'}
               required
             />
           </Field>
