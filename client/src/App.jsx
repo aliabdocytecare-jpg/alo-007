@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, Link, NavLink, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { api } from './lib/api';
 import { useAuth } from './lib/auth';
 import { useI18n } from './lib/i18n';
@@ -45,6 +45,7 @@ function Layout({ children }) {
   const { session, logout } = useAuth();
   const { lang, t, toggle } = useI18n();
   const nav = useNavigate();
+  const { pathname } = useLocation();
   const [unread, setUnread] = useState(0);
   const [nurseChatBadge, setNurseChatBadge] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 860 : true));
@@ -131,6 +132,32 @@ function Layout({ children }) {
     if (typeof window !== 'undefined' && window.innerWidth <= 860) setSidebarOpen(false);
   };
 
+  const renderSubMenu = (routeMatch) => {
+    if (!routeMatch || !pageMenu?.items?.length) return null;
+    return (
+      <div className="alo-sidebar-submenu">
+        {pageMenu.title && (
+          <div className="alo-sidebar-submenu-title">{pageMenu.title}</div>
+        )}
+        {pageMenu.items.map(item => (
+          <button
+            key={item.key}
+            type="button"
+            className={`alo-sidebar-subitem ${pageMenu.activeKey === item.key ? 'active' : ''}`}
+            onClick={() => { pageMenu.onSelect(item.key); closeOnMobile(); }}
+          >
+            <span>{item.label}</span>
+            {item.count !== undefined && <span className="alo-sidebar-subcount">[{item.count}]</span>}
+          </button>
+        ))}
+      </div>
+    );
+  };
+
+  const isStaffDash = pathname === '/staff';
+  const isAdminDash = pathname === '/admin';
+  const isHospitalDash = pathname === '/hospital' || pathname.startsWith('/hospital/');
+
   return (
     <div className="alo-brand-portal">
       <header className="top">
@@ -165,6 +192,7 @@ function Layout({ children }) {
               {session?.kind === 'staff' && !hospId && session.role !== 'admin' && (
                 <>
                   <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
+                  {renderSubMenu(isStaffDash)}
                   {['nurse', 'coordinator'].includes(session.role) && (
                     <>
                       <NavLink to="/staff/nurse-chats" className="alo-sidebar-item" onClick={closeOnMobile}>
@@ -179,16 +207,21 @@ function Layout({ children }) {
               {session?.role === 'admin' && (
                 <>
                   <NavLink to="/staff" end className="alo-sidebar-item" onClick={closeOnMobile}>{t('dashboard')}</NavLink>
+                  {renderSubMenu(isStaffDash)}
                   <NavLink to="/staff/nurse-chats" className="alo-sidebar-item" onClick={closeOnMobile}>
                     <span>💬 {t('talkToNurse')}</span>
                     {nurseChatBadge > 0 && <span className="badge">{nurseChatBadge}</span>}
                   </NavLink>
                   <NavLink to="/staff/intl-opinions" className="alo-sidebar-item" onClick={closeOnMobile}>{t('intlQueue')}</NavLink>
                   <NavLink to="/admin" className="alo-sidebar-item" onClick={closeOnMobile}>{t('admin')}</NavLink>
+                  {renderSubMenu(isAdminDash)}
                 </>
               )}
               {hospId && (
-                <NavLink to="/hospital" end className="alo-sidebar-item" onClick={closeOnMobile}>{tenantName}</NavLink>
+                <>
+                  <NavLink to="/hospital" end className="alo-sidebar-item" onClick={closeOnMobile}>{tenantName}</NavLink>
+                  {renderSubMenu(isHospitalDash)}
+                </>
               )}
               <NavLink to="/notifications" className="alo-sidebar-item" onClick={closeOnMobile}>
                 <span>{t('notifications')}</span>
@@ -196,25 +229,6 @@ function Layout({ children }) {
               </NavLink>
             </nav>
           </div>
-
-          {pageMenu?.items?.length > 0 && (
-            <div>
-              <div className="alo-sidebar-group-title">{pageMenu.title}</div>
-              <div className="alo-sidebar-nav">
-                {pageMenu.items.map(item => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`alo-sidebar-item ${pageMenu.activeKey === item.key ? 'active' : ''}`}
-                    onClick={() => { pageMenu.onSelect(item.key); closeOnMobile(); }}
-                  >
-                    <span>{item.label}</span>
-                    {item.count !== undefined && <span style={{ fontSize: '0.78rem', opacity: 0.85 }}>[{item.count}]</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </aside>
 
         <div className="alo-sidebar-main">

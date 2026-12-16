@@ -27,18 +27,18 @@ export default function CaseStepper({ workflow, status, compact = false }) {
     <div style={{
       background: '#ffffff',
       border: '1px solid #e2e8f0',
-      borderRadius: '10px',
-      padding: compact ? '14px 16px' : '20px 24px',
-      margin: '12px 0 20px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+      borderRadius: '14px',
+      padding: compact ? '14px 16px' : '18px 20px',
+      margin: 0,
+      boxShadow: '0 2px 10px rgba(6, 43, 98, 0.03)'
     }}>
       {/* Top Header: Current Stage Label & Custodian Pill */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? '16px' : '24px', flexWrap: 'wrap', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? '14px' : '18px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
-          <span style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: lang === 'ar' ? 'normal' : '0.5px', color: '#64748b', fontWeight: 600 }}>
+          <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: lang === 'ar' ? 'normal' : '0.05em', color: '#64748b', fontWeight: 600 }}>
             {lang === 'ar' ? `المرحلة ${currentStage} من 5` : `Stage ${currentStage} of 5`}
           </span>
-          <h3 style={{ margin: '2px 0 0', fontSize: compact ? '1.05rem' : '1.2rem', color: '#0f172a' }}>
+          <h3 style={{ margin: '2px 0 0', fontSize: compact ? '0.98rem' : '1.05rem', fontWeight: 600, color: '#062B62' }}>
             {translateWorkflowStage(workflow, lang)}
           </h3>
         </div>
@@ -107,14 +107,14 @@ export default function CaseStepper({ workflow, status, compact = false }) {
 
               {/* Node Circle */}
               <div style={{
-                width: '32px',
-                height: '32px',
+                width: '28px',
+                height: '28px',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: isDone ? '0.95rem' : '0.85rem',
+                fontWeight: 600,
+                fontSize: isDone ? '0.84rem' : '0.78rem',
                 zIndex: 2,
                 position: 'relative',
                 background: isDone ? '#059669' : isBlocked ? '#d97706' : isCurrent ? '#0284c7' : '#ffffff',
@@ -127,11 +127,11 @@ export default function CaseStepper({ workflow, status, compact = false }) {
               </div>
 
               {/* Node Title & Description */}
-              <div style={{ marginTop: '8px', padding: '0 4px' }}>
+              <div style={{ marginTop: '7px', padding: '0 4px' }}>
                 <div style={{
-                  fontSize: compact ? '0.78rem' : '0.85rem',
-                  fontWeight: isCurrent ? 700 : isDone ? 600 : 500,
-                  color: isCurrent ? '#0f172a' : isDone ? '#059669' : '#64748b'
+                  fontSize: compact ? '0.76rem' : '0.82rem',
+                  fontWeight: isCurrent ? 600 : 500,
+                  color: isCurrent ? '#0f172a' : isDone ? '#047857' : '#64748b'
                 }}>
                   {title}
                 </div>
@@ -147,26 +147,37 @@ export default function CaseStepper({ workflow, status, compact = false }) {
       </div>
 
       {/* Next Action Callout Banner */}
-      {(workflow.next_action || workflow.next_action_ar) && (
-        <div style={{
-          marginTop: '20px',
-          padding: '10px 14px',
-          borderRadius: '6px',
-          background: workflow.is_blocked ? '#fffbeb' : '#f8fafc',
-          border: workflow.is_blocked ? '1px solid #fef3c7' : '1px solid #e2e8f0',
-          fontSize: '0.86rem',
-          color: workflow.is_blocked ? '#92400e' : '#334155',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
-          <span style={{ fontSize: '1rem' }}>{workflow.is_blocked ? '⚠️' : (lang === 'ar' ? '👈' : '👉')}</span>
-          <div>
-            <strong>{lang === 'ar' ? 'الخطوة التالية:' : 'Next Action:'}</strong>{' '}
-            {translateWorkflowNextAction(workflow, status, lang)}
+      {(workflow.next_action || workflow.next_action_ar) && (() => {
+        const cleanAction = String(translateWorkflowNextAction(workflow, status, lang) || '')
+          .replace(/[👉👈⚠️]/g, '')
+          .trim();
+        return (
+          <div style={{
+            marginTop: '16px',
+            padding: '9px 13px',
+            borderRadius: '8px',
+            background: workflow.is_blocked ? '#fffbeb' : '#f8fafc',
+            border: workflow.is_blocked ? '1px solid #fde68a' : '1px solid #e2e8f0',
+            fontSize: '0.84rem',
+            color: workflow.is_blocked ? '#92400e' : '#334155',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <span style={{
+              width: 7,
+              height: 7,
+              borderRadius: '50%',
+              background: workflow.is_blocked ? '#d97706' : '#037B7E',
+              flexShrink: 0
+            }} />
+            <div>
+              <span style={{ fontWeight: 600 }}>{lang === 'ar' ? 'الخطوة التالية:' : 'Next Action:'}</span>{' '}
+              <span>{cleanAction}</span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

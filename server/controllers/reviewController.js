@@ -55,6 +55,10 @@ async function resolve(req) {
   return v.token;
 }
 
+function isSubmittedReview(t) {
+  return t.isCaseReview ? t.status === 'submitted' : Boolean(t.submitted_at);
+}
+
 function ageFrom(dob) {
   if (!dob) return null;
   const d = new Date(dob), n = new Date();
@@ -96,18 +100,48 @@ async function reviewPayload(t) {
   }
 
   const isCaseReview = !!t.isCaseReview;
-  const findings = isCaseReview ? (t.clinical_findings || '') : (legacyReview?.findings || '');
-  const rec = isCaseReview ? (t.recommendations || '') : (legacyReview?.recommendation || '');
-  const snap = isCaseReview ? t.case_snapshot : null;
+  const fallbackRev = !isCaseReview && prevRounds?.length ? prevRounds[prevRounds.length - 1] : null;
+  let latestActiveRev = isCaseReview ? t : null;
+  if (!latestActiveRev) {
+    const { data: revRow } = await db
+      .from('case_reviews')
+      .select('id, info_requests, decision_chips, clinical_findings, diagnostic_assessment, recommendations, follow_up_guidance, round_number, request_type, request_note, case_snapshot, submitted_at, status, token_expires_at')
+      .eq('case_id', c.id)
+      .order('round_number', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    latestActiveRev = revRow || fallbackRev;
+  }
+
+  const findings = isCaseReview
+    ? (t.clinical_findings || '')
+    : (latestActiveRev?.clinical_findings || legacyReview?.findings || '');
+  const rec = isCaseReview
+    ? (t.recommendations || '')
+    : (latestActiveRev?.recommendations || legacyReview?.recommendation || '');
+  const diag = isCaseReview
+    ? (t.diagnostic_assessment || '')
+    : (latestActiveRev?.diagnostic_assessment || '');
+  const fuGuide = isCaseReview
+    ? (t.follow_up_guidance || '')
+    : (latestActiveRev?.follow_up_guidance || '');
+  const revChips = isCaseReview
+    ? (t.decision_chips || {})
+    : (latestActiveRev?.decision_chips || {});
+  const snap = isCaseReview ? t.case_snapshot : (latestActiveRev?.case_snapshot || null);
   const nurseQuestions = snap?.nurse_questions || c.history?.nurse_questions || [];
   const translatedReasonEn = snap?.translated_reason_en || c.history?.translated_reason_en || c.reason;
   const translatedHistoryEn = snap?.translated_history_en || c.history?.translated_history_en || null;
+  const infoRequests = Array.isArray(latestActiveRev?.info_requests)
+    ? latestActiveRev.info_requests
+    : (Array.isArray(c.history?.review_info_requests) ? c.history.review_info_requests : []);
 
   // Only de-identified documents uploaded by Nurse are exposed to International Consultant
   const deidDocs = (docs || []).filter(d => d.is_deidentified || d.category === 'De-identified Medical Report');
 
   return {
     case_number: c.case_number,
+    specialist_name: t.specialist_name || null,
     specialty: c.specialty,
     purpose: c.purpose,
     reason: translatedReasonEn,
@@ -121,35 +155,38 @@ async function reviewPayload(t) {
       id: d.id,
       file_name: d.file_name,
       file_type: d.file_type,
+      file_size: d.file_size,
       category: d.category,
       created_at: d.created_at
     })),
 
-    // Enhanced Multi-Round & Decision Chips Context:
-    round_number: isCaseReview ? t.round_number : 1,
-    request_type: isCaseReview ? t.request_type : 'fresh_case',
-    request_note: isCaseReview ? t.request_note : null,
-    case_snapshot: isCaseReview ? t.case_snapshot : null,
-    decision_chips: isCaseReview ? (t.decision_chips || {}) : {},
+    // Enhanced Multi-Round, Decision Chips & Clarification Requests:
+    round_number: isCaseReview ? t.round_number : (latestActiveRev?.round_number || 1),
+    request_type: isCaseReview ? t.request_type : (latestActiveRev?.request_type || 'fresh_case'),
+    request_note: isCaseReview ? t.request_note : (latestActiveRev?.request_note || null),
+    case_snapshot: snap,
+    decision_chips: revChips,
     clinical_findings: findings,
-    diagnostic_assessment: isCaseReview ? (t.diagnostic_assessment || '') : '',
+    diagnostic_assessment: diag,
     recommendations: rec,
-    follow_up_guidance: isCaseReview ? (t.follow_up_guidance || '') : '',
+    follow_up_guidance: fuGuide,
     voice_note_path: isCaseReview ? t.voice_note_path : null,
     previous_rounds: prevRounds || [],
+    info_requests: infoRequests,
 
     // Legacy draft/submitted format for existing UI
-    draft: (isCaseReview ? (t.status === 'pending') : (legacyReview?.status === 'DRAFT'))
+    draft: (isCaseReview ? (t.status === 'pending') : (!t.submitted_at && legacyReview?.status === 'DRAFT'))
       ? {
           findings,
           recommendation: rec,
-          diagnostic_assessment: isCaseReview ? (t.diagnostic_assessment || '') : '',
-          follow_up_guidance: isCaseReview ? (t.follow_up_guidance || '') : '',
-          decision_chips: isCaseReview ? (t.decision_chips || {}) : {},
+          diagnostic_assessment: diag,
+          follow_up_guidance: fuGuide,
+          decision_chips: revChips,
           voice_note_path: isCaseReview ? t.voice_note_path : null
         }
       : null,
-    submitted: isCaseReview ? (t.status === 'submitted') : (legacyReview?.status === 'SUBMITTED'),
+    submitted: isCaseReview ? (t.status === 'submitted') : Boolean(t.submitted_at || legacyReview?.status === 'SUBMITTED'),
+    submitted_at: isCaseReview ? t.submitted_at : (t.submitted_at || legacyReview?.submitted_at || null),
     expires_at: t.expires_at || t.token_expires_at,
 
     // Live Tripartite Video Consultation Context (WP2)
@@ -201,6 +238,9 @@ export const openReview = ah(async (req, res) => {
 // US-INT-003: Save draft (4-box opinion schema, decision chips, voice note)
 export const saveDraft = ah(async (req, res) => {
   const t = await resolve(req);
+  if (isSubmittedReview(t)) {
+    throw httpError(409, 'This review opinion has already been submitted and is now read-only.');
+  }
   const {
     findings = '',
     recommendation = '',
@@ -254,6 +294,9 @@ export const saveDraft = ah(async (req, res) => {
 // Mobile voice note upload pipeline
 export const uploadVoiceNote = ah(async (req, res) => {
   const t = await resolve(req);
+  if (isSubmittedReview(t)) {
+    throw httpError(409, 'This review opinion has already been submitted and is now read-only.');
+  }
   if (!req.file) throw httpError(400, 'Audio file is required');
 
   const mime = req.file.mimetype || 'audio/webm';
@@ -285,6 +328,9 @@ export const uploadVoiceNote = ah(async (req, res) => {
 // US-INT-004: Submit review opinion
 export const submitReview = ah(async (req, res) => {
   const t = await resolve(req);
+  if (isSubmittedReview(t)) {
+    throw httpError(409, 'This review opinion has already been submitted.');
+  }
   const {
     findings = '',
     recommendation = '',
@@ -316,6 +362,10 @@ export const submitReview = ah(async (req, res) => {
     : '';
 
   const now = new Date().toISOString();
+  // Keep link readable for at least 24 hours after submission (never immediately revoke on submit)
+  const min24hMs = Date.now() + 24 * 3600_000;
+  const currentExpMs = t.expires_at ? new Date(t.expires_at).getTime() : 0;
+  const postSubmitExpiry = new Date(Math.max(currentExpMs, min24hMs)).toISOString();
   const enrichedChips = { ...decision_chips, question_answers: cleanAnswers };
 
   if (t.isCaseReview) {
@@ -328,6 +378,7 @@ export const submitReview = ah(async (req, res) => {
       opinion_ar: opinion_ar || t.opinion_ar,
       status: 'submitted',
       submitted_at: now,
+      token_expires_at: postSubmitExpiry,
       updated_at: now
     }).eq('id', t.id);
 
@@ -344,12 +395,12 @@ export const submitReview = ah(async (req, res) => {
     updated_at: now
   }, { onConflict: 'case_id' });
 
-  // Invalidate magic token
+  // Mark magic token submitted & ensure >= 24h read-only access window (do not revoke)
   await db.from('magic_link_tokens').update({
-    revoked_at: now,
     used_at: now,
-    submitted_at: now
-  }).eq('case_id', t.case_id);
+    submitted_at: now,
+    expires_at: postSubmitExpiry
+  }).eq('case_id', t.case_id).is('revoked_at', null);
 
   const { data: c } = await db.from('cases').select().eq('id', t.case_id).single();
   if (c.status === 'SPECIALIST_ASSIGNED') {
@@ -365,7 +416,7 @@ export const submitReview = ah(async (req, res) => {
   await audit(req, 'INTL_REVIEW_SUBMITTED', {
     resourceType: 'case',
     resourceId: t.case_id,
-    detail: { round: t.round_number || 1 },
+    detail: { round: t.round_number || 1, expires_at: postSubmitExpiry },
     actorId: null,
     actorRole: 'specialist'
   });
@@ -377,16 +428,65 @@ export const submitReview = ah(async (req, res) => {
     body: `Case ${c.case_number}: Dr. ${t.specialist_name || 'Specialist'} submitted the consultation opinion. Review and release.`
   });
 
-  res.json({ ok: true });
+  res.json({ ok: true, submitted_at: now, expires_at: postSubmitExpiry });
 });
 
-// US-INT-005: Request additional information from coordinator
+// US-INT-005: Request additional information from Nurse / coordination team
 export const requestInfo = ah(async (req, res) => {
   const t = await resolve(req);
+  if (isSubmittedReview(t)) {
+    throw httpError(409, 'This review opinion has already been submitted.');
+  }
   const message = (req.body.message || '').trim();
   if (!message) throw httpError(400, 'Please describe what information is needed.');
 
-  await db.from('case_timeline').insert({
+  const now = new Date().toISOString();
+  const entry = {
+    id: crypto.randomUUID(),
+    message,
+    requested_at: now,
+    status: 'pending',
+    response_note: null,
+    responded_by: null,
+    responded_at: null
+  };
+
+  let targetRev = null;
+  if (t.isCaseReview) {
+    targetRev = t;
+  } else {
+    const { data: revRow } = await db
+      .from('case_reviews')
+      .select('id, info_requests')
+      .eq('case_id', t.case_id)
+      .order('round_number', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    targetRev = revRow;
+  }
+
+  let updatedList = [];
+  if (targetRev) {
+    const existing = Array.isArray(targetRev.info_requests) ? targetRev.info_requests : [];
+    updatedList = [...existing, entry];
+    const { error: updErr } = await db
+      .from('case_reviews')
+      .update({ info_requests: updatedList, updated_at: now })
+      .eq('id', targetRev.id);
+    if (updErr) throw httpError(500, updErr.message);
+  } else {
+    const { data: caseRow } = await db.from('cases').select('history').eq('id', t.case_id).single();
+    const curHistory = typeof caseRow?.history === 'object' && caseRow.history ? caseRow.history : {};
+    const existing = Array.isArray(curHistory.review_info_requests) ? curHistory.review_info_requests : [];
+    updatedList = [...existing, entry];
+    const { error: updErr } = await db
+      .from('cases')
+      .update({ history: { ...curHistory, review_info_requests: updatedList }, updated_at: now })
+      .eq('id', t.case_id);
+    if (updErr) throw httpError(500, updErr.message);
+  }
+
+  const { error: tlErr } = await db.from('case_timeline').insert({
     case_id: t.case_id,
     from_status: null,
     to_status: null,
@@ -394,11 +494,12 @@ export const requestInfo = ah(async (req, res) => {
     note: `Specialist Dr. ${t.specialist_name || 'Doctor'} requests more information: ${message}`,
     patient_visible: false
   });
+  if (tlErr) throw httpError(500, tlErr.message);
 
   await audit(req, 'INTL_INFO_REQUESTED', {
     resourceType: 'case',
     resourceId: t.case_id,
-    detail: { message },
+    detail: { message, request_id: entry.id },
     actorId: null,
     actorRole: 'specialist'
   });
@@ -408,10 +509,10 @@ export const requestInfo = ah(async (req, res) => {
     caseId: t.case_id,
     title: 'Case Information Needed',
     body: `Dr. ${t.specialist_name || 'Specialist'} requests: ${message}`,
-    channels: ['in-app', 'email']
+    channels: ['in-app', 'whatsapp']
   });
 
-  res.json({ ok: true });
+  res.json({ ok: true, request: entry, info_requests: updatedList });
 });
 
 // Inline document viewing

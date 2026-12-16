@@ -188,6 +188,7 @@ api.patch('/cases/:id/reports-requests/:reqId/item', requireAuth, loadCase, requ
 
 api.post('/cases/:id/reviews/dispatch', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.dispatchCaseReview);
 api.get('/cases/:id/reviews', requireAuth, loadCase, requireCaseAccess, caseEnhancements.listCaseReviews);
+api.post('/cases/:id/reviews/:reviewId/respond-info', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.respondToReviewInfoRequest);
 
 api.put('/cases/:id/final-report', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.saveFinalReportDraft);
 api.post('/cases/:id/final-report/publish', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.publishFinalReport);

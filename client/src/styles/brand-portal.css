@@ -345,8 +345,8 @@ body {
   max-width: 1260px;
 }
 
-.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)),
-.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)),
+.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)),
+.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)),
 .alo-brand-portal .btn-primary {
   background: var(--alo-teal-dark, #037B7E);
   border-color: var(--alo-teal-dark, #037B7E);
@@ -356,8 +356,8 @@ body {
   font-weight: 500;
 }
 
-.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)):hover:not(:disabled),
-.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn)):hover:not(:disabled) {
+.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)):hover:not(:disabled),
+.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)):hover:not(:disabled) {
   background: var(--alo-deep-blue, #00457B);
   border-color: var(--alo-deep-blue, #00457B);
 }
@@ -622,6 +622,66 @@ body {
   box-shadow: 0 2px 6px rgba(3, 123, 126, 0.22);
 }
 
+.alo-sidebar-submenu {
+  margin-block: 2px 8px;
+  margin-inline: 10px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.alo-sidebar-submenu-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  padding: 4px 8px 2px;
+}
+
+[dir="rtl"] .alo-sidebar-submenu-title {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.alo-sidebar-subitem {
+  width: 100%;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.alo-sidebar-subitem:hover {
+  background: #f1f5f9;
+  color: #062B62;
+}
+
+.alo-sidebar-subitem.active {
+  background: #e6f6f6;
+  color: #037B7E;
+  border-color: #99e2e2;
+  font-weight: 600;
+}
+
+.alo-sidebar-subcount {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
 .alo-sidebar-main {
   flex: 1;
   min-width: 0;
@@ -732,11 +792,18 @@ body {
   transition: all 0.15s ease;
 }
 
+.alo-wizard-step:hover:not(.is-active) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: var(--alo-navy, #062B62);
+}
+
 .alo-wizard-step.is-active {
   background: var(--alo-teal-dark, #037B7E);
   border-color: var(--alo-teal-dark, #037B7E);
   color: var(--alo-white, #FFFFFF);
   font-weight: 600;
+  box-shadow: 0 2px 8px rgba(3, 123, 126, 0.22);
 }
 
 .alo-wizard-step.is-done {
@@ -1020,5 +1087,500 @@ body {
   box-shadow: 0 8px 24px rgba(6, 43, 98, 0.28);
   cursor: pointer;
 }
+
+/* ============================================================
+   Specialist / International Consultant Review Portal
+   ============================================================ */
+.alo-review-shell {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 45%, #f4f7fb 100%);
+  padding-bottom: 48px;
+}
+
+.alo-review-wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 20px 18px 40px;
+}
+
+.alo-review-topbar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 10px rgba(6, 43, 98, 0.04);
+  margin-bottom: 16px;
+}
+
+.alo-review-hero {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid #037B7E;
+  border-radius: 14px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(6, 43, 98, 0.05);
+}
+
+.alo-review-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.alo-review-case-title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #062B62;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.alo-review-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.alo-review-status-pill.is-pending {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.alo-review-status-pill.is-info {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.alo-review-status-pill.is-submitted {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.alo-review-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.alo-review-meta-cell {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.alo-review-meta-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.alo-review-meta-value {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.alo-review-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 10px rgba(6, 43, 98, 0.035);
+}
+
+.alo-review-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.alo-review-card-head h2 {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: #062B62;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.alo-review-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.alo-review-fact-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.alo-review-fact-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+
+.alo-review-fact-value {
+  font-size: 0.9rem;
+  color: #0f172a;
+  line-height: 1.4;
+}
+
+.alo-review-chip-group {
+  margin-bottom: 14px;
+}
+
+.alo-review-chip-group:last-child {
+  margin-bottom: 0;
+}
+
+.alo-review-chip-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  margin: 0 0 7px;
+}
+
+.alo-review-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.alo-review-shell button.alo-chip-btn {
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.alo-review-shell button.alo-chip-btn:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #062B62;
+}
+
+.alo-review-shell button.alo-chip-btn.is-active {
+  background: #062B62;
+  color: #ffffff;
+  border-color: #062B62;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(6, 43, 98, 0.2);
+}
+
+.alo-review-shell button.alo-chip-btn.is-urgency-urgent.is-active {
+  background: #c2410c;
+  border-color: #c2410c;
+}
+
+.alo-review-shell button.alo-chip-btn.is-urgency-emergent.is-active {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.alo-review-shell textarea,
+.alo-review-shell input,
+.alo-review-shell select {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.92rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alo-review-shell textarea:focus,
+.alo-review-shell input:focus,
+.alo-review-shell select:focus {
+  outline: none;
+  border-color: #037B7E;
+  box-shadow: 0 0 0 3px rgba(3, 123, 126, 0.12);
+}
+
+.alo-review-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.alo-review-info-drawer {
+  margin-top: 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.alo-review-thread-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  margin-bottom: 10px;
+}
+
+.alo-review-thread-item:last-child {
+  margin-bottom: 0;
+}
+
+.alo-review-reply-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #064e3b;
+}
+
+@media (max-width: 640px) {
+  .alo-review-wrap {
+    padding: 12px 12px 32px;
+  }
+  .alo-review-hero,
+  .alo-review-card {
+    padding: 15px 14px;
+  }
+}
+
+/* ============================================================
+   Staff / Nurse Case File (.alo-cf-*) — Clean Structured Hierarchy
+   ============================================================ */
+.alo-cf-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.alo-cf-header {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 10px rgba(6, 43, 98, 0.035);
+}
+
+.alo-cf-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.alo-cf-page h1.alo-cf-title {
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #062B62;
+}
+
+.alo-cf-subline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: #475569;
+  font-weight: 400;
+}
+
+.alo-cf-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border: 1px solid #e2e8f0;
+}
+
+.alo-cf-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 10px rgba(6, 43, 98, 0.03);
+}
+
+.alo-cf-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.alo-cf-page .alo-cf-card-head h2,
+.alo-cf-page .alo-cf-card h2 {
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #062B62;
+  letter-spacing: -0.005em;
+}
+
+.alo-cf-page .alo-cf-card h3 {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.alo-cf-page label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+  margin: 8px 0 4px;
+}
+
+.alo-cf-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 16px;
+}
+
+.alo-cf-records-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.alo-cf-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.alo-cf-kv-cell {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+.alo-cf-kv-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+
+[dir="rtl"] .alo-cf-kv-label {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.alo-cf-kv-value {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #0f172a;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.alo-cf-reason-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-inline-start: 3px solid #037B7E;
+  border-radius: 10px;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+}
+
+.alo-cf-tab-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.alo-cf-subpanel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 13px 14px;
+  margin-bottom: 12px;
+}
+
+.alo-cf-subpanel:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 960px) {
+  .alo-cf-summary-grid,
+  .alo-cf-records-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 
 

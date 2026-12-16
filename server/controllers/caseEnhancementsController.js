@@ -475,7 +475,7 @@ export const listCaseReviews = ah(async (req, res) => {
     .select(`
       id, case_id, specialist_name, round_number, request_type, request_note,
       decision_chips, clinical_findings, diagnostic_assessment, recommendations,
-      follow_up_guidance, voice_note_path, status, submitted_at, created_at, token_expires_at
+      follow_up_guidance, voice_note_path, info_requests, status, submitted_at, created_at, token_expires_at
     `)
     .eq('case_id', req.case.id)
     .order('round_number', { ascending: true });
@@ -715,5 +715,113 @@ export const uploadPublicReportsRequest = ah(async (req, res) => {
   }
 
   res.json({ ok: true, document: doc, items });
+});
+
+// Respond to a Consultant's Request for More Information (stored on case_reviews or case history)
+export const respondToReviewInfoRequest = ah(async (req, res) => {
+  const c = req.case;
+  const { reviewId } = req.params;
+  const { request_id, response_note } = req.body || {};
+  const note = String(response_note || '').trim();
+  if (!note) throw httpError(400, 'Response note for the consultant is required.');
+
+  const now = new Date().toISOString();
+  const responderName = req.staff?.full_name || req.session?.full_name || 'ALO Nurse';
+
+  let revQuery = db.from('case_reviews').select('*').eq('case_id', c.id);
+  revQuery = (reviewId && reviewId !== 'latest')
+    ? revQuery.eq('id', reviewId)
+    : revQuery.order('round_number', { ascending: false }).limit(1);
+  const { data: revRow } = await revQuery.maybeSingle();
+
+  let updatedList = [];
+  if (revRow) {
+    const existing = Array.isArray(revRow.info_requests) ? revRow.info_requests : [];
+    const targetId = request_id || [...existing].reverse().find(x => x.status === 'pending')?.id || existing[existing.length - 1]?.id;
+    let found = false;
+    updatedList = existing.map(item => {
+      if (targetId && item.id === targetId) {
+        found = true;
+        return {
+          ...item,
+          status: 'answered',
+          response_note: note,
+          responded_by: responderName,
+          responded_at: now
+        };
+      }
+      return item;
+    });
+    if (!found) {
+      updatedList.push({
+        id: crypto.randomUUID(),
+        message: 'Clinical follow-up update from Nurse',
+        requested_at: now,
+        status: 'answered',
+        response_note: note,
+        responded_by: responderName,
+        responded_at: now
+      });
+    }
+    const { error: updErr } = await db
+      .from('case_reviews')
+      .update({ info_requests: updatedList, updated_at: now })
+      .eq('id', revRow.id);
+    if (updErr) throw httpError(500, updErr.message);
+  } else {
+    const curHistory = typeof c.history === 'object' && c.history ? c.history : {};
+    const existing = Array.isArray(curHistory.review_info_requests) ? curHistory.review_info_requests : [];
+    const targetId = request_id || [...existing].reverse().find(x => x.status === 'pending')?.id || existing[existing.length - 1]?.id;
+    updatedList = existing.map(item => (
+      targetId && item.id === targetId
+        ? { ...item, status: 'answered', response_note: note, responded_by: responderName, responded_at: now }
+        : item
+    ));
+    const { error: updErr } = await db
+      .from('cases')
+      .update({ history: { ...curHistory, review_info_requests: updatedList }, updated_at: now })
+      .eq('id', c.id);
+    if (updErr) throw httpError(500, updErr.message);
+  }
+
+  await db.from('case_timeline').insert({
+    case_id: c.id,
+    from_status: null,
+    to_status: null,
+    actor_id: req.session.sub,
+    actor_role: req.session.role,
+    note: `Nurse response to consultant info request: ${note}`,
+    patient_visible: false
+  });
+
+  await audit(req, 'INTL_INFO_RESPONDED', {
+    resourceType: 'case',
+    resourceId: c.id,
+    detail: { review_id: revRow?.id || null, request_id: request_id || null, responded_by: responderName }
+  });
+
+  // Notify consultant on WhatsApp (no PHI in notification body) if phone is on file
+  const { data: tok } = await db
+    .from('magic_link_tokens')
+    .select('specialist_phone, specialist_name')
+    .eq('case_id', c.id)
+    .is('revoked_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (tok?.specialist_phone) {
+    await notify({
+      event: 'INTL_INFO_RESPONSE',
+      caseId: c.id,
+      recipientType: 'specialist',
+      recipientPhone: tok.specialist_phone,
+      channels: ['whatsapp'],
+      title: 'Requested Case Information Ready',
+      body: `Case ${c.case_number}: The nursing team has responded to your information request and updated the case file. Open your review link to view.`
+    });
+  }
+
+  res.json({ ok: true, info_requests: updatedList });
 });
 

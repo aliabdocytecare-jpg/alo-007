@@ -58,6 +58,7 @@ function NurseDesk({ c, reload }) {
   const [transEnReason, setTransEnReason] = useState(c.history?.translated_reason_en || c.reason || '');
   const [transEnHistory, setTransEnHistory] = useState(c.history?.translated_history_en || '');
   const [finalReportAr, setFinalReportAr] = useState(c.final_report_ar || '');
+  const [infoReplies, setInfoReplies] = useState({});
 
   const cleanQuestions = questions.map(q => String(q || '').trim()).filter(Boolean);
   const allQuestionsFilled = String(questions[0] || '').trim().length > 0;
@@ -100,6 +101,10 @@ function NurseDesk({ c, reload }) {
     ? (latestLink.submitted_at ? t('submitted') : latestLink.draft_saved_at ? t('draftSaved') : latestLink.opened_at ? t('opened') : t('sent'))
     : null;
   const latestCaseRev = c.case_reviews?.[c.case_reviews.length - 1];
+  const reviewInfoRequests = Array.isArray(latestCaseRev?.info_requests)
+    ? latestCaseRev.info_requests
+    : (Array.isArray(c.history?.review_info_requests) ? c.history.review_info_requests : []);
+  const pendingReviewInfo = reviewInfoRequests.filter(r => r.status === 'pending');
   const reportText = c.consultation?.final_report
     || (c.review?.status === 'SUBMITTED' ? `FINDINGS:\n${c.review.findings}\n\nRECOMMENDATION:\n${c.review.recommendation}` : null)
     || (latestCaseRev?.clinical_findings ? `FINDINGS:\n${latestCaseRev.clinical_findings}\n\nRECOMMENDATION:\n${latestCaseRev.recommendations || latestCaseRev.diagnostic_assessment}` : null)
@@ -170,14 +175,80 @@ function NurseDesk({ c, reload }) {
   }
 
   return (
-    <section className="box">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        <h2 style={{ margin: 0 }}>{t('nurseDeskTitle')}</h2>
-        <span className="badge" style={{ background: deidConsent && allQuestionsFilled ? '#dcfce7' : '#fef3c7', color: deidConsent && allQuestionsFilled ? '#166534' : '#92400e', padding: '4px 10px', borderRadius: '6px', fontSize: '0.8rem' }}>
+    <section className="alo-cf-card">
+      <div className="alo-cf-card-head">
+        <h2>{String(t('nurseDeskTitle') || '').replace(/^[🩺\s]+/, '')}</h2>
+        <span className="badge" style={{ background: deidConsent && allQuestionsFilled ? '#ecfdf5' : '#fffbeb', borderColor: deidConsent && allQuestionsFilled ? '#a7f3d0' : '#fde68a', color: deidConsent && allQuestionsFilled ? '#047857' : '#b45309', padding: '4px 11px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: 600 }}>
           {deidConsent && allQuestionsFilled ? t('readyForConsultant') : t('actionRequired')}
         </span>
       </div>
       <ActionMsg state={state} />
+
+      {reviewInfoRequests.length > 0 && (
+        <div style={{ marginBottom: 14, border: `1px solid ${pendingReviewInfo.length ? '#f59e0b' : '#86efac'}`, background: pendingReviewInfo.length ? '#fffbeb' : '#f0fdf4', borderRadius: 10, padding: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <strong style={{ color: pendingReviewInfo.length ? '#92400e' : '#166534', fontSize: '0.96rem' }}>
+              {lang === 'ar' ? 'طلب معلومات إضافية من الاستشاري الدولي' : 'Consultant Information Request'} ({reviewInfoRequests.length})
+            </strong>
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className="btn" style={{ fontSize: '0.78rem', padding: '3px 10px' }} onClick={() => setDeskTab(1)}>
+                {lang === 'ar' ? 'رفع مستندات إضافية' : 'Upload Extra De-ID Docs'}
+              </button>
+              <span className="badge" style={{ background: pendingReviewInfo.length ? '#fef3c7' : '#dcfce7', color: pendingReviewInfo.length ? '#92400e' : '#166534' }}>
+                {pendingReviewInfo.length
+                  ? (lang === 'ar' ? `بانتظار الرد (${pendingReviewInfo.length})` : `Pending Reply (${pendingReviewInfo.length})`)
+                  : (lang === 'ar' ? 'تم الرد' : 'All Answered')}
+              </span>
+            </div>
+          </div>
+
+          {reviewInfoRequests.map((reqItem, idx) => (
+            <div key={reqItem.id || idx} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 10, marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                <strong style={{ fontSize: '0.84rem', color: '#0f172a' }}>
+                  {lang === 'ar' ? `الطلب #${idx + 1}` : `Request #${idx + 1}`}
+                </strong>
+                <span className="muted" style={{ fontSize: '0.76rem' }}>{fmtDate(reqItem.requested_at)}</span>
+              </div>
+              <p style={{ margin: '4px 0 8px', whiteSpace: 'pre-wrap', fontSize: '0.9rem' }}>{reqItem.message}</p>
+              {reqItem.response_note ? (
+                <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 6, padding: 8, fontSize: '0.86rem', color: '#065f46' }}>
+                  <strong>{lang === 'ar' ? 'تم إرسال الرد للاستشاري:' : 'Sent to Consultant:'}</strong>{' '}
+                  <span style={{ whiteSpace: 'pre-wrap' }}>{reqItem.response_note}</span>
+                  <div className="muted" style={{ fontSize: '0.74rem', marginTop: 2 }}>
+                    {reqItem.responded_by || 'ALO Nurse'} · {fmtDate(reqItem.responded_at)}
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    style={{ flex: 1, minWidth: 220 }}
+                    value={infoReplies[reqItem.id] || ''}
+                    onChange={e => setInfoReplies(prev => ({ ...prev, [reqItem.id]: e.target.value }))}
+                    placeholder={lang === 'ar' ? 'اكتب المعلومات الإضافية أو الملاحظة للاستشاري...' : 'Write clarification / extra clinical info for the consultant...'}
+                  />
+                  <ActionButton
+                    disabled={!(infoReplies[reqItem.id] || '').trim()}
+                    okText={lang === 'ar' ? 'تم إرسال الرد' : 'Response Sent'}
+                    onClick={async () => {
+                      const text = (infoReplies[reqItem.id] || '').trim();
+                      if (!text) return false;
+                      await api.post(`/cases/${c.id}/reviews/${latestCaseRev?.id || 'latest'}/respond-info`, {
+                        request_id: reqItem.id,
+                        response_note: text
+                      });
+                      setInfoReplies(prev => ({ ...prev, [reqItem.id]: '' }));
+                      reload();
+                    }}
+                  >
+                    {lang === 'ar' ? 'إرسال للاستشاري' : 'Send Response to Consultant'}
+                  </ActionButton>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="alo-wizard-steps">
         {[
@@ -200,12 +271,12 @@ function NurseDesk({ c, reload }) {
 
       {/* TAB 1: Documents & De-Identification */}
       {deskTab === 1 && (
-        <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: '1.05rem', color: '#0f172a' }}>{t('nursePrepTitle')}</h3>
+        <div className="alo-cf-tab-panel" style={{ marginBottom: 14 }}>
+          <h3 style={{ margin: '0 0 12px', fontSize: '0.94rem', fontWeight: 600, color: '#0f172a' }}>{t('nursePrepTitle')}</h3>
 
         {/* 1. Patient Documents Download & De-Identified Re-Upload */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>{t('deidSectionTitle')}</strong>
+        <div className="alo-cf-subpanel">
+          <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1e293b' }}>{t('deidSectionTitle')}</div>
           <p className="muted" style={{ margin: '4px 0 8px', fontSize: '0.82rem' }}>
             {t('deidSectionDesc')}
           </p>
@@ -284,12 +355,12 @@ function NurseDesk({ c, reload }) {
         </div>
       )}
 
-      {/* TAB 2: Translation & 3 Compulsory Questions */}
+      {/* TAB 2: Translation & Clinical Questions */}
       {deskTab === 2 && (
-        <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '14px', marginBottom: 14 }}>
+        <div className="alo-cf-tab-panel" style={{ marginBottom: 14 }}>
         {/* 2. Arabic -> English Translation for International Consultant */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
-          <strong style={{ fontSize: '0.9rem' }}>{t('bilingualTransTitle')}</strong>
+        <div className="alo-cf-subpanel">
+          <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1e293b' }}>{t('bilingualTransTitle')}</div>
           <div className="grid2" style={{ marginTop: 8, gap: 10 }}>
             <div>
               <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>{t('patientReasonOrig')}</label>
@@ -323,9 +394,9 @@ function NurseDesk({ c, reload }) {
         </div>
 
         {/* 3. Clinical Questions for International Consultant (Question 1 required, add more as needed) */}
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 10, marginBottom: 12 }}>
+        <div className="alo-cf-subpanel">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '0.9rem' }}>{t('compulsoryQuestionsTitle')}</strong>
+            <span style={{ fontSize: '0.86rem', fontWeight: 600, color: '#1e293b' }}>{t('compulsoryQuestionsTitle')}</span>
             <button
               type="button"
               className="btn"
@@ -1221,61 +1292,173 @@ export default function CaseOps() {
   if (err) return <Msg err={err} />;
   if (!c) return null;
 
-  return (
-    <div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>{c.case_number}</h1>
-        <button onClick={reload}>{t('refresh')}</button>
-      </div>
-      <p><StatusBadge status={c.status} /> <span className="muted">{translateStatus(c.service_type, lang)}{c.service_subtype ? ` / ${translateStatus(c.service_subtype, lang)}` : ''} · {c.specialty ? translateDynamic(c.specialty, lang) : ''} · {t('created')}: {fmtDate(c.created_at)}</span></p>
-      {c.escalated && <p><strong>[{t('escalate')}]</strong></p>}
+  const genderLabel = c.patient?.gender === 'MALE' ? t('male') : c.patient?.gender === 'FEMALE' ? t('female') : (c.patient?.gender || '—');
 
-      {/* DEC-070: Live Courier Stepper at top of Case Operations (hidden for one-way Nurse Enquiry) */}
+  return (
+    <div className="alo-cf-page">
+      {/* Structured Case File Header */}
+      <header className="alo-cf-header">
+        <div>
+          <div className="alo-cf-title-row">
+            <h1 className="alo-cf-title" dir="ltr">{c.case_number}</h1>
+            <StatusBadge status={c.status} />
+            {c.escalated && (
+              <span className="badge" style={{ background: '#fef2f2', borderColor: '#fecaca', color: '#b91c1c' }}>
+                {t('escalate')}
+              </span>
+            )}
+          </div>
+          <div className="alo-cf-subline">
+            <span className="alo-cf-meta-pill">
+              {translateStatus(c.service_type, lang)}{c.service_subtype ? ` / ${translateStatus(c.service_subtype, lang)}` : ''}
+            </span>
+            {c.specialty && (
+              <span className="alo-cf-meta-pill">{translateDynamic(c.specialty, lang)}</span>
+            )}
+            <span className="muted" style={{ fontSize: '0.82rem' }}>
+              {t('created')}: <span dir="ltr">{fmtDate(c.created_at)}</span>
+            </span>
+          </div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <Link className="btn" to="/staff" style={{ textDecoration: 'none' }}>
+            {dirArrow('back', lang)} {t('back')}
+          </Link>
+          <button type="button" className="btn" onClick={reload}>{t('refresh')}</button>
+        </div>
+      </header>
+
+      {/* Workflow Stage Stepper (hidden for one-way Nurse Enquiry) */}
       {c.service_subtype !== 'NURSE_ENQUIRY' && (
         <CaseStepper workflow={c.workflow} status={c.status} compact={false} />
       )}
 
-      <section className="box">
-        <h2>{t('patientInfo')}</h2>
-        <p>{c.patient?.full_name} · <span dir="ltr">{c.patient?.phone}</span> · {c.patient?.dob || '—'} · {c.patient?.gender === 'MALE' ? t('male') : c.patient?.gender === 'FEMALE' ? t('female') : (c.patient?.gender || '—')} · {c.patient?.nationality || '—'}</p>
-        <h3>{t('reason')}</h3><p>{c.reason}</p>
-        {c.history && Object.keys(c.history).length > 0 && (
-          <p className="muted">
-            {t('symptoms')}: {c.history.symptoms || '—'} · {t('medications')}: {c.history.medications || '—'} · {t('allergies')}: {c.history.allergies || '—'} · {t('diagnosis')}: {c.history.diagnosis || '—'}
-            {c.history.preferred_time ? ` · ${t('appointmentTime')}: ${fmtDate(c.history.preferred_time)}` : ''}
-          </p>
-        )}
-        {c.purpose && <p>{t('purpose')}: {translatePurpose(c.purpose, lang)}</p>}
-      </section>
+      {/* Structured Two-Card Top Summary: Patient Profile + Clinical Brief */}
+      <div className="alo-cf-summary-grid">
+        <section className="alo-cf-card">
+          <div className="alo-cf-card-head">
+            <h2>{t('patientInfo')}</h2>
+          </div>
+          <div className="alo-cf-kv-grid">
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('patientNameCol')}</div>
+              <div className="alo-cf-kv-value">{c.patient?.full_name || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('phone')}</div>
+              <div className="alo-cf-kv-value" dir="ltr">{c.patient?.phone || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('dob')}</div>
+              <div className="alo-cf-kv-value" dir="ltr">{c.patient?.dob || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('gender')}</div>
+              <div className="alo-cf-kv-value">{genderLabel}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('nationality') || 'Nationality'}</div>
+              <div className="alo-cf-kv-value">{c.patient?.nationality || '—'}</div>
+            </div>
+          </div>
+        </section>
+
+        <section className="alo-cf-card">
+          <div className="alo-cf-card-head">
+            <h2>{t('reason')}</h2>
+            {c.purpose && (
+              <span className="alo-cf-meta-pill">{translatePurpose(c.purpose, lang)}</span>
+            )}
+          </div>
+          <div className="alo-cf-reason-box">
+            <div className="alo-cf-kv-value" style={{ fontSize: '0.94rem' }}>{c.reason || '—'}</div>
+          </div>
+          <div className="alo-cf-kv-grid">
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('symptoms')}</div>
+              <div className="alo-cf-kv-value">{c.history?.symptoms || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('diagnosis')}</div>
+              <div className="alo-cf-kv-value">{c.history?.diagnosis || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('medications')}</div>
+              <div className="alo-cf-kv-value">{c.history?.medications || '—'}</div>
+            </div>
+            <div className="alo-cf-kv-cell">
+              <div className="alo-cf-kv-label">{t('allergies')}</div>
+              <div className="alo-cf-kv-value">{c.history?.allergies || '—'}</div>
+            </div>
+            {c.history?.preferred_time && (
+              <div className="alo-cf-kv-cell">
+                <div className="alo-cf-kv-label">{t('appointmentTime')}</div>
+                <div className="alo-cf-kv-value" dir="ltr">{fmtDate(c.history.preferred_time)}</div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
 
       {['nurse', 'coordinator', 'admin'].includes(role) && <NurseDesk c={c} reload={reload} />}
       {['doctor', 'admin'].includes(role) && <DoctorPanel c={c} reload={reload} />}
 
-      <section className="box">
-        <h2>{t('assignments')}</h2>
-        {!c.assignments?.length && <p className="muted">{t('noItems')}</p>}
-        {c.assignments?.map(a => <p key={a.id}>{a.staff?.full_name || a.staff_id} — {translateRole(a.role || 'nurse', lang)}{a.staff?.specialty ? ` · ${translateDynamic(a.staff.specialty, lang)}` : ''}</p>)}
-      </section>
+      {/* Structured Two-Column Case Records Grid */}
+      <div className="alo-cf-records-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <section className="alo-cf-card">
+            <div className="alo-cf-card-head">
+              <h2>{t('documents')}</h2>
+              <span className="alo-cf-meta-pill">{(c.documents || []).length}</span>
+            </div>
+            <DocumentList caseId={c.id} documents={c.documents} canDelete={['coordinator', 'nurse', 'admin'].includes(role)} onChanged={reload} />
+            {['nurse', 'coordinator', 'admin'].includes(role) && <FileUploader caseId={c.id} onUploaded={reload} />}
+          </section>
 
-      <section className="box">
-        <h2>{t('documents')}</h2>
-        <DocumentList caseId={c.id} documents={c.documents} canDelete={['coordinator', 'nurse', 'admin'].includes(role)} onChanged={reload} />
-        {['nurse', 'coordinator', 'admin'].includes(role) && <FileUploader caseId={c.id} onUploaded={reload} />}
-      </section>
+          {c.review && (
+            <section className="alo-cf-card">
+              <div className="alo-cf-card-head">
+                <h2>{t('intlReviews')}</h2>
+                <span className="badge">{translateStatus(c.review.status, lang)}</span>
+              </div>
+              {c.review.findings ? (
+                <pre className="report" style={{ margin: 0, borderColor: '#e2e8f0', borderRadius: 10, background: '#f8fafc', fontSize: '0.86rem', lineHeight: 1.55 }}>{`${t('findingsHeader')}:\n${c.review.findings}\n\n${t('recommendationHeader')}:\n${c.review.recommendation || ''}`}</pre>
+              ) : (
+                <p className="muted" style={{ margin: 0 }}>{t('noItems')}</p>
+              )}
+            </section>
+          )}
+        </div>
 
-      {c.review && (
-        <section className="box">
-          <h2>{t('intlReviews')} [{translateStatus(c.review.status, lang)}]</h2>
-          {c.review.findings && <pre className="report">{`${t('findingsHeader')}:\n${c.review.findings}\n\n${t('recommendationHeader')}:\n${c.review.recommendation || ''}`}</pre>}
-        </section>
-      )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <section className="alo-cf-card">
+            <div className="alo-cf-card-head">
+              <h2>{t('assignments')}</h2>
+              <span className="alo-cf-meta-pill">{(c.assignments || []).length}</span>
+            </div>
+            {!c.assignments?.length && <p className="muted" style={{ margin: 0 }}>{t('noItems')}</p>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {c.assignments?.map(a => (
+                <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 11px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#0f172a' }}>{a.staff?.full_name || a.staff_id}</div>
+                    {a.staff?.specialty && <div className="muted" style={{ fontSize: '0.78rem' }}>{translateDynamic(a.staff.specialty, lang)}</div>}
+                  </div>
+                  <span className="badge">{translateRole(a.role || 'nurse', lang)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
 
-      <section className="box">
-        <h2>{t('internalTimeline')}</h2>
-        <Timeline events={c.timeline} internal />
-      </section>
-
-      <Link className="btn" to="/staff">{t('back')}</Link>
+          <section className="alo-cf-card">
+            <div className="alo-cf-card-head">
+              <h2>{t('internalTimeline')}</h2>
+              <span className="alo-cf-meta-pill">{(c.timeline || []).length}</span>
+            </div>
+            <Timeline events={c.timeline} internal />
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
