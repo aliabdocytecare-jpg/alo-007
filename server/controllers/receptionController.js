@@ -2,21 +2,70 @@
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { emitQueueUpdate } from '../services/realtimeService.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
+
+/**
+ * Computes YYYY-MM-DD and the UTC ISO timestamp of midnight in the hospital's timezone.
+ */
+function getHospitalTodayBounds(timezone = 'Asia/Riyadh') {
+  const tz = timezone || 'Asia/Riyadh';
+  let todayStr;
+  try {
+    todayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    todayStr = new Date().toISOString().split('T')[0];
+  }
+
+  let todayStartIso = `${todayStr}T00:00:00.000Z`;
+  try {
+    const now = new Date();
+    const tzDate = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+    const offsetMs = tzDate.getTime() - now.getTime();
+    const [y, m, d] = todayStr.split('-').map(Number);
+    todayStartIso = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - offsetMs).toISOString();
+  } catch {
+    // Fallback to UTC midnight
+  }
+
+  return { todayStr, todayStartIso };
+}
 
 /**
  * Calculates next daily queue number for a hospital (e.g. A-001, A-002)
  */
-async function getNextDailyQueueNumber(hospitalId) {
-  const todayStr = new Date().toISOString().split('T')[0];
+async function getNextDailyQueueNumber(hospitalId, timezone = 'Asia/Riyadh') {
+  const { todayStr, todayStartIso } = getHospitalTodayBounds(timezone);
   const { data: todayCases } = await db
     .from('hospital_cases')
     .select('queue_number')
     .eq('hospital_id', hospitalId)
     .not('queue_number', 'is', null)
-    .gte('arrived_at', `${todayStr}T00:00:00.000Z`);
+    .gte('arrived_at', todayStartIso);
 
-  const count = (todayCases || []).length;
-  const num = String(count + 1).padStart(3, '0');
+  let maxNum = (todayCases || []).length;
+  for (const row of todayCases || []) {
+    const parsed = parseInt(String(row.queue_number || '').replace(/\D/g, ''), 10);
+    if (!Number.isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+  }
+
+  if (isLocalMockQrReceptionEnabled()) {
+    const mockCases = await getQrCheckinRequestRepository().listForHospital(hospitalId, { todayStr });
+    for (const row of mockCases) {
+      if (!row.queue_number) continue;
+      const parsed = parseInt(String(row.queue_number).replace(/\D/g, ''), 10);
+      if (!Number.isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+    }
+  }
+
+  const num = String(maxNum + 1).padStart(3, '0');
   return `A-${num}`;
 }
 
@@ -25,17 +74,18 @@ async function getNextDailyQueueNumber(hospitalId) {
  * Returns today's active clinic queue grouped by arrival status
  */
 export const getReceptionQueue = ah(async (req, res) => {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const { todayStr, todayStartIso } = getHospitalTodayBounds(req.tenant.timezone);
 
   const { data: cases, error } = await db
     .from('hospital_cases')
     .select(`
       id, case_number, checkin_code, queue_number, status, arrival_status,
       arrived_at, in_clinic_at, appointment_date, appointment_time,
-      hospital_patient_id, assigned_doctor_id, requested_specialty, service_type
+      hospital_patient_id, assigned_doctor_id, requested_specialty, service_type,
+      source, case_summary
     `)
     .eq('hospital_id', req.tenant.id)
-    .or(`appointment_date.eq.${todayStr},arrived_at.gte.${todayStr}T00:00:00.000Z`)
+    .or(`appointment_date.eq.${todayStr},arrived_at.gte.${todayStartIso}`)
     .order('queue_number', { nullsFirst: false });
 
   if (error) throw httpError(500, error.message);
@@ -56,11 +106,18 @@ export const getReceptionQueue = ah(async (req, res) => {
   const patientMap = Object.fromEntries((patients || []).map(p => [p.id, p]));
   const docMap = Object.fromEntries((doctors || []).map(d => [d.id, d]));
 
-  const enriched = (cases || []).map(c => ({
+  let enriched = (cases || []).map(c => ({
     ...c,
     patient: patientMap[c.hospital_patient_id] || null,
     doctor: docMap[c.assigned_doctor_id] || null
   }));
+
+  if (isLocalMockQrReceptionEnabled()) {
+    const mockQrRows = await getQrCheckinRequestRepository().listForHospital(req.tenant.id, { todayStr });
+    if (mockQrRows.length) {
+      enriched = [...enriched, ...mockQrRows];
+    }
+  }
 
   const queue = {
     scheduled: enriched.filter(c => c.arrival_status === 'scheduled'),
@@ -83,6 +140,99 @@ export const checkinPatient = ah(async (req, res) => {
     throw httpError(400, 'checkin_code or case_id is required');
   }
 
+  // Isolated Local Mock QR Check-In integration (never writes to Supabase)
+  if (isLocalMockQrReceptionEnabled()) {
+    const qrRepo = getQrCheckinRequestRepository();
+    const isMockId = case_id && String(case_id).startsWith('qr-req-');
+    const mockMatch = checkin_code
+      ? await qrRepo.findByCheckinCode(req.tenant.id, checkin_code)
+      : (isMockId ? await qrRepo.findByIdAndHospital(req.tenant.id, case_id) : null);
+
+    if (mockMatch) {
+      const nowIso = new Date().toISOString();
+      const queueNumber = await getNextDailyQueueNumber(req.tenant.id, req.tenant.timezone);
+      const result = await qrRepo.checkinByCodeOrId({
+        hospitalId: req.tenant.id,
+        checkinCode: checkin_code || null,
+        caseId: mockMatch.id,
+        queueNumber,
+        nowIso
+      });
+      if (result.already_checked_in) {
+        return res.json({
+          ok: true,
+          mock_mode: true,
+          already_checked_in: true,
+          queue_number: result.queue_number,
+          case_id: result.case_id,
+          arrival_status: result.arrival_status
+        });
+      }
+      emitQueueUpdate(req.tenant.id, { event: 'reception_checkin', queue_number: result.queue_number });
+      return res.json({
+        ok: true,
+        mock_mode: true,
+        case_id: result.case_id,
+        case_number: result.case_number,
+        queue_number: result.queue_number,
+        arrival_status: result.arrival_status,
+        arrived_at: result.arrived_at
+      });
+    }
+  }
+
+  const { todayStartIso } = getHospitalTodayBounds(req.tenant.timezone);
+  const { data: rpcData, error: rpcErr } = await db.rpc('checkin_hospital_case', {
+    p_hospital_id: req.tenant.id,
+    p_checkin_code: checkin_code ? String(checkin_code).trim().toUpperCase() : null,
+    p_case_id: case_id || null,
+    p_today_start: todayStartIso,
+    p_actor_id: req.staff?.id || null,
+    p_actor_role: req.staff?.role || 'reception'
+  });
+
+  if (!rpcErr && rpcData) {
+    if (!rpcData.found) throw httpError(404, 'Case not found with this check-in code');
+
+    if (rpcData.already_checked_in) {
+      return res.json({
+        ok: true,
+        already_checked_in: true,
+        queue_number: rpcData.queue_number,
+        case_id: rpcData.case_id,
+        arrival_status: rpcData.arrival_status
+      });
+    }
+
+    await audit(req, 'HOSPITAL_CHECKIN', {
+      resourceType: 'hospital_case',
+      resourceId: rpcData.case_id,
+      detail: { checkin_code: rpcData.checkin_code, queue_number: rpcData.queue_number },
+      hospitalId: req.tenant.id
+    });
+
+    emitQueueUpdate(req.tenant.id, { event: 'reception_checkin', queue_number: rpcData.queue_number });
+
+    return res.json({
+      ok: true,
+      case_id: rpcData.case_id,
+      case_number: rpcData.case_number,
+      queue_number: rpcData.queue_number,
+      arrival_status: rpcData.arrival_status,
+      arrived_at: rpcData.arrived_at
+    });
+  }
+
+  // Only fall back to legacy non-RPC check-in if the migration RPC is not installed yet
+  const rpcMissing = rpcErr && (
+    rpcErr.code === 'PGRST202' ||
+    rpcErr.code === '42883' ||
+    String(rpcErr.message || '').includes('checkin_hospital_case')
+  );
+  if (rpcErr && !rpcMissing) {
+    throw httpError(500, rpcErr.message || 'Check-in failed');
+  }
+
   let query = db.from('hospital_cases').select('*').eq('hospital_id', req.tenant.id);
   if (checkin_code) query = query.eq('checkin_code', String(checkin_code).trim().toUpperCase());
   else query = query.eq('id', case_id);
@@ -101,7 +251,7 @@ export const checkinPatient = ah(async (req, res) => {
     });
   }
 
-  const queueNumber = await getNextDailyQueueNumber(req.tenant.id);
+  const queueNumber = await getNextDailyQueueNumber(req.tenant.id, req.tenant.timezone);
   const nowIso = new Date().toISOString();
 
   const { data: updated, error: updateErr } = await db
@@ -158,6 +308,24 @@ export const updateArrivalStatus = ah(async (req, res) => {
 
   if (!case_id || !arrival_status || !allowed.includes(arrival_status)) {
     throw httpError(400, `Valid case_id and arrival_status (${allowed.join(', ')}) required`);
+  }
+
+  if (isLocalMockQrReceptionEnabled() && String(case_id).startsWith('qr-req-')) {
+    const nowIso = new Date().toISOString();
+    const updatedMock = await getQrCheckinRequestRepository().updateArrivalStatus({
+      hospitalId: req.tenant.id,
+      caseId: case_id,
+      arrivalStatus: arrival_status,
+      nowIso
+    });
+    if (!updatedMock) throw httpError(404, 'Case not found');
+    emitQueueUpdate(req.tenant.id, {
+      event: 'arrival_status_changed',
+      arrival_status,
+      queue_number: updatedMock.queue_number,
+      just_called: arrival_status === 'in_clinic' ? updatedMock.queue_number : null
+    });
+    return res.json({ ok: true, mock_mode: true, case: updatedMock });
   }
 
   const { data: c, error: findErr } = await db

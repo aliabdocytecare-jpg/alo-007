@@ -23,9 +23,11 @@ import * as admin from './controllers/adminController.js';
 import * as hospAuth from './controllers/hospitalAuthController.js';
 import * as hospStaff from './controllers/hospitalStaffController.js';
 import * as hospAdmin from './controllers/hospitalAdminController.js';
+import * as hospQr from './controllers/hospitalQrController.js';
 import * as hospSlots from './controllers/hospitalSlotController.js';
 import * as reception from './controllers/receptionController.js';
 import * as publicHosp from './controllers/publicHospitalController.js';
+import * as publicQr from './controllers/publicQrController.js';
 import * as hospCase from './controllers/hospitalCaseController.js';
 import * as lab from './controllers/labController.js';
 import * as pharmacy from './controllers/pharmacyController.js';
@@ -106,6 +108,7 @@ app.use(resolveSession);
 const api = express.Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false }); // DEC-026: count failed attempts only (brute force); OTP lockout + resend caps remain account-level defenses
 const reviewLimiter = rateLimit({ windowMs: 10 * 60_000, max: 30, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false }); // Test E9: only failed/abusive attempts count (DEC-024)
+const publicQrLimiter = rateLimit({ windowMs: 10 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false }); // Public QR check-in rate limiter
 
 // ---- Auth (F-AUTH & DEC-056) ----
 api.post('/auth/check-phone', auth.checkPhone);
@@ -247,6 +250,11 @@ api.patch('/hospital/staff/:id', requireHospitalMember, requireHospitalRole('hos
 api.patch('/hospital/staff/:id/active', requireHospitalMember, requireHospitalRole('hospital_admin'), hospStaff.toggleHospitalStaffActive);
 api.get('/hospital/doctors', requireHospitalMember, hospStaff.listHospitalDoctors);
 
+// ---- Hospital QR Code Management (hospital_admin scope — Phase 2) ----
+api.get('/hospital/qr', requireHospitalMember, requireHospitalRole('hospital_admin'), hospQr.getHospitalQr);
+api.post('/hospital/qr/regenerate', requireHospitalMember, requireHospitalRole('hospital_admin'), hospQr.regenerateHospitalQr);
+api.patch('/hospital/qr/status', requireHospitalMember, requireHospitalRole('hospital_admin'), hospQr.updateHospitalQrStatus);
+
 // ---- Hospital Slots & Templates (DEC-056) ----
 api.get('/hospital/slots', requireHospitalMember, hospSlots.listHospitalSlots);
 api.post('/hospital/slots/generate', requireHospitalMember, requireHospitalRole('hospital_admin', 'doctor'), hospSlots.triggerSlotGeneration);
@@ -288,7 +296,9 @@ api.get('/hospital/pharmacy/queue', requireHospitalMember, requireHospitalRole('
 api.post('/hospital/cases/:id/medications', requireHospitalMember, requireHospitalRole('doctor', 'hospital_admin'), pharmacy.prescribeMedication);
 api.post('/hospital/pharmacy/medications/:id/dispense', requireHospitalMember, requireHospitalRole('pharmacy', 'hospital_admin'), pharmacy.dispenseMedication);
 
-// ---- Public Kiosk, Screens & Patient Status (DEC-056 — no session required) ----
+// ---- Public Kiosk, QR Check-In, Screens & Patient Status (DEC-056 — no session required) ----
+api.get('/public/qr/:qrToken', reviewLimiter, publicQr.resolvePublicHospitalQr);
+api.post('/public/qr/:qrToken/checkin', publicQrLimiter, publicQr.submitQrCheckin);
 api.get('/public/kiosk/:pin', publicHosp.getKioskConfig);
 api.post('/public/kiosk/:pin/checkin', publicHosp.kioskCheckin);
 api.get('/public/case/:code', publicHosp.getPublicCaseStatus);
@@ -421,7 +431,23 @@ app.use((err, req, res, next) => {
 // ---- Background jobs: N-12 SLA breach, N-10 T-24h reminder, auto IN_PROGRESS, slot release sweep ----
 let lastWaCategoryCheck = 0; // DEC-052: template category drift check (every 6h)
 let lastSlotSweep = 0;       // DEC-056: hourly slot release sweep
-async function tick() {
+let backgroundTickInterval = null;
+
+export function isBackgroundJobsDisabled(env = process.env) {
+  return String(env?.DISABLE_BACKGROUND_JOBS || '').toLowerCase() === 'true';
+}
+
+export function getBackgroundSchedulerState() {
+  return {
+    disabled: isBackgroundJobsDisabled(),
+    intervalScheduled: Boolean(backgroundTickInterval)
+  };
+}
+
+export async function tick() {
+  if (isBackgroundJobsDisabled()) {
+    return { skipped: true, reason: 'DISABLE_BACKGROUND_JOBS=true' };
+  }
   try {
     const nowIso = new Date().toISOString();
     // 1. N-12: SLA breach alert (every tick)
@@ -494,9 +520,13 @@ const PORT = process.env.PORT || 3000;
 if (process.env.NODE_ENV !== 'test' && !process.env.NO_LISTEN) {
   app.listen(PORT, async () => {
     console.log(`AloDoc API on http://localhost:${PORT} (database: Supabase — single source of truth, DEC-054)`);
+    if (isBackgroundJobsDisabled()) {
+      console.log('[Scheduler] Background jobs disabled (DISABLE_BACKGROUND_JOBS=true). Skipping startup staff_users check, initial tick(), and 60s scheduler interval.');
+      return;
+    }
     const { count } = await db.from('staff_users').select('*', { count: 'exact', head: true });
     if (!count) console.log('No staff yet. Bootstrap the first admin: node scripts/create-admin.mjs');
-    setInterval(tick, 60_000);
+    backgroundTickInterval = setInterval(tick, 60_000);
     tick();
   });
 }

@@ -35,6 +35,7 @@ if (url && key) {
   // Check hospital tables
   const hospTables = [
     'hospitals',
+    'hospital_qr_codes',
     'hospital_patients',
     'hospital_cases',
     'hospital_case_timeline',

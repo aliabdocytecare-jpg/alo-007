@@ -20,6 +20,7 @@ import Kiosk from './pages/public/Kiosk';
 import WaitingScreen from './pages/public/WaitingScreen';
 import PatientTracker from './pages/public/PatientTracker';
 import ReportsUpload from './pages/public/ReportsUpload';
+import QrCheckin from './pages/public/QrCheckin';
 import IntlReview from './pages/public/IntlReview';
 import HospitalDashboard from './pages/hospital/HospitalDashboard';
 import IntlOpinionsQueue from './pages/staff/IntlOpinionsQueue';
@@ -286,6 +287,7 @@ export default function App() {
         <Route path="/activate-account" element={<ActivateAccount />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/kiosk" element={<Kiosk />} />
+        <Route path="/checkin/:qrToken" element={<QrCheckin />} />
         <Route path="/screen" element={<WaitingScreen />} />
         <Route path="/screen/:pin" element={<WaitingScreen />} />
         <Route path="/p/:code" element={<PatientTracker />} />

@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { useI18n, translateStatus, translateRole, translateDynamic, dirArrow } from '../../lib/i18n';
 import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, StatusBadge, ActionButton } from '../../components/ui';
+import HospitalQrManagement from '../../components/HospitalQrManagement';
 
 export default function HospitalDashboard() {
   const { session } = useAuth();
@@ -368,9 +369,10 @@ export default function HospitalDashboard() {
     const q = query.trim().toLowerCase();
     const name = (item.patient?.full_name || '').toLowerCase();
     const mrn = (item.patient?.mrn || '').toLowerCase();
+    const phone = (item.patient?.phone || '').toLowerCase();
     const num = (item.queue_number || '').toLowerCase();
     const code = (item.checkin_code || '').toLowerCase();
-    return name.includes(q) || mrn.includes(q) || num.includes(q) || code.includes(q);
+    return name.includes(q) || mrn.includes(q) || phone.includes(q) || num.includes(q) || code.includes(q);
   };
 
   const tenantDisplayName = (lang === 'ar' && session?.tenant?.name_ar) || session?.tenant?.name || t('hospitalClinic');
@@ -491,8 +493,25 @@ export default function HospitalDashboard() {
                 <h3>{t('queueScheduled')} ({(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
                 {(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
                   <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <strong>{c.patient?.full_name}</strong>
+                    <div className="row" style={{ alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong>{c.patient?.full_name}</strong>
+                      {(c.is_qr_mock || c.source === 'qr_mock' || c.source === 'qr') && (
+                        <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: 10 }}>{t('qrSourceBadge')}</span>
+                      )}
+                    </div>
                     <div className="muted">{c.appointment_time || t('noTime')} · {t('codeLabel')}: <span dir="ltr">{c.checkin_code}</span></div>
+                    {c.patient?.phone && (
+                      <div className="muted" style={{ fontSize: 12 }}>{t('qrScheduledPhoneLabel')}: <span dir="ltr">{c.patient.phone}</span></div>
+                    )}
+                    {c.requested_specialty && (
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {translateDynamic(c.requested_specialty, lang)}
+                        {c.doctor?.full_name ? ` · ${(lang === 'ar' && c.doctor?.name_ar) ? c.doctor.name_ar : c.doctor.full_name}` : ''}
+                      </div>
+                    )}
+                    {(c.reason_for_visit || ((c.is_qr_mock || c.source === 'qr') && c.case_summary)) && (
+                      <div className="muted" style={{ fontSize: 12 }}>{t('qrScheduledReasonLabel')}: {c.reason_for_visit || c.case_summary}</div>
+                    )}
                     <button style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }} onClick={() => doCheckin(null, c.checkin_code)}>{t('checkInAction')}</button>
                   </div>
                 ))}
@@ -1019,6 +1038,7 @@ export default function HospitalDashboard() {
       {/* TAB 5: ADMIN / SLOTS */}
       {tab === 'hospital_admin' && allowedTabs.includes('hospital_admin') && (
         <div>
+          <HospitalQrManagement session={session} />
           <section className="box">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <h2 style={{ margin: 0 }}>{t('hospitalStaffMembers')} ({staffList.length})</h2>

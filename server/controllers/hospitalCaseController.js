@@ -5,6 +5,10 @@ import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { sanitizeHospitalCaseForRole } from '../lib/scope.js';
 import { buildHospitalClinicVisitPdf } from '../services/pdfReportService.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
 
 export const upload = multer({
   storage: multer.memoryStorage(),
@@ -155,7 +159,7 @@ export const listHospitalCases = ah(async (req, res) => {
   const pMap = Object.fromEntries((patients || []).map(p => [p.id, p]));
   const dMap = Object.fromEntries((doctors || []).map(d => [d.id, d]));
 
-  const sanitized = (cases || []).map(c => {
+  let sanitized = (cases || []).map(c => {
     const raw = {
       ...c,
       patient: pMap[c.hospital_patient_id] || null,
@@ -163,6 +167,18 @@ export const listHospitalCases = ah(async (req, res) => {
     };
     return sanitizeHospitalCaseForRole(raw, req.staff.role);
   });
+
+  if (isLocalMockQrReceptionEnabled() && req.staff.role !== 'doctor') {
+    const mockCases = await getQrCheckinRequestRepository().listAllForHospital(req.tenant.id);
+    const filteredMock = mockCases.filter((mc) => {
+      if (status && mc.status !== status) return false;
+      if (arrival_status && mc.arrival_status !== arrival_status) return false;
+      if (date && mc.appointment_date !== date) return false;
+      if (doctor_id && mc.assigned_doctor_id !== doctor_id) return false;
+      return true;
+    }).map(mc => sanitizeHospitalCaseForRole(mc, req.staff.role));
+    sanitized = [...filteredMock, ...sanitized];
+  }
 
   res.json({ ok: true, cases: sanitized });
 });
@@ -253,6 +269,13 @@ export const createHospitalCase = ah(async (req, res) => {
 export const getHospitalCaseDetail = ah(async (req, res) => {
   const { id } = req.params;
 
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-req-')) {
+    const mockCase = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, id);
+    if (!mockCase) throw httpError(404, 'Case not found');
+    const sanitized = sanitizeHospitalCaseForRole(mockCase, req.staff.role);
+    return res.json({ ok: true, mock_mode: true, case: sanitized });
+  }
+
   const { data: c, error } = await db
     .from('hospital_cases')
     .select('*')
@@ -293,6 +316,18 @@ export const getHospitalCaseDetail = ah(async (req, res) => {
 export const saveDoctorOpinion = ah(async (req, res) => {
   const { id } = req.params;
   const { doctor_opinion, case_summary, follow_up, completed } = req.body;
+
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-req-')) {
+    const isComplete = Boolean(completed || req.body.status === 'completed');
+    const updatedMock = await getQrCheckinRequestRepository().saveDoctorOpinion({
+      hospitalId: req.tenant.id,
+      caseId: id,
+      doctorOpinion: doctor_opinion !== undefined ? doctor_opinion : undefined,
+      completed: isComplete
+    });
+    if (!updatedMock) throw httpError(404, 'Case not found');
+    return res.json({ ok: true, mock_mode: true, case: updatedMock });
+  }
 
   const { data: c, error: findErr } = await db
     .from('hospital_cases')
