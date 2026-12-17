@@ -367,34 +367,25 @@ export default function Home() {
         )}
 
         <div className="alo-landing-grid">
-          {visibleCards.map(card => {
-            const isLoggedInPatient = session?.kind === 'patient';
-            const cardTitle = card.id === 'doctor-services' && isLoggedInPatient
-              ? (isAr ? 'الاستشارة عبر الإنترنت' : 'Online Consultation')
-              : (isAr ? card.titleAr : card.title);
-            const cardDesc = card.id === 'doctor-services' && isLoggedInPatient
-              ? (isAr ? 'استشارة فيديو مع مختص' : 'Video consultation with specialist')
-              : (isAr ? card.descAr : card.desc);
-            return (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => handleCardClick(card)}
-                className="alo-service-card is-active"
-              >
-                <div className="alo-service-card-top">
-                  <span
-                    className="alo-service-icon"
-                    style={{ backgroundColor: card.iconBg, color: card.iconColor }}
-                  >
-                    {card.icon}
-                  </span>
-                </div>
-                <h2 className="alo-service-title">{cardTitle}</h2>
-                <p className="alo-service-desc">{cardDesc}</p>
-              </button>
-            );
-          })}
+          {visibleCards.map(card => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => handleCardClick(card)}
+              className="alo-service-card is-active"
+            >
+              <div className="alo-service-card-top">
+                <span
+                  className="alo-service-icon"
+                  style={{ backgroundColor: card.iconBg, color: card.iconColor }}
+                >
+                  {card.icon}
+                </span>
+              </div>
+              <h2 className="alo-service-title">{isAr ? card.titleAr : card.title}</h2>
+              <p className="alo-service-desc">{isAr ? card.descAr : card.desc}</p>
+            </button>
+          ))}
         </div>
       </main>
 
