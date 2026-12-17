@@ -7,6 +7,7 @@ import { useI18n, translateStatus, translateRole, translateDynamic, dirArrow } f
 import { useRegisterSidebar } from '../../lib/sidebar';
 import { Msg, Field, StatusBadge, ActionButton } from '../../components/ui';
 import HospitalQrManagement from '../../components/HospitalQrManagement';
+import CaseDetailsModal from '../../components/CaseDetailsModal';
 
 export default function HospitalDashboard() {
   const { session } = useAuth();
@@ -604,85 +605,10 @@ export default function HospitalDashboard() {
             </div>
           </section>
 
-          {selectedReceptionCase && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
-              <div className="box" style={{ background: '#fff', maxWidth: 720, width: '92%', maxHeight: '90vh', overflowY: 'auto' }}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ margin: 0 }}>{t('caseHistoryTitle')}: {selectedReceptionCase.case_number}</h2>
-                  <button onClick={() => setSelectedReceptionCase(null)}>{t('close')}</button>
-                </div>
-                <p className="muted" style={{ marginTop: 6 }}>
-                  {t('patient')}: <strong>{selectedReceptionCase.patient?.full_name}</strong> ({t('mrnShort')}: <span dir="ltr">{selectedReceptionCase.patient?.mrn}</span>) ·{' '}
-                  {t('doctor')}: <strong>{selectedReceptionCase.doctor?.full_name || '—'}</strong> ·{' '}
-                  {t('status')}: <span className="badge">{translateStatus(selectedReceptionCase.status, lang)}</span>
-                </p>
-
-                <div style={{ marginTop: 10 }}>
-                  <h4>{t('doctorNotesDiagnosis')}</h4>
-                  <pre className="report" style={{ background: '#f8fafc', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap' }}>
-                    {selectedReceptionCase.doctor_opinion || t('noNotesRecorded')}
-                  </pre>
-                </div>
-
-                <div style={{ marginTop: 12 }}>
-                  <h4>{t('labTestsResultsCount')} ({(selectedReceptionCase.lab_tests || []).length})</h4>
-                  {(selectedReceptionCase.lab_tests || []).length === 0 ? (
-                    <p className="muted">{t('noLabTestsOrdered')}</p>
-                  ) : (
-                    <div className="alo-table-wrap">
-                      <table>
-                        <thead><tr><th>{t('specimenCol')}</th><th>{t('testCol')}</th><th>{t('status')}</th><th>{t('resultCol')}</th></tr></thead>
-                        <tbody>
-                          {selectedReceptionCase.lab_tests.map(lt => (
-                            <tr key={lt.id}>
-                              <td><code dir="ltr">{lt.specimen_id}</code></td>
-                              <td>{lt.test_name}</td>
-                              <td><span className="badge">{translateStatus(lt.status, lang)}</span></td>
-                              <td>{lt.results && (typeof lt.results !== 'object' || Object.keys(lt.results).length > 0) ? (typeof lt.results === 'object' ? (lt.results.text_result || JSON.stringify(lt.results)) : String(lt.results)) : t('pendingLabel')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ marginTop: 12 }}>
-                  <h4>{t('prescribedMedsDispensing')} ({(selectedReceptionCase.medications || []).length})</h4>
-                  {(selectedReceptionCase.medications || []).length === 0 ? (
-                    <p className="muted">{t('noMedsPrescribed')}</p>
-                  ) : (
-                    <div className="alo-table-wrap">
-                      <table>
-                        <thead><tr><th>{t('drugCol')}</th><th>{t('dosageDurationCol')}</th><th>{t('dispenseStatusCol')}</th></tr></thead>
-                        <tbody>
-                          {selectedReceptionCase.medications.map(m => (
-                            <tr key={m.id}>
-                              <td><strong>{m.drug_name}</strong></td>
-                              <td>{m.dosage} · {translateDynamic(m.frequency, lang)} · {m.duration_days} {t('daysUnit')}</td>
-                              <td><span className="badge">{translateStatus(m.dispense_status || m.status || 'prescribed', lang)}</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <div className="row" style={{ marginTop: 16, gap: 10 }}>
-                  <a
-                    className="btn"
-                    href={`/api/v1/hospital/cases/${selectedReceptionCase.id}/report/pdf`}
-                    download={`Clinic_Visit_${selectedReceptionCase.case_number}.pdf`}
-                    style={{ textDecoration: 'none' }}
-                  >
-                    {t('downloadVisitSummaryPdf')}
-                  </a>
-                  <button onClick={() => setSelectedReceptionCase(null)}>{t('close')}</button>
-                </div>
-              </div>
-            </div>
-          )}
+          <CaseDetailsModal
+            caseData={selectedReceptionCase}
+            onClose={() => setSelectedReceptionCase(null)}
+          />
         </div>
       )}
 
