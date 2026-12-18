@@ -578,6 +578,29 @@ export const publishFinalReport = ah(async (req, res) => {
 export const downloadReportPdf = ah(async (req, res) => {
   const c = req.case;
 
+  // Retrieve consultation details if any
+  const { data: consult } = await db
+    .from('consultations')
+    .select('*')
+    .eq('case_id', c.id)
+    .maybeSingle();
+
+  if (req.session?.role === 'patient') {
+    const [{ data: legacyReview }, { data: releasedRev }] = await Promise.all([
+      db.from('international_reviews').select('released_at').eq('case_id', c.id).maybeSingle(),
+      db.from('case_reviews').select('id').eq('case_id', c.id).eq('status', 'released').limit(1).maybeSingle()
+    ]);
+    const isReleased = Boolean(
+      c.final_report_published
+      || consult?.released_at
+      || legacyReview?.released_at
+      || releasedRev
+    );
+    if (!isReleased) {
+      throw httpError(403, 'Your medical report has not been released yet.', 'REPORT_NOT_RELEASED');
+    }
+  }
+
   // Retrieve patient
   const { data: patient } = await db
     .from('patients')
@@ -590,13 +613,6 @@ export const downloadReportPdf = ah(async (req, res) => {
     .from('prescriptions')
     .select('*')
     .eq('case_id', c.id);
-
-  // Retrieve consultation details if any
-  const { data: consult } = await db
-    .from('consultations')
-    .select('*')
-    .eq('case_id', c.id)
-    .maybeSingle();
 
   const caseWithDetails = {
     ...c,
@@ -659,8 +675,15 @@ export const uploadPublicReportsRequest = ah(async (req, res) => {
     .maybeSingle();
 
   if (error || !rec) throw httpError(403, 'invalid');
+  if (rec.token_expires_at && new Date(rec.token_expires_at).getTime() < Date.now()) {
+    throw httpError(403, 'expired');
+  }
 
-  const ext = (req.file.originalname.split('.').pop() || 'pdf').toLowerCase();
+  const ext = (req.file.originalname.split('.').pop() || '').toLowerCase();
+  const allowedExts = ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
+  if (!allowedExts.includes(ext)) {
+    throw httpError(400, 'File type not supported. Allowed: PDF, JPG, PNG, DOCX.');
+  }
   const filePath = `${rec.case_id}/${crypto.randomUUID()}.${ext}`;
 
   const { error: upErr } = await db.storage

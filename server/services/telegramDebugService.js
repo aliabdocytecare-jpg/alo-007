@@ -1,19 +1,23 @@
-// TEMPORARY QA/DEBUG MIRROR: Forwards generated OTPs and Magic Links to the QA Telegram group.
-// Remove this file and its 1-line call sites once testing is complete.
+// Optional QA/DEBUG MIRROR: Forwards generated OTPs and Magic Links to an explicitly configured Telegram chat.
+// Disabled by default and unconditionally blocked in NODE_ENV=test.
 
-const DEFAULT_BOT_TOKEN = '7019864691:AAHnIFuvE1ux_5UMKFIE1MV3ODMKYmPwFOg';
-const DEFAULT_CHAT_ID = '-5032921670';
-
-function getTelegramConfig() {
-  const enabled = process.env.TELEGRAM_DEBUG_ENABLED !== 'false';
-  const token = (process.env.TELEGRAM_DEBUG_BOT_TOKEN || DEFAULT_BOT_TOKEN).trim();
-  const chatId = (process.env.TELEGRAM_DEBUG_CHAT_ID || DEFAULT_CHAT_ID).trim();
-  return { enabled, token, chatId };
+export function getTelegramConfig() {
+  const isTest = process.env.NODE_ENV === 'test';
+  const explicitEnable = process.env.TELEGRAM_DEBUG_ENABLED === 'true';
+  const token = String(process.env.TELEGRAM_DEBUG_BOT_TOKEN || '').trim();
+  const chatId = String(process.env.TELEGRAM_DEBUG_CHAT_ID || '').trim();
+  const enabled = !isTest && explicitEnable;
+  return { enabled, isTest, explicitEnable, token, chatId };
 }
 
 export async function sendTelegramDebug(text) {
-  const { enabled, token, chatId } = getTelegramConfig();
-  if (!enabled || !token || !chatId) return { ok: false, skipped: true };
+  const { enabled, isTest, explicitEnable, token, chatId } = getTelegramConfig();
+  if (isTest) return { ok: false, skipped: true, reason: 'blocked_in_test' };
+  if (!explicitEnable || !enabled) return { ok: false, skipped: true, reason: 'disabled' };
+  if (!token || !chatId) {
+    console.warn('[TelegramDebug] Telegram debug enabled but TELEGRAM_DEBUG_BOT_TOKEN or TELEGRAM_DEBUG_CHAT_ID is missing.');
+    return { ok: false, skipped: true, error: 'Telegram debug credentials not configured' };
+  }
 
   try {
     const controller = new AbortController();

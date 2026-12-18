@@ -6,6 +6,32 @@ import { toE164, assertStaffPhoneAvailable } from '../lib/phone.js';
 import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 
 /**
+ * GET /api/v1/staff/referral-hospitals
+ * Returns minimal active partner hospital directory for Bridge 1 referral workflows (nurse/coordinator/admin).
+ */
+export const listReferralHospitals = ah(async (req, res) => {
+  const { data: hospitals, error } = await db
+    .from('hospitals')
+    .select('id, name, name_ar, short_name, city, timezone, is_active')
+    .eq('is_active', true)
+    .order('name');
+
+  if (error) throw httpError(500, error.message);
+  res.json({
+    ok: true,
+    hospitals: (hospitals || []).map(h => ({
+      id: h.id,
+      name: h.name,
+      name_ar: h.name_ar || null,
+      short_name: h.short_name || null,
+      city: h.city || null,
+      timezone: h.timezone || 'Asia/Riyadh',
+      is_active: Boolean(h.is_active)
+    }))
+  });
+});
+
+/**
  * GET /api/v1/admin/hospitals
  * Lists all partner hospitals
  */

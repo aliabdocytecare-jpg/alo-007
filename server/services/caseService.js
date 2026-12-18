@@ -311,6 +311,10 @@ export async function getCaseForRole(c, session, lang = 'en') {
     const assignedDoc = b.assignments.find(a => a.role === 'doctor')?.staff?.full_name || null;
     return {
       ...base,
+      final_report_en: released ? c.final_report_en : null,
+      final_report_ar: released ? c.final_report_ar : null,
+      ai_summary_en: (released || c.ai_summary_status === 'approved') ? c.ai_summary_en : null,
+      ai_summary_ar: (released || c.ai_summary_status === 'approved') ? c.ai_summary_ar : null,
       status_label: LABELS[c.status]?.[lang] || LABELS[c.status]?.en,
       next_step: NEXT_STEP[c.status]?.[lang] || NEXT_STEP[c.status]?.en,
       timeline: b.timeline.filter(t => t.patient_visible),

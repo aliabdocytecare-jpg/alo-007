@@ -1,6 +1,7 @@
 // DEC-056: Reception Operations Controller (Queue, Check-in, Appointment Decisions)
 import { db } from '../config/db.js';
-import { ah, httpError, audit } from '../lib/helpers.js';
+import { ah, httpError, audit, getHospitalLocalNow } from '../lib/helpers.js';
+import { assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 import { emitQueueUpdate } from '../services/realtimeService.js';
 import {
   getQrCheckinRequestRepository,
@@ -10,7 +11,7 @@ import {
 /**
  * Computes YYYY-MM-DD and the UTC ISO timestamp of midnight in the hospital's timezone.
  */
-function getHospitalTodayBounds(timezone = 'Asia/Riyadh') {
+export function getHospitalTodayBounds(timezone = 'Asia/Riyadh') {
   const tz = timezone || 'Asia/Riyadh';
   let todayStr;
   try {
@@ -41,7 +42,7 @@ function getHospitalTodayBounds(timezone = 'Asia/Riyadh') {
 /**
  * Calculates next daily queue number for a hospital (e.g. A-001, A-002)
  */
-async function getNextDailyQueueNumber(hospitalId, timezone = 'Asia/Riyadh') {
+export async function getNextDailyQueueNumber(hospitalId, timezone = 'Asia/Riyadh') {
   const { todayStr, todayStartIso } = getHospitalTodayBounds(timezone);
   const { data: todayCases } = await db
     .from('hospital_cases')
@@ -316,6 +317,9 @@ export const updateArrivalStatus = ah(async (req, res) => {
   }
 
   if (isLocalMockQrReceptionEnabled() && String(case_id).startsWith('qr-req-')) {
+    const existingMock = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, case_id);
+    if (!existingMock) throw httpError(404, 'Case not found');
+    assertHospitalDoctorCaseAccess(existingMock, req.staff);
     const nowIso = new Date().toISOString();
     const updatedMock = await getQrCheckinRequestRepository().updateArrivalStatus({
       hospitalId: req.tenant.id,
@@ -341,6 +345,7 @@ export const updateArrivalStatus = ah(async (req, res) => {
     .maybeSingle();
 
   if (findErr || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   const patch = { arrival_status };
   const nowIso = new Date().toISOString();
@@ -416,22 +421,19 @@ export const makeAppointmentDecision = ah(async (req, res) => {
     .maybeSingle();
 
   if (findErr || !reqItem) throw httpError(404, 'Appointment request not found');
+  if (reqItem.status !== 'pending') {
+    throw httpError(409, `Appointment request has already been ${reqItem.status}.`, 'REQUEST_ALREADY_DECIDED');
+  }
 
   const patch = { handled_by: req.staff?.id || null };
+  let claimedSlot = null;
 
   if (decision === 'confirm') {
     if (!date || !time) throw httpError(400, 'date and time required to confirm');
-    patch.status = 'confirmed';
-    patch.confirmed_date = date;
-    patch.confirmed_time = time;
 
-    const casePatch = {
-      appointment_date: date,
-      appointment_time: time
-    };
-
+    let validDoc = null;
     if (doctor_id) {
-      const { data: validDoc } = await db
+      const { data: foundDoc } = await db
         .from('staff_users')
         .select('id')
         .eq('id', doctor_id)
@@ -439,23 +441,82 @@ export const makeAppointmentDecision = ah(async (req, res) => {
         .eq('role', 'doctor')
         .eq('is_active', true)
         .maybeSingle();
-      if (!validDoc) throw httpError(400, 'Selected doctor is invalid for this hospital.');
-      casePatch.assigned_doctor_id = validDoc.id;
-      patch.doctor_id = validDoc.id;
+      if (!foundDoc) throw httpError(400, 'Selected doctor is invalid for this hospital.');
+      validDoc = foundDoc;
     }
 
-    // Update case appointment date/time (and optional assigned doctor)
-    await db.from('hospital_cases').update(casePatch).eq('id', reqItem.hospital_case_id);
-
-    // Book slot if given
     if (slot_id) {
-      await db.from('hospital_slots').update({
-        status: 'booked',
-        hospital_case_id: reqItem.hospital_case_id,
-        booked_at: new Date().toISOString()
-      }).eq('id', slot_id);
+      const nowIso = new Date().toISOString();
+      let slotQuery = db
+        .from('hospital_slots')
+        .update({
+          status: 'booked',
+          hospital_case_id: reqItem.hospital_case_id,
+          booked_at: nowIso
+        })
+        .eq('id', slot_id)
+        .eq('hospital_id', req.tenant.id)
+        .eq('status', 'free');
+      if (validDoc) slotQuery = slotQuery.eq('doctor_id', validDoc.id);
+      const { data: claimedSlots, error: slotErr } = await slotQuery.select('*');
+      if (slotErr) throw httpError(500, slotErr.message);
+      if (!claimedSlots || claimedSlots.length === 0) {
+        throw httpError(409, 'Selected appointment slot is unavailable or belongs to another hospital.', 'SLOT_UNAVAILABLE');
+      }
+      claimedSlot = claimedSlots[0];
     }
 
+    patch.status = 'confirmed';
+    patch.confirmed_date = claimedSlot?.date || date;
+    patch.confirmed_time = claimedSlot?.time || time;
+    if (validDoc) {
+      patch.doctor_id = validDoc.id;
+    } else if (claimedSlot?.doctor_id) {
+      patch.doctor_id = claimedSlot.doctor_id;
+    }
+  } else if (decision === 'propose') {
+    if (!proposed_date) throw httpError(400, 'proposed_date required');
+    patch.status = 'proposed';
+    patch.proposed_date = proposed_date;
+    patch.proposed_time = proposed_time || null;
+  } else if (decision === 'decline') {
+    patch.status = 'declined';
+    patch.decline_reason = decline_reason || 'No availability';
+  }
+
+  // Atomically claim the pending request row first so concurrent decisions conflict cleanly (409)
+  const { data: updatedRows, error } = await db
+    .from('hospital_appointment_requests')
+    .update(patch)
+    .eq('id', id)
+    .eq('hospital_id', req.tenant.id)
+    .eq('status', 'pending')
+    .select('*');
+
+  if (error) {
+    if (claimedSlot) {
+      await db.from('hospital_slots').update({ status: 'free', hospital_case_id: null, booked_at: null })
+        .eq('id', claimedSlot.id).eq('hospital_case_id', reqItem.hospital_case_id);
+    }
+    throw httpError(500, error.message);
+  }
+  if (!updatedRows || updatedRows.length === 0) {
+    if (claimedSlot) {
+      await db.from('hospital_slots').update({ status: 'free', hospital_case_id: null, booked_at: null })
+        .eq('id', claimedSlot.id).eq('hospital_case_id', reqItem.hospital_case_id);
+    }
+    throw httpError(409, 'Appointment request was already decided.', 'REQUEST_ALREADY_DECIDED');
+  }
+  const updated = updatedRows[0];
+
+  if (decision === 'confirm') {
+    const casePatch = {
+      appointment_date: updated.confirmed_date,
+      appointment_time: updated.confirmed_time
+    };
+    if (updated.doctor_id) casePatch.assigned_doctor_id = updated.doctor_id;
+
+    await db.from('hospital_cases').update(casePatch).eq('id', reqItem.hospital_case_id);
     await db.from('hospital_case_timeline').insert({
       hospital_id: req.tenant.id,
       hospital_case_id: reqItem.hospital_case_id,
@@ -464,14 +525,9 @@ export const makeAppointmentDecision = ah(async (req, res) => {
       arrival_status: 'scheduled',
       actor_id: req.staff?.id || null,
       actor_role: req.staff?.role || 'reception',
-      note: `Walk-in appointment confirmed for ${date} at ${time}.`
+      note: `Walk-in appointment confirmed for ${updated.confirmed_date} at ${updated.confirmed_time}.`
     });
   } else if (decision === 'propose') {
-    if (!proposed_date) throw httpError(400, 'proposed_date required');
-    patch.status = 'proposed';
-    patch.proposed_date = proposed_date;
-    patch.proposed_time = proposed_time || null;
-
     await db.from('hospital_case_timeline').insert({
       hospital_id: req.tenant.id,
       hospital_case_id: reqItem.hospital_case_id,
@@ -483,9 +539,6 @@ export const makeAppointmentDecision = ah(async (req, res) => {
       note: `Reception proposed new appointment: ${proposed_date} ${proposed_time || ''}`.trim()
     });
   } else if (decision === 'decline') {
-    patch.status = 'declined';
-    patch.decline_reason = decline_reason || 'No availability';
-
     await db.from('hospital_cases').update({ status: 'cancelled' }).eq('id', reqItem.hospital_case_id);
     await db.from('hospital_slots').update({
       status: 'free',
@@ -503,15 +556,6 @@ export const makeAppointmentDecision = ah(async (req, res) => {
       note: `Walk-in appointment request declined: ${patch.decline_reason}`
     });
   }
-
-  const { data: updated, error } = await db
-    .from('hospital_appointment_requests')
-    .update(patch)
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (error) throw httpError(500, error.message);
 
   await audit(req, 'APPT_DECISION', {
     resourceType: 'hospital_appointment_request',

@@ -102,6 +102,8 @@ export function createMockQrCheckinRequestRepository(options = {}) {
       doctor_opinion: r.doctor_opinion || null,
       source: r.source || 'qr_mock',
       is_qr_mock: true,
+      hospital_name: r.hospital_name || null,
+      hospital_city: r.hospital_city || null,
       patient: {
         id: r.patient_id,
         full_name: r.patient?.full_name || '',
@@ -118,8 +120,9 @@ export function createMockQrCheckinRequestRepository(options = {}) {
             specialty: r.preferred_doctor.specialty || r.requested_specialty
           }
         : null,
-      lab_tests: [],
-      medications: []
+      lab_tests: Array.isArray(r.lab_tests) ? r.lab_tests : [],
+      medications: Array.isArray(r.medications) ? r.medications : [],
+      timeline: Array.isArray(r.timeline) ? r.timeline : []
     };
   }
 
@@ -192,6 +195,7 @@ export function createMockQrCheckinRequestRepository(options = {}) {
         hospital_id: hospital.id,
         hospital_name: hospital.name,
         hospital_name_ar: hospital.name_ar || null,
+        hospital_city: hospital.city || null,
         qr_token_ref: hashTokenReference(qrToken),
         source: 'qr_mock',
         is_qr_mock: true,
@@ -325,16 +329,235 @@ export function createMockQrCheckinRequestRepository(options = {}) {
       return formatReceptionQueueRow(rec);
     },
 
+    async findByCheckinCodeGlobal(checkinCode) {
+      const clean = String(checkinCode || '').trim().toUpperCase();
+      if (!clean) return null;
+      const store = readStore();
+      const rec = store.requests.find(r => r.checkin_code === clean);
+      return rec ? formatReceptionQueueRow(rec) : null;
+    },
+
+    async countAheadForMock({ hospitalId, queueNumber }) {
+      if (!queueNumber) return 0;
+      const store = readStore();
+      return store.requests.filter(
+        r => r.hospital_id === hospitalId && r.arrival_status === 'arrived' && r.queue_number && r.queue_number < queueNumber
+      ).length;
+    },
+
+    async assignDoctor({ hospitalId, caseId, doctor }) {
+      const store = readStore();
+      const idx = store.requests.findIndex(r => r.hospital_id === hospitalId && r.id === caseId);
+      if (idx === -1) return null;
+      const rec = store.requests[idx];
+      rec.preferred_doctor = doctor
+        ? { id: doctor.id, name: doctor.full_name, name_ar: doctor.name_ar || null, specialty: doctor.specialty || rec.requested_specialty }
+        : null;
+      rec.timeline = Array.isArray(rec.timeline) ? rec.timeline : [];
+      rec.timeline.push({
+        id: `tl-${crypto.randomUUID()}`,
+        created_at: new Date().toISOString(),
+        to_status: rec.status || 'new',
+        actor_role: 'reception',
+        note: doctor ? `Assigned doctor: ${doctor.full_name}` : 'Unassigned doctor'
+      });
+      store.requests[idx] = rec;
+      saveStore(store);
+      return formatReceptionQueueRow(rec);
+    },
+
+    async addLabTests({ hospitalId, caseId, tests, actorId, actorRole }) {
+      const store = readStore();
+      const idx = store.requests.findIndex(r => r.hospital_id === hospitalId && r.id === caseId);
+      if (idx === -1) return null;
+      const rec = store.requests[idx];
+      const nowIso = new Date().toISOString();
+      const existing = Array.isArray(rec.lab_tests) ? rec.lab_tests : [];
+      const created = tests.map((t) => ({
+        id: `qr-lab-${crypto.randomUUID()}`,
+        hospital_id: hospitalId,
+        hospital_case_id: caseId,
+        hospital_patient_id: rec.patient_id,
+        test_catalogue_id: t.test_catalogue_id || null,
+        test_name: t.test_name,
+        specimen_type: t.specimen_type || 'Blood',
+        specimen_id: t.specimen_id,
+        priority: t.priority || 'routine',
+        parameters: Array.isArray(t.parameters) ? t.parameters : [],
+        status: 'requested',
+        result_status: 'normal',
+        results: null,
+        has_abnormal: false,
+        critical_result: false,
+        notes: t.notes || null,
+        requested_by: actorId || null,
+        requested_at: nowIso,
+        created_at: nowIso
+      }));
+      rec.lab_tests = [...existing, ...created];
+      if (rec.status === 'in_consultation' || rec.status === 'new') rec.status = 'pending_lab';
+      rec.timeline = Array.isArray(rec.timeline) ? rec.timeline : [];
+      rec.timeline.push({
+        id: `tl-${crypto.randomUUID()}`,
+        created_at: nowIso,
+        to_status: rec.status,
+        actor_role: actorRole || 'doctor',
+        note: `Lab test(s) ordered: ${created.map(t => `${t.test_name} (${t.specimen_id})`).join(', ')}`
+      });
+      store.requests[idx] = rec;
+      saveStore(store);
+      return created;
+    },
+
+    async listLabTestsForHospital(hospitalId) {
+      const store = readStore();
+      const out = [];
+      for (const r of store.requests) {
+        if (r.hospital_id !== hospitalId) continue;
+        for (const t of r.lab_tests || []) out.push(t);
+      }
+      return out;
+    },
+
+    async updateLabTestStatus({ hospitalId, testId, status }) {
+      const store = readStore();
+      for (let i = 0; i < store.requests.length; i++) {
+        const rec = store.requests[i];
+        if (rec.hospital_id !== hospitalId) continue;
+        const tests = Array.isArray(rec.lab_tests) ? rec.lab_tests : [];
+        const tIdx = tests.findIndex(t => t.id === testId);
+        if (tIdx !== -1) {
+          tests[tIdx] = { ...tests[tIdx], status };
+          rec.lab_tests = tests;
+          store.requests[i] = rec;
+          saveStore(store);
+          return tests[tIdx];
+        }
+      }
+      return null;
+    },
+
+    async submitLabResults({ hospitalId, testId, patch }) {
+      const store = readStore();
+      for (let i = 0; i < store.requests.length; i++) {
+        const rec = store.requests[i];
+        if (rec.hospital_id !== hospitalId) continue;
+        const tests = Array.isArray(rec.lab_tests) ? rec.lab_tests : [];
+        const tIdx = tests.findIndex(t => t.id === testId);
+        if (tIdx !== -1) {
+          const existing = tests[tIdx];
+          const isAmend = existing.status === 'verified' || existing.status === 'resulted';
+          const updated = {
+            ...existing,
+            ...patch,
+            status: isAmend ? 'amended' : 'verified'
+          };
+          tests[tIdx] = updated;
+          rec.lab_tests = tests;
+          store.requests[i] = rec;
+          saveStore(store);
+          return updated;
+        }
+      }
+      return null;
+    },
+
+    async prescribeMedications({ hospitalId, caseId, medications, actorId, actorRole }) {
+      const store = readStore();
+      const idx = store.requests.findIndex(r => r.hospital_id === hospitalId && r.id === caseId);
+      if (idx === -1) return null;
+      const rec = store.requests[idx];
+      const nowIso = new Date().toISOString();
+      const existing = Array.isArray(rec.medications) ? rec.medications : [];
+      const created = medications.map((m) => ({
+        id: `qr-med-${crypto.randomUUID()}`,
+        hospital_id: hospitalId,
+        hospital_case_id: caseId,
+        drug_name: m.drug_name,
+        dosage: m.dosage,
+        frequency: m.frequency || 'Once daily',
+        duration_days: m.duration_days || 7,
+        instructions: m.instructions || null,
+        dispense_status: 'prescribed',
+        dispense_note: null,
+        doctor_id: actorId || null,
+        created_at: nowIso
+      }));
+      rec.medications = [...existing, ...created];
+      if (rec.status === 'in_consultation' || rec.status === 'new') rec.status = 'pending_pharmacy';
+      rec.timeline = Array.isArray(rec.timeline) ? rec.timeline : [];
+      rec.timeline.push({
+        id: `tl-${crypto.randomUUID()}`,
+        created_at: nowIso,
+        to_status: rec.status,
+        actor_role: actorRole || 'doctor',
+        note: `Prescription(s) issued: ${created.map(m => `${m.drug_name} ${m.dosage}`).join(', ')}`
+      });
+      store.requests[idx] = rec;
+      saveStore(store);
+      return created;
+    },
+
+    async listMedicationsForHospital(hospitalId, targetStatus = 'prescribed') {
+      const store = readStore();
+      const out = [];
+      for (const r of store.requests) {
+        if (r.hospital_id !== hospitalId) continue;
+        for (const m of r.medications || []) {
+          if (targetStatus && m.dispense_status !== targetStatus) continue;
+          out.push({
+            ...m,
+            case_number: r.case_number,
+            patient_name: r.patient?.full_name || null,
+            patient_mrn: r.patient?.mrn || null
+          });
+        }
+      }
+      return out;
+    },
+
+    async dispenseMedication({ hospitalId, medId, dispense_status, dispense_note, actorId }) {
+      const store = readStore();
+      for (let i = 0; i < store.requests.length; i++) {
+        const rec = store.requests[i];
+        if (rec.hospital_id !== hospitalId) continue;
+        const meds = Array.isArray(rec.medications) ? rec.medications : [];
+        const mIdx = meds.findIndex(m => m.id === medId);
+        if (mIdx !== -1) {
+          meds[mIdx] = {
+            ...meds[mIdx],
+            dispense_status,
+            dispense_note: dispense_note || null,
+            dispensed_by: actorId || null,
+            dispensed_at: new Date().toISOString()
+          };
+          rec.medications = meds;
+          store.requests[i] = rec;
+          saveStore(store);
+          return meds[mIdx];
+        }
+      }
+      return null;
+    },
+
     async saveDoctorOpinion({ hospitalId, caseId, doctorOpinion, completed }) {
       const store = readStore();
       const idx = store.requests.findIndex(r => r.hospital_id === hospitalId && r.id === caseId);
       if (idx === -1) return null;
 
       const rec = store.requests[idx];
-      rec.doctor_opinion = doctorOpinion;
+      if (doctorOpinion !== undefined) rec.doctor_opinion = doctorOpinion;
       if (completed) {
-        rec.status = 'completed';
-        rec.arrival_status = 'done';
+        const pendingLabs = (rec.lab_tests || []).some(t => ['requested', 'collected', 'in_progress'].includes(t.status));
+        const pendingMeds = (rec.medications || []).some(m => m.dispense_status === 'prescribed');
+        if (pendingLabs) {
+          rec.status = 'pending_lab';
+        } else if (pendingMeds) {
+          rec.status = 'pending_pharmacy';
+        } else {
+          rec.status = 'completed';
+          rec.arrival_status = 'done';
+        }
       }
       store.requests[idx] = rec;
       saveStore(store);
@@ -439,6 +662,7 @@ export function createSupabaseQrCheckinRequestRepository(injectedDb = null) {
         hospital_id: hospital.id,
         hospital_name: hospital.name,
         hospital_name_ar: hospital.name_ar || null,
+        hospital_city: hospital.city || null,
         source: 'qr',
         is_qr_mock: false,
         phone,

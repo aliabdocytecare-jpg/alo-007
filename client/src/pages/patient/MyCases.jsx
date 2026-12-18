@@ -162,7 +162,12 @@ export default function MyCases() {
                       {c.service_type === 'CONSULTATION' && (
                         <span className="badge" style={{ background: '#dcfce7', color: '#166534', marginInlineEnd: 6 }}>ONLINE</span>
                       )}
-                      {t(TYPE_KEYS[c.service_type])}{c.service_subtype ? ` / ${t(c.service_subtype === 'IN_PERSON' ? 'inPerson' : c.service_subtype === 'FOLLOW_UP' ? 'followUp' : 'online')}` : ''}
+                      {t(TYPE_KEYS[c.service_type])}
+                      {c.service_subtype
+                        ? ` / ${c.service_type === 'SERVICE'
+                            ? translateDynamic(c.service_subtype, lang)
+                            : t(c.service_subtype === 'IN_PERSON' ? 'inPerson' : c.service_subtype === 'FOLLOW_UP' ? 'followUp' : 'online')}`
+                        : ''}
                     </td>
                     <td>
                       {docName || (c.service_type === 'CONSULTATION' ? (isAr ? 'بانتظار التعيين' : 'Pending Assignment') : '—')}

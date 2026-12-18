@@ -526,7 +526,9 @@ export const reviewDocument = ah(async (req, res) => {
     .eq('is_deleted', false)
     .maybeSingle();
 
-  if (!doc) throw httpError(404, 'Document not found');
+  if (!doc || !(doc.is_deidentified || doc.category === 'De-identified Medical Report')) {
+    throw httpError(404, 'Document not found');
+  }
 
   const { data, error } = await db.storage.from('case-documents').download(doc.storage_path);
   if (error) throw httpError(500, 'Could not retrieve file.');

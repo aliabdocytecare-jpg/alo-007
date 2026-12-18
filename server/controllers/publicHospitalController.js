@@ -1,8 +1,13 @@
 // DEC-056: Public Hospital Endpoints (Kiosk, Waiting Screen, Patient Status Page)
 import { db } from '../config/db.js';
-import { ah, httpError, audit } from '../lib/helpers.js';
+import { ah, httpError, audit, getHospitalLocalNow, isSlotExpiredInTimezone } from '../lib/helpers.js';
 import { queueEvents, emitQueueUpdate } from '../services/realtimeService.js';
 import { buildHospitalClinicVisitPdf } from '../services/pdfReportService.js';
+import { getHospitalTodayBounds, getNextDailyQueueNumber } from './receptionController.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
 
 /**
  * Helper to extract first name for patient privacy
@@ -57,7 +62,7 @@ export const kioskCheckin = ah(async (req, res) => {
 
   const { data: hosp } = await db
     .from('hospitals')
-    .select('id, name')
+    .select('id, name, timezone')
     .eq('kiosk_pin', pin.trim())
     .eq('is_active', true)
     .maybeSingle();
@@ -65,6 +70,101 @@ export const kioskCheckin = ah(async (req, res) => {
   if (!hosp) throw httpError(404, 'Invalid kiosk pairing');
 
   const cleanCode = String(checkin_code).trim().toUpperCase();
+  const { todayStartIso } = getHospitalTodayBounds(hosp.timezone);
+
+  // Isolated Local Mock QR Check-In integration
+  if (isLocalMockQrReceptionEnabled()) {
+    const qrRepo = getQrCheckinRequestRepository();
+    const mockMatch = await qrRepo.findByCheckinCode(hosp.id, cleanCode);
+    if (mockMatch) {
+      const nowIso = new Date().toISOString();
+      const candidateQueue = await getNextDailyQueueNumber(hosp.id, hosp.timezone);
+      const mockRes = await qrRepo.checkinByCodeOrId({
+        hospitalId: hosp.id,
+        checkinCode: cleanCode,
+        caseId: mockMatch.id,
+        queueNumber: candidateQueue,
+        nowIso
+      });
+      const aheadCount = await qrRepo.countAheadForMock({
+        hospitalId: hosp.id,
+        queueNumber: mockRes.queue_number
+      });
+      const firstName = getFirstName(mockMatch.patient?.full_name) || null;
+      if (!mockRes.already_checked_in) {
+        emitQueueUpdate(hosp.id, { event: 'kiosk_checkin', queue_number: mockRes.queue_number });
+      }
+      return res.json({
+        ok: true,
+        mock_mode: true,
+        already_checked_in: Boolean(mockRes.already_checked_in),
+        queue_number: mockRes.queue_number,
+        patient_name: firstName,
+        patient_first_name: firstName,
+        doctor_name: mockMatch.doctor?.full_name || null,
+        estimated_wait_min: aheadCount * 15,
+        checkin_code: cleanCode
+      });
+    }
+  }
+
+  // Try atomic DB check-in RPC first
+  const { data: rpcData, error: rpcErr } = await db.rpc('checkin_hospital_case', {
+    p_hospital_id: hosp.id,
+    p_checkin_code: cleanCode,
+    p_case_id: null,
+    p_today_start: todayStartIso,
+    p_actor_id: null,
+    p_actor_role: 'kiosk'
+  });
+
+  if (!rpcErr && rpcData) {
+    if (!rpcData.found) {
+      throw httpError(404, 'Check-in code not recognized. Please visit reception.');
+    }
+    const { data: cMeta } = await db
+      .from('hospital_cases')
+      .select('hospital_patient_id, assigned_doctor_id')
+      .eq('id', rpcData.case_id)
+      .maybeSingle();
+    const [{ data: patient }, { data: doctor }, { count: aheadCount }] = await Promise.all([
+      cMeta?.hospital_patient_id
+        ? db.from('hospital_patients').select('full_name').eq('id', cMeta.hospital_patient_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      cMeta?.assigned_doctor_id
+        ? db.from('staff_users').select('full_name').eq('id', cMeta.assigned_doctor_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      db.from('hospital_cases')
+        .select('*', { count: 'exact', head: true })
+        .eq('hospital_id', hosp.id)
+        .eq('arrival_status', 'arrived')
+        .lt('queue_number', rpcData.queue_number)
+    ]);
+    const firstName = getFirstName(patient?.full_name) || null;
+    if (!rpcData.already_checked_in) {
+      emitQueueUpdate(hosp.id, { event: 'kiosk_checkin', queue_number: rpcData.queue_number });
+    }
+    return res.json({
+      ok: true,
+      already_checked_in: Boolean(rpcData.already_checked_in),
+      queue_number: rpcData.queue_number,
+      patient_name: firstName,
+      patient_first_name: firstName,
+      doctor_name: doctor?.full_name || null,
+      estimated_wait_min: (aheadCount || 0) * 15,
+      checkin_code: cleanCode
+    });
+  }
+
+  const rpcMissing = rpcErr && (
+    rpcErr.code === 'PGRST202' ||
+    rpcErr.code === '42883' ||
+    String(rpcErr.message || '').includes('checkin_hospital_case')
+  );
+  if (rpcErr && !rpcMissing) {
+    throw httpError(500, rpcErr.message || 'Check-in failed');
+  }
+
   const { data: c, error } = await db
     .from('hospital_cases')
     .select('id, case_number, checkin_code, queue_number, arrival_status, hospital_patient_id, assigned_doctor_id')
@@ -76,71 +176,98 @@ export const kioskCheckin = ah(async (req, res) => {
     throw httpError(404, 'Check-in code not recognized. Please visit reception.');
   }
 
-  // Fetch patient first name
-  const { data: patient } = await db
-    .from('hospital_patients')
-    .select('full_name')
-    .eq('id', c.hospital_patient_id)
-    .maybeSingle();
+  // Fetch patient first name and assigned doctor
+  const [{ data: patient }, { data: doctor }] = await Promise.all([
+    db.from('hospital_patients').select('full_name').eq('id', c.hospital_patient_id).maybeSingle(),
+    c.assigned_doctor_id
+      ? db.from('staff_users').select('full_name').eq('id', c.assigned_doctor_id).maybeSingle()
+      : Promise.resolve({ data: null })
+  ]);
 
-  // Fetch doctor name
-  const { data: doctor } = c.assigned_doctor_id
-    ? await db.from('staff_users').select('full_name').eq('id', c.assigned_doctor_id).maybeSingle()
-    : { data: null };
-
-  const firstName = getFirstName(patient?.full_name);
+  const firstName = getFirstName(patient?.full_name) || null;
 
   // If already checked in
   if (c.queue_number && (c.arrival_status === 'arrived' || c.arrival_status === 'in_clinic')) {
+    const { count: aheadCount } = await db
+      .from('hospital_cases')
+      .select('*', { count: 'exact', head: true })
+      .eq('hospital_id', hosp.id)
+      .eq('arrival_status', 'arrived')
+      .lt('queue_number', c.queue_number);
     return res.json({
       ok: true,
       already_checked_in: true,
       queue_number: c.queue_number,
+      patient_name: firstName,
       patient_first_name: firstName,
-      doctor_name: doctor?.full_name || null
+      doctor_name: doctor?.full_name || null,
+      estimated_wait_min: (aheadCount || 0) * 15,
+      checkin_code: cleanCode
     });
   }
 
-  // Calculate next queue number
-  const todayStr = new Date().toISOString().split('T')[0];
-  const { data: todayCases } = await db
-    .from('hospital_cases')
-    .select('queue_number')
-    .eq('hospital_id', hosp.id)
-    .not('queue_number', 'is', null)
-    .gte('arrived_at', `${todayStr}T00:00:00.000Z`);
-
-  const count = (todayCases || []).length;
-  const queueNumber = `A-${String(count + 1).padStart(3, '0')}`;
+  // Race-safe fallback queue assignment when migration RPC is absent
+  let finalQueueNumber = c.queue_number;
+  let alreadyCheckedIn = false;
   const nowIso = new Date().toISOString();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidateQueue = await getNextDailyQueueNumber(hosp.id, hosp.timezone);
+    const { data: claimedRows, error: claimErr } = await db
+      .from('hospital_cases')
+      .update({
+        queue_number: candidateQueue,
+        arrival_status: 'arrived',
+        arrived_at: nowIso
+      })
+      .eq('id', c.id)
+      .is('queue_number', null)
+      .select('queue_number');
+    if (claimErr) throw httpError(500, claimErr.message);
+    if (claimedRows && claimedRows.length > 0) {
+      finalQueueNumber = claimedRows[0].queue_number;
+      break;
+    }
+    const { data: refreshed } = await db
+      .from('hospital_cases')
+      .select('queue_number')
+      .eq('id', c.id)
+      .maybeSingle();
+    if (refreshed?.queue_number) {
+      finalQueueNumber = refreshed.queue_number;
+      alreadyCheckedIn = true;
+      break;
+    }
+  }
 
-  await db
-    .from('hospital_cases')
-    .update({
-      queue_number: queueNumber,
+  if (!alreadyCheckedIn) {
+    await db.from('hospital_case_timeline').insert({
+      hospital_id: hosp.id,
+      hospital_case_id: c.id,
+      from_status: 'new',
+      to_status: 'new',
       arrival_status: 'arrived',
-      arrived_at: nowIso
-    })
-    .eq('id', c.id);
+      actor_role: 'kiosk',
+      note: `Checked in via self-service kiosk. Queue #${finalQueueNumber}`
+    });
+    emitQueueUpdate(hosp.id, { event: 'kiosk_checkin', queue_number: finalQueueNumber });
+  }
 
-  // Timeline
-  await db.from('hospital_case_timeline').insert({
-    hospital_id: hosp.id,
-    hospital_case_id: c.id,
-    from_status: 'new',
-    to_status: 'new',
-    arrival_status: 'arrived',
-    actor_role: 'kiosk',
-    note: `Checked in via self-service kiosk. Queue #${queueNumber}`
-  });
-
-  emitQueueUpdate(hosp.id, { event: 'kiosk_checkin', queue_number: queueNumber });
+  const { count: aheadCount } = await db
+    .from('hospital_cases')
+    .select('*', { count: 'exact', head: true })
+    .eq('hospital_id', hosp.id)
+    .eq('arrival_status', 'arrived')
+    .lt('queue_number', finalQueueNumber);
 
   res.json({
     ok: true,
-    queue_number: queueNumber,
+    already_checked_in: alreadyCheckedIn,
+    queue_number: finalQueueNumber,
+    patient_name: firstName,
     patient_first_name: firstName,
-    doctor_name: doctor?.full_name || null
+    doctor_name: doctor?.full_name || null,
+    estimated_wait_min: (aheadCount || 0) * 15,
+    checkin_code: cleanCode
   });
 });
 
@@ -156,41 +283,99 @@ export const getPublicCaseStatus = ah(async (req, res) => {
   const { data: c, error } = await db
     .from('hospital_cases')
     .select(`
-      id, case_number, checkin_code, queue_number, arrival_status,
-      appointment_date, appointment_time, hospital_id, hospital_patient_id, assigned_doctor_id
+      case_number, checkin_code, queue_number, status, arrival_status,
+      requested_specialty, appointment_date, appointment_time,
+      hospital_id, hospital_patient_id, assigned_doctor_id
     `)
     .eq('checkin_code', cleanCode)
     .maybeSingle();
 
-  if (error || !c) throw httpError(404, 'Case not found');
+  if (error) throw httpError(500, error.message);
 
-  const { data: hosp } = await db
-    .from('hospitals')
-    .select('name, name_ar, city, logo_url')
-    .eq('id', c.hospital_id)
-    .single();
+  if (!c && isLocalMockQrReceptionEnabled()) {
+    const mockCase = await getQrCheckinRequestRepository().findByCheckinCodeGlobal(cleanCode);
+    if (mockCase) {
+      const aheadCount = mockCase.arrival_status === 'arrived'
+        ? await getQrCheckinRequestRepository().countAheadForMock({ hospitalId: mockCase.hospital_id, queueNumber: mockCase.queue_number })
+        : 0;
+      const firstName = getFirstName(mockCase.patient?.full_name);
+      return res.json({
+        ok: true,
+        mock_mode: true,
+        case_number: mockCase.case_number,
+        patient_first_name: firstName,
+        doctor_name: mockCase.doctor?.full_name || null,
+        specialty: mockCase.requested_specialty || mockCase.doctor?.specialty || null,
+        appointment_date: mockCase.appointment_date,
+        appointment_time: mockCase.appointment_time,
+        arrival_status: mockCase.arrival_status,
+        queue_number: mockCase.queue_number,
+        case: {
+          case_number: mockCase.case_number,
+          checkin_code: mockCase.checkin_code,
+          queue_number: mockCase.queue_number,
+          status: mockCase.status,
+          arrival_status: mockCase.arrival_status,
+          appointment_date: mockCase.appointment_date,
+          appointment_time: mockCase.appointment_time,
+          requested_specialty: mockCase.requested_specialty,
+          report_available: mockCase.status === 'completed'
+        },
+        hospital: {
+          name: mockCase.hospital_name || null,
+          city: mockCase.hospital_city || null
+        },
+        doctor: mockCase.doctor ? { full_name: mockCase.doctor.full_name, specialty: mockCase.doctor.specialty } : {},
+        queue: { ahead_count: aheadCount, estimated_wait_min: aheadCount * 15 }
+      });
+    }
+  }
 
-  const { data: patient } = await db
-    .from('hospital_patients')
-    .select('full_name')
-    .eq('id', c.hospital_patient_id)
-    .single();
+  if (!c) throw httpError(404, 'Case not found');
 
-  const { data: doctor } = c.assigned_doctor_id
-    ? await db.from('staff_users').select('full_name, specialty').eq('id', c.assigned_doctor_id).maybeSingle()
-    : { data: null };
+  const [{ data: hosp }, { data: patient }, { data: doctor }] = await Promise.all([
+    db.from('hospitals').select('name, name_ar, city, logo_url').eq('id', c.hospital_id).single(),
+    db.from('hospital_patients').select('full_name').eq('id', c.hospital_patient_id).single(),
+    c.assigned_doctor_id
+      ? db.from('staff_users').select('full_name, specialty').eq('id', c.assigned_doctor_id).maybeSingle()
+      : Promise.resolve({ data: null })
+  ]);
+
+  let aheadCount = 0;
+  if (c.queue_number && c.arrival_status === 'arrived') {
+    const { count } = await db
+      .from('hospital_cases')
+      .select('*', { count: 'exact', head: true })
+      .eq('hospital_id', c.hospital_id)
+      .eq('arrival_status', 'arrived')
+      .lt('queue_number', c.queue_number);
+    aheadCount = count || 0;
+  }
 
   res.json({
     ok: true,
     case_number: c.case_number,
     patient_first_name: getFirstName(patient?.full_name),
     doctor_name: doctor?.full_name || null,
-    specialty: doctor?.specialty || null,
+    specialty: doctor?.specialty || c.requested_specialty || null,
     appointment_date: c.appointment_date,
     appointment_time: c.appointment_time,
     arrival_status: c.arrival_status,
     queue_number: c.queue_number,
-    hospital: hosp
+    case: {
+      case_number: c.case_number,
+      checkin_code: c.checkin_code,
+      queue_number: c.queue_number,
+      status: c.status,
+      arrival_status: c.arrival_status,
+      appointment_date: c.appointment_date,
+      appointment_time: c.appointment_time,
+      requested_specialty: c.requested_specialty,
+      report_available: c.status === 'completed'
+    },
+    hospital: hosp,
+    doctor: doctor || {},
+    queue: { ahead_count: aheadCount, estimated_wait_min: aheadCount * 15 }
   });
 });
 
@@ -315,22 +500,50 @@ export const streamWaitingScreen = ah(async (req, res) => {
 export const downloadPublicClinicVisitPdf = ah(async (req, res) => {
   const { code } = req.params;
   if (!code || code.trim().length !== 6) throw httpError(400, 'Invalid check-in code');
+  const cleanCode = code.trim().toUpperCase();
 
-  const { data: c, error: caseErr } = await db
+  let { data: c, error: caseErr } = await db
     .from('hospital_cases')
     .select('*')
-    .eq('checkin_code', code.trim().toUpperCase())
+    .eq('checkin_code', cleanCode)
     .maybeSingle();
 
-  if (caseErr || !c) throw httpError(404, 'Clinic case not found');
+  if (caseErr) throw httpError(500, caseErr.message);
 
-  const [hospRes, patRes, docRes, labRes, medRes] = await Promise.all([
-    db.from('hospitals').select('*').eq('id', c.hospital_id).maybeSingle(),
-    db.from('hospital_patients').select('*').eq('id', c.hospital_patient_id).maybeSingle(),
-    c.assigned_doctor_id ? db.from('staff_users').select('*').eq('id', c.assigned_doctor_id).maybeSingle() : { data: null },
-    db.from('hospital_lab_tests').select('*').eq('hospital_case_id', c.id).order('created_at'),
-    db.from('hospital_medications').select('*').eq('hospital_case_id', c.id).order('created_at')
-  ]);
+  let mockCase = null;
+  if (!c && isLocalMockQrReceptionEnabled()) {
+    mockCase = await getQrCheckinRequestRepository().findByCheckinCodeGlobal(cleanCode);
+    if (mockCase) c = mockCase;
+  }
+
+  if (!c) throw httpError(404, 'Clinic case not found');
+  if (c.status === 'cancelled') throw httpError(403, 'Clinic visit was cancelled.', 'CASE_CANCELLED');
+  if (c.status !== 'completed') {
+    throw httpError(403, 'Clinic visit summary PDF is not available until the consultation is completed.', 'REPORT_NOT_READY');
+  }
+
+  let hospitalData = {};
+  let patientData = c.patient || {};
+  let doctorData = c.doctor || {};
+  let labTests = c.lab_tests || [];
+  let medications = c.medications || [];
+
+  if (!mockCase) {
+    const [hospRes, patRes, docRes, labRes, medRes] = await Promise.all([
+      db.from('hospitals').select('*').eq('id', c.hospital_id).maybeSingle(),
+      db.from('hospital_patients').select('*').eq('id', c.hospital_patient_id).maybeSingle(),
+      c.assigned_doctor_id ? db.from('staff_users').select('*').eq('id', c.assigned_doctor_id).maybeSingle() : { data: null },
+      db.from('hospital_lab_tests').select('*').eq('hospital_case_id', c.id).order('created_at'),
+      db.from('hospital_medications').select('*').eq('hospital_case_id', c.id).order('created_at')
+    ]);
+    hospitalData = hospRes.data || {};
+    patientData = patRes.data || {};
+    doctorData = docRes.data || {};
+    labTests = labRes.data || [];
+    medications = medRes.data || [];
+  } else {
+    hospitalData = { id: c.hospital_id, name: c.hospital_name || 'Partner Clinic', city: c.hospital_city || '' };
+  }
 
   const isMobile = ['ios', 'android'].includes(req.clientInfo?.platform || req.headers['x-client-platform']);
   const inline = req.query.inline === 'true' || isMobile;
@@ -342,11 +555,11 @@ export const downloadPublicClinicVisitPdf = ah(async (req, res) => {
 
   buildHospitalClinicVisitPdf({
     hospitalCaseData: c,
-    hospitalData: hospRes.data || {},
-    patientData: patRes.data || {},
-    doctorData: docRes.data || {},
-    labTests: labRes.data || [],
-    medications: medRes.data || [],
+    hospitalData,
+    patientData,
+    doctorData,
+    labTests,
+    medications,
     streamRes: res
   });
 });
@@ -364,14 +577,44 @@ export const streamPublicCaseStatus = ah(async (req, res) => {
   const fetchStatus = async () => {
     const { data: c } = await db
       .from('hospital_cases')
-      .select('id, case_number, checkin_code, queue_number, status, arrival_status, appointment_date, appointment_time, hospital_id, hospital_patient_id, assigned_doctor_id, doctor_opinion')
+      .select('case_number, checkin_code, queue_number, status, arrival_status, appointment_date, appointment_time, requested_specialty, hospital_id, assigned_doctor_id')
       .eq('checkin_code', upperCode)
       .maybeSingle();
+
+    if (!c && isLocalMockQrReceptionEnabled()) {
+      const mockCase = await getQrCheckinRequestRepository().findByCheckinCodeGlobal(upperCode);
+      if (mockCase) {
+        const aheadCount = mockCase.arrival_status === 'arrived'
+          ? await getQrCheckinRequestRepository().countAheadForMock({ hospitalId: mockCase.hospital_id, queueNumber: mockCase.queue_number })
+          : 0;
+        return {
+          hospitalId: mockCase.hospital_id,
+          payload: {
+            ok: true,
+            mock_mode: true,
+            case: {
+              case_number: mockCase.case_number,
+              checkin_code: mockCase.checkin_code,
+              queue_number: mockCase.queue_number,
+              status: mockCase.status,
+              arrival_status: mockCase.arrival_status,
+              appointment_date: mockCase.appointment_date,
+              appointment_time: mockCase.appointment_time,
+              requested_specialty: mockCase.requested_specialty,
+              report_available: mockCase.status === 'completed'
+            },
+            hospital: { name: mockCase.hospital_name || null, city: mockCase.hospital_city || null },
+            doctor: mockCase.doctor ? { full_name: mockCase.doctor.full_name, specialty: mockCase.doctor.specialty } : {},
+            queue: { ahead_count: aheadCount, estimated_wait_min: aheadCount * 15 }
+          }
+        };
+      }
+    }
 
     if (!c) return null;
 
     const [hospRes, docRes] = await Promise.all([
-      db.from('hospitals').select('id, name, city').eq('id', c.hospital_id).maybeSingle(),
+      db.from('hospitals').select('name, name_ar, city').eq('id', c.hospital_id).maybeSingle(),
       c.assigned_doctor_id ? db.from('staff_users').select('full_name, specialty').eq('id', c.assigned_doctor_id).maybeSingle() : { data: null }
     ]);
 
@@ -387,13 +630,26 @@ export const streamPublicCaseStatus = ah(async (req, res) => {
     }
 
     return {
-      ok: true,
-      case: c,
-      hospital: hospRes.data || {},
-      doctor: docRes.data || {},
-      queue: {
-        ahead_count: aheadCount,
-        estimated_wait_min: aheadCount * 15
+      hospitalId: c.hospital_id,
+      payload: {
+        ok: true,
+        case: {
+          case_number: c.case_number,
+          checkin_code: c.checkin_code,
+          queue_number: c.queue_number,
+          status: c.status,
+          arrival_status: c.arrival_status,
+          appointment_date: c.appointment_date,
+          appointment_time: c.appointment_time,
+          requested_specialty: c.requested_specialty,
+          report_available: c.status === 'completed'
+        },
+        hospital: hospRes.data || {},
+        doctor: docRes.data || {},
+        queue: {
+          ahead_count: aheadCount,
+          estimated_wait_min: aheadCount * 15
+        }
       }
     };
   };
@@ -408,17 +664,18 @@ export const streamPublicCaseStatus = ah(async (req, res) => {
     'X-Accel-Buffering': 'no'
   });
 
-  res.write(`data: ${JSON.stringify(initial)}\n\n`);
+  res.write(`data: ${JSON.stringify(initial.payload)}\n\n`);
 
   const onUpdate = async (detail) => {
-    if (detail.hospitalId !== initial.case.hospital_id) return;
+    if (detail.hospitalId !== initial.hospitalId) return;
     try {
       const fresh = await fetchStatus();
       if (fresh) {
-        if (detail.just_called && detail.just_called === fresh.case.queue_number) {
-          fresh.just_called = true;
+        const out = { ...fresh.payload };
+        if (detail.just_called && detail.just_called === out.case.queue_number) {
+          out.just_called = true;
         }
-        res.write(`data: ${JSON.stringify(fresh)}\n\n`);
+        res.write(`data: ${JSON.stringify(out)}\n\n`);
       }
     } catch (e) {}
   };
@@ -481,9 +738,9 @@ export const getPublicHospitalOptions = ah(async (req, res) => {
   if (hospErr) throw httpError(500, hospErr.message);
   if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
 
-  const todayStr = todayInTimezone(hosp.timezone);
+  const { date: todayStr } = getHospitalLocalNow(hosp.timezone);
 
-  const [{ data: doctors, error: docErr }, { data: specRows }, { count: freeSlotCount }] = await Promise.all([
+  const [{ data: doctors, error: docErr }, { data: specRows }, { data: freeSlotsRows }] = await Promise.all([
     db
       .from('staff_users')
       .select('id, full_name, specialty')
@@ -498,11 +755,13 @@ export const getPublicHospitalOptions = ah(async (req, res) => {
       .order('name_en'),
     db
       .from('hospital_slots')
-      .select('id', { count: 'exact', head: true })
+      .select('id, date, time')
       .eq('hospital_id', hosp.id)
       .eq('status', 'free')
       .gte('date', todayStr)
   ]);
+
+  const freeSlotCount = (freeSlotsRows || []).filter(s => !isSlotExpiredInTimezone(s.date, s.time, hosp.timezone)).length;
 
   if (docErr) throw httpError(500, docErr.message);
 
@@ -549,7 +808,11 @@ export const listPublicHospitalSlots = ah(async (req, res) => {
   if (hospErr) throw httpError(500, hospErr.message);
   if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
 
-  const todayStr = todayInTimezone(hosp.timezone);
+  const { date: todayStr } = getHospitalLocalNow(hosp.timezone);
+  const reqDate = date ? String(date).trim() : null;
+  if (reqDate && reqDate < todayStr) {
+    return res.json({ ok: true, slots: [] });
+  }
 
   let doctorIdsFilter = null;
   if (doctor_id) {
@@ -573,16 +836,18 @@ export const listPublicHospitalSlots = ah(async (req, res) => {
     .select('id, doctor_id, date, time, duration_min, status')
     .eq('hospital_id', hosp.id)
     .eq('status', 'free')
-    .gte('date', date ? String(date) : todayStr)
+    .gte('date', reqDate || todayStr)
     .order('date')
     .order('time')
     .limit(100);
 
-  if (date) query = query.eq('date', String(date));
+  if (reqDate) query = query.eq('date', reqDate);
   if (doctorIdsFilter) query = query.in('doctor_id', doctorIdsFilter);
 
-  const { data: slots, error: slotErr } = await query;
+  const { data: rawSlots, error: slotErr } = await query;
   if (slotErr) throw httpError(500, slotErr.message);
+
+  const slots = (rawSlots || []).filter(s => !isSlotExpiredInTimezone(s.date, s.time, hosp.timezone));
 
   const docIds = [...new Set((slots || []).map(s => s.doctor_id).filter(Boolean))];
   const { data: doctors } = docIds.length

@@ -1406,7 +1406,7 @@ function Bridge1ReferralForm({ caseId, onReferred }) {
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    api.get('/admin/hospitals').then(r => setHospitals(r.data.hospitals || [])).catch(() => {});
+    api.get('/staff/referral-hospitals').then(r => setHospitals(r.data.hospitals || [])).catch(() => {});
   }, []);
 
   const doRefer = async (e) => {

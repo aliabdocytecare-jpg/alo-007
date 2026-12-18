@@ -2,6 +2,10 @@
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { assertHospitalDoctorCaseAccess } from '../lib/scope.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
 
 /**
  * GET /api/v1/hospital/pharmacy/queue
@@ -48,6 +52,11 @@ export const getPharmacyQueue = ah(async (req, res) => {
     };
   });
 
+  if (isLocalMockQrReceptionEnabled()) {
+    const mockMeds = await getQrCheckinRequestRepository().listMedicationsForHospital(req.tenant.id, targetStatus);
+    enriched.unshift(...mockMeds);
+  }
+
   res.json({ ok: true, queue: enriched });
 });
 
@@ -59,6 +68,44 @@ export const prescribeMedication = ah(async (req, res) => {
   const { id: caseId } = req.params;
   const rawItems = Array.isArray(req.body.medications) ? req.body.medications : [req.body];
 
+  const cleanPayloads = rawItems
+    .map(item => {
+      const drugName = String(item?.drug_name || '').trim();
+      const dosage = String(item?.dosage || '').trim();
+      if (!drugName || !dosage) return null;
+      return {
+        drug_name: drugName,
+        dosage,
+        frequency: item?.frequency ? String(item.frequency).trim() : 'Once daily',
+        duration_days: item?.duration_days ? parseInt(item.duration_days, 10) : 7,
+        instructions: item?.instructions ? String(item.instructions).trim() : null
+      };
+    })
+    .filter(Boolean);
+
+  if (!cleanPayloads.length) {
+    throw httpError(400, 'At least one medication with drug_name and dosage is required');
+  }
+
+  if (isLocalMockQrReceptionEnabled() && String(caseId).startsWith('qr-req-')) {
+    const mockCase = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, caseId);
+    if (!mockCase) throw httpError(404, 'Case not found');
+    assertHospitalDoctorCaseAccess(mockCase, req.staff);
+    const createdList = await getQrCheckinRequestRepository().prescribeMedications({
+      hospitalId: req.tenant.id,
+      caseId,
+      medications: cleanPayloads,
+      actorId: req.staff.id,
+      actorRole: req.staff.role
+    });
+    return res.status(201).json({
+      ok: true,
+      mock_mode: true,
+      medication: createdList[0],
+      medications: createdList
+    });
+  }
+
   const { data: c, error: caseErr } = await db
     .from('hospital_cases')
     .select('id, status, assigned_doctor_id')
@@ -69,28 +116,13 @@ export const prescribeMedication = ah(async (req, res) => {
   if (caseErr || !c) throw httpError(404, 'Case not found');
   assertHospitalDoctorCaseAccess(c, req.staff);
 
-  const payloads = rawItems
-    .map(item => {
-      const drugName = String(item?.drug_name || '').trim();
-      const dosage = String(item?.dosage || '').trim();
-      if (!drugName || !dosage) return null;
-      return {
-        hospital_id: req.tenant.id,
-        hospital_case_id: caseId,
-        drug_name: drugName,
-        dosage,
-        frequency: item?.frequency ? String(item.frequency).trim() : 'Once daily',
-        duration_days: item?.duration_days ? parseInt(item.duration_days, 10) : 7,
-        instructions: item?.instructions ? String(item.instructions).trim() : null,
-        dispense_status: 'prescribed',
-        doctor_id: req.staff.id
-      };
-    })
-    .filter(Boolean);
-
-  if (!payloads.length) {
-    throw httpError(400, 'At least one medication with drug_name and dosage is required');
-  }
+  const payloads = cleanPayloads.map(item => ({
+    ...item,
+    hospital_id: req.tenant.id,
+    hospital_case_id: caseId,
+    dispense_status: 'prescribed',
+    doctor_id: req.staff.id
+  }));
 
   const { data: createdList, error } = await db
     .from('hospital_medications')
@@ -134,6 +166,18 @@ export const dispenseMedication = ah(async (req, res) => {
 
   if (!allowed.includes(dispense_status)) {
     throw httpError(400, `dispense_status must be one of: ${allowed.join(', ')}`);
+  }
+
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-med-')) {
+    const updatedMock = await getQrCheckinRequestRepository().dispenseMedication({
+      hospitalId: req.tenant.id,
+      medId: id,
+      dispense_status,
+      dispense_note,
+      actorId: req.staff.id
+    });
+    if (!updatedMock) throw httpError(404, 'Prescription not found');
+    return res.json({ ok: true, mock_mode: true, medication: updatedMock });
   }
 
   const { data: med, error: findErr } = await db

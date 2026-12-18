@@ -109,6 +109,8 @@ const api = express.Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false }); // DEC-026: count failed attempts only (brute force); OTP lockout + resend caps remain account-level defenses
 const reviewLimiter = rateLimit({ windowMs: 10 * 60_000, max: 30, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false }); // Test E9: only failed/abusive attempts count (DEC-024)
 const publicQrLimiter = rateLimit({ windowMs: 10 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false }); // Public QR check-in rate limiter
+const publicCaseLimiter = rateLimit({ windowMs: 10 * 60_000, max: 120, standardHeaders: true, legacyHeaders: false }); // Public tracker / waiting room polling
+const publicStreamLimiter = rateLimit({ windowMs: 10 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false }); // Public SSE streams
 
 // ---- Auth (F-AUTH & DEC-056) ----
 api.post('/auth/check-phone', auth.checkPhone);
@@ -208,24 +210,25 @@ api.post('/review/:token/request-info', reviewLimiter, review.requestInfo);
 api.get('/review/:token/documents/:docId', reviewLimiter, review.reviewDocument);
 
 // ---- Case Portal Enhancements (DEC-056: AI Summary, Reports Checklist, Multi-Round Reviews, Final Report) ----
-api.post('/cases/:id/ai-summary/generate', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.generateAiSummary);
-api.put('/cases/:id/ai-summary', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.updateAiSummary);
-api.post('/cases/:id/ai-summary/approve', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.approveAiSummary);
+api.post('/cases/:id/ai-summary/generate', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.generateAiSummary);
+api.put('/cases/:id/ai-summary', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.updateAiSummary);
+api.post('/cases/:id/ai-summary/approve', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.approveAiSummary);
 
-api.post('/cases/:id/reports-requests', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.createReportsRequest);
-api.get('/cases/:id/reports-requests', requireAuth, loadCase, requireCaseAccess, caseEnhancements.listReportsRequests);
-api.patch('/cases/:id/reports-requests/:reqId/item', requireAuth, loadCase, requireCaseAccess, caseEnhancements.updateReportsRequestItem);
+api.post('/cases/:id/reports-requests', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.createReportsRequest);
+api.get('/cases/:id/reports-requests', requirePlatformCaseUser, loadCase, requireCaseAccess, caseEnhancements.listReportsRequests);
+api.patch('/cases/:id/reports-requests/:reqId/item', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.updateReportsRequestItem);
 
-api.post('/cases/:id/reviews/dispatch', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.dispatchCaseReview);
-api.get('/cases/:id/reviews', requireAuth, loadCase, requireCaseAccess, caseEnhancements.listCaseReviews);
-api.post('/cases/:id/reviews/:reviewId/respond-info', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.respondToReviewInfoRequest);
+api.post('/cases/:id/reviews/dispatch', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.dispatchCaseReview);
+api.get('/cases/:id/reviews', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin', 'doctor'), loadCase, requireCaseAccess, caseEnhancements.listCaseReviews);
+api.post('/cases/:id/reviews/:reviewId/respond-info', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.respondToReviewInfoRequest);
 
-api.put('/cases/:id/final-report', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.saveFinalReportDraft);
-api.post('/cases/:id/final-report/publish', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.publishFinalReport);
-api.get('/cases/:id/report/pdf', requireAuth, loadCase, requireCaseAccess, caseEnhancements.downloadReportPdf);
+api.put('/cases/:id/final-report', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.saveFinalReportDraft);
+api.post('/cases/:id/final-report/publish', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, caseEnhancements.publishFinalReport);
+api.get('/cases/:id/report/pdf', requirePlatformCaseUser, loadCase, requireCaseAccess, caseEnhancements.downloadReportPdf);
 
 // ---- Bridge 1: Online Intake ➔ In-person Clinic (DEC-056) ----
-api.post('/cases/:id/refer-to-hospital', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, bridge.referToHospital);
+api.get('/staff/referral-hospitals', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), hospAdmin.listReferralHospitals);
+api.post('/cases/:id/refer-to-hospital', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, bridge.referToHospital);
 
 // ---- ALO Admin (US-ADM) ----
 api.get('/admin/staff', requireRole('admin'), admin.listStaff);
@@ -334,13 +337,13 @@ api.get('/walkin-bookings', requireRole('patient'), hospCase.listPatientWalkinBo
 // ---- Public Kiosk, QR Check-In, Screens & Patient Status (DEC-056 — no session required) ----
 api.get('/public/qr/:qrToken', reviewLimiter, publicQr.resolvePublicHospitalQr);
 api.post('/public/qr/:qrToken/checkin', publicQrLimiter, publicQr.submitQrCheckin);
-api.get('/public/kiosk/:pin', publicHosp.getKioskConfig);
-api.post('/public/kiosk/:pin/checkin', publicHosp.kioskCheckin);
-api.get('/public/case/:code', publicHosp.getPublicCaseStatus);
-api.get('/public/case/:code/stream', publicHosp.streamPublicCaseStatus);
+api.get('/public/kiosk/:pin', publicQrLimiter, publicHosp.getKioskConfig);
+api.post('/public/kiosk/:pin/checkin', publicQrLimiter, publicHosp.kioskCheckin);
+api.get('/public/case/:code', publicCaseLimiter, publicHosp.getPublicCaseStatus);
+api.get('/public/case/:code/stream', publicStreamLimiter, publicHosp.streamPublicCaseStatus);
 api.get('/public/case/:code/report/pdf', reviewLimiter, publicHosp.downloadPublicClinicVisitPdf);
-api.get('/public/screen/:pin/waiting', publicHosp.getWaitingScreenFeed);
-api.get('/public/screen/:pin/waiting/stream', publicHosp.streamWaitingScreen);
+api.get('/public/screen/:pin/waiting', publicCaseLimiter, publicHosp.getWaitingScreenFeed);
+api.get('/public/screen/:pin/waiting/stream', publicStreamLimiter, publicHosp.streamWaitingScreen);
 api.get('/public/reports-request/:token', reviewLimiter, caseEnhancements.getPublicReportsRequest);
 api.post('/public/reports-request/:token/upload', reviewLimiter, docs.upload.single('file'), caseEnhancements.uploadPublicReportsRequest);
 api.post('/public/nurse-enquiry', authLimiter, cases.createPublicNurseEnquiry);
@@ -469,7 +472,8 @@ let lastSlotSweep = 0;       // DEC-056: hourly slot release sweep
 let backgroundTickInterval = null;
 
 export function isBackgroundJobsDisabled(env = process.env) {
-  return String(env?.DISABLE_BACKGROUND_JOBS || '').toLowerCase() === 'true';
+  return String(env?.NODE_ENV || '').toLowerCase() === 'test'
+    || String(env?.DISABLE_BACKGROUND_JOBS || '').toLowerCase() === 'true';
 }
 
 export function getBackgroundSchedulerState() {

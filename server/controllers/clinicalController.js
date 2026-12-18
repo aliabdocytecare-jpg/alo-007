@@ -243,23 +243,6 @@ export const releaseReport = ah(async (req, res) => {
   const canReleaseFromStage = c.status === 'REPORT_SUBMITTED'
     || (hasSubmittedOpinion && ['APPOINTMENT_SCHEDULED', 'IN_PROGRESS', 'SPECIALIST_ASSIGNED', 'UNDER_MEDICAL_REVIEW'].includes(c.status));
   if (!canReleaseFromStage) throw httpError(409, 'No submitted report awaiting release.');
-  const now = new Date().toISOString();
-
-  let releasedAnything = false;
-  if (cons?.final_report && !cons.released_at) {
-    await db.from('consultations').update({ released_at: now, released_by: req.session.sub }).eq('id', cons.id);
-    releasedAnything = true;
-  }
-  if (review?.status === 'SUBMITTED' && !review.released_at) {
-    await db.from('international_reviews').update({ released_at: now, released_by: req.session.sub }).eq('id', review.id);
-    releasedAnything = true;
-  }
-  if (caseRev) {
-    await db.from('case_reviews').update({ status: 'released', updated_at: now }).eq('id', caseRev.id);
-    releasedAnything = true;
-  }
-
-  // Update cases table flags for DEC-056 / PDF generator compatibility
   const { final_report_ar: bodyReportAr, final_report_en: bodyReportEn } = req.body || {};
   const resolvedAr = bodyReportAr?.trim() || c.final_report_ar;
   if (!resolvedAr) {
@@ -270,6 +253,24 @@ export const releaseReport = ah(async (req, res) => {
     || (review?.findings ? `FINDINGS:\n${review.findings}\n\nRECOMMENDATION:\n${review.recommendation}` : null)
     || (caseRev?.clinical_findings ? `FINDINGS:\n${caseRev.clinical_findings}\n\nRECOMMENDATION:\n${caseRev.recommendations || caseRev.diagnostic_assessment}` : cons?.final_report);
 
+  const hasReleasable = Boolean((cons?.final_report && !cons.released_at) || (review?.status === 'SUBMITTED' && !review.released_at) || caseRev || c.final_report_en || reportTextEn);
+  if (!hasReleasable) {
+    throw httpError(409, 'No final report or opinion found to release.');
+  }
+
+  const now = new Date().toISOString();
+
+  if (cons?.final_report && !cons.released_at) {
+    await db.from('consultations').update({ released_at: now, released_by: req.session.sub }).eq('id', cons.id);
+  }
+  if (review?.status === 'SUBMITTED' && !review.released_at) {
+    await db.from('international_reviews').update({ released_at: now, released_by: req.session.sub }).eq('id', review.id);
+  }
+  if (caseRev) {
+    await db.from('case_reviews').update({ status: 'released', updated_at: now }).eq('id', caseRev.id);
+  }
+
+  // Update cases table flags for DEC-056 / PDF generator compatibility
   await db.from('cases').update({
     final_report_published: true,
     final_report_published_at: now,
@@ -277,10 +278,6 @@ export const releaseReport = ah(async (req, res) => {
     final_report_ar: resolvedAr,
     updated_at: now
   }).eq('id', c.id);
-
-  if (!releasedAnything && !c.final_report_en && !reportTextEn) {
-    throw httpError(409, 'No final report or opinion found to release.');
-  }
 
   if (c.status !== 'REPORT_SUBMITTED') {
     await transition(c.id, 'REPORT_SUBMITTED', { actorRole: 'system', note: 'Report submitted by specialist' });

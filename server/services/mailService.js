@@ -1,18 +1,63 @@
 // DEC-067: SMTP Mail Service for Staff Onboarding, Account Activation & Notifications
 import nodemailer from 'nodemailer';
 import { db } from '../config/db.js';
+import { httpError } from '../lib/helpers.js';
 
-const host = process.env.SMTP_HOST || 'mail.salemcctv.com';
-const port = parseInt(process.env.SMTP_PORT || '465', 10);
-const secure = process.env.SMTP_SECURE !== 'false';
-const user = process.env.SMTP_USER || 'alo-testing@salemcctv.com';
-const pass = process.env.SMTP_PASS || '@Opinion007';
-const defaultFrom = process.env.SMTP_FROM || 'AloDoc Verification <verify@alodoc.online>';
-
+const mockMailOutbox = [];
 let transporter = null;
+let transporterKey = null;
+
+function isMockMailMode() {
+  return process.env.NODE_ENV === 'test' || process.env.ENABLE_MOCK_MAIL === 'true';
+}
+
+function getSmtpConfig() {
+  const host = String(process.env.SMTP_HOST || '').trim();
+  const port = parseInt(process.env.SMTP_PORT || '465', 10);
+  const secure = process.env.SMTP_SECURE !== 'false';
+  const user = String(process.env.SMTP_USER || '').trim();
+  const pass = String(process.env.SMTP_PASS || '').trim();
+  const defaultFrom = String(process.env.SMTP_FROM || 'AloDoc Verification <verify@alodoc.online>').trim();
+  return { host, port, secure, user, pass, defaultFrom };
+}
+
+export function getMockSentEmails() {
+  return [...mockMailOutbox];
+}
+
+export function clearMockSentEmails() {
+  mockMailOutbox.length = 0;
+}
 
 export function getMailTransporter() {
-  if (!transporter) {
+  if (isMockMailMode()) {
+    return {
+      async verify() {
+        return true;
+      },
+      async sendMail(mailOptions) {
+        const entry = {
+          messageId: `mock-mail-${Date.now()}-${mockMailOutbox.length + 1}`,
+          from: mailOptions.from || getSmtpConfig().defaultFrom,
+          to: mailOptions.to,
+          subject: mailOptions.subject,
+          text: mailOptions.text,
+          html: mailOptions.html,
+          sentAt: new Date().toISOString()
+        };
+        mockMailOutbox.push(entry);
+        return { messageId: entry.messageId, accepted: [mailOptions.to], mock: true };
+      }
+    };
+  }
+
+  const { host, port, secure, user, pass } = getSmtpConfig();
+  if (!host || !user || !pass) {
+    throw httpError(503, 'SMTP service is not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASS.', 'SMTP_NOT_CONFIGURED');
+  }
+
+  const cacheKey = `${host}:${port}:${secure}:${user}`;
+  if (!transporter || transporterKey !== cacheKey) {
     transporter = nodemailer.createTransport({
       host,
       port,
@@ -22,9 +67,10 @@ export function getMailTransporter() {
       maxConnections: 5,
       maxMessages: 100,
       tls: {
-        rejectUnauthorized: false
+        rejectUnauthorized: process.env.SMTP_ALLOW_SELF_SIGNED === 'true' ? false : true
       }
     });
+    transporterKey = cacheKey;
   }
   return transporter;
 }
@@ -157,6 +203,7 @@ Administrators never have access to your password.
 الرابط أعلاه صالح لمدة 24 ساعة فقط.
 `;
 
+  const { defaultFrom } = getSmtpConfig();
   const mailer = getMailTransporter();
   const info = await mailer.sendMail({
     from: defaultFrom,
@@ -277,6 +324,7 @@ If you did not make this request, you can safely ignore this email.
 مرحبًا ${fullName}، الرابط أعلاه صالح لمدة ساعة واحدة فقط.
 `;
 
+  const { defaultFrom } = getSmtpConfig();
   const mailer = getMailTransporter();
   const info = await mailer.sendMail({
     from: defaultFrom,

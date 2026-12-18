@@ -1,6 +1,10 @@
 // DEC-056: Multi-tenant scoping and case loading helpers
 import { db } from '../config/db.js';
 import { httpError } from './helpers.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
 
 /**
  * Returns a Supabase query builder pre-scoped to the active hospital tenant.
@@ -33,6 +37,18 @@ export async function loadHospitalCase(req, res, next) {
 
     if (!req.tenant?.id) {
       return res.status(500).json({ error: 'Tenant context missing' });
+    }
+
+    if (isLocalMockQrReceptionEnabled() && String(caseId).startsWith('qr-req-')) {
+      const mockCase = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, caseId);
+      if (!mockCase) {
+        return res.status(404).json({ error: 'Case not found' });
+      }
+      if (req.staff?.role === 'doctor' && String(mockCase.assigned_doctor_id || '') !== String(req.staff.id)) {
+        return res.status(403).json({ error: 'Forbidden: this case is not assigned to you.', code: 'CASE_ACCESS_DENIED' });
+      }
+      req.hospitalCase = mockCase;
+      return next();
     }
 
     const { data: c, error } = await db

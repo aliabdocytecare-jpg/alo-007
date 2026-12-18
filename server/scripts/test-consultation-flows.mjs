@@ -4,7 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import jwt from 'jsonwebtoken';
+
+const TMP_QR_FILE = path.join(os.tmpdir(), `alo-test-qr-${process.pid}.json`);
+const TMP_QR_REQ_FILE = path.join(os.tmpdir(), `alo-test-qr-req-${process.pid}.json`);
+process.env.QR_MOCK_FILE_PATH = TMP_QR_FILE;
+process.env.QR_CHECKIN_REQUESTS_MOCK_FILE_PATH = TMP_QR_REQ_FILE;
 
 process.env.NO_LISTEN = 'true';
 process.env.DISABLE_BACKGROUND_JOBS = 'true';
@@ -15,6 +23,10 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://example.supabase
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-service-role-key';
 
 const { db } = await import('../config/db.js');
+const { getTelegramConfig, sendTelegramDebug } = await import('../services/telegramDebugService.js');
+const { getMailTransporter, verifySmtpConnection, sendStaffActivationEmail, getMockSentEmails, clearMockSentEmails } = await import('../services/mailService.js');
+const { whatsappMode } = await import('../services/whatsappService.js');
+const { getHospitalLocalNow } = await import('../lib/helpers.js');
 
 // ---- Lightweight in-memory Supabase query builder ----
 function createMemoryDb(seed = {}) {
@@ -178,6 +190,20 @@ function createMemoryDb(seed = {}) {
           const hosp = getTable('hospitals').find(h => h.id === r.hospital_id) || null;
           copy.hospital = hosp ? { ...hosp } : null;
         }
+        if (this.tableName === 'case_reports_requests' && String(this.selectCols).includes('cases(')) {
+          const c = getTable('cases').find(x => x.id === r.case_id) || null;
+          copy.cases = c ? { ...c } : null;
+        }
+        if (this.tableName === 'international_opinion_requests') {
+          if (String(this.selectCols).includes('hospitals(')) {
+            const h = getTable('hospitals').find(x => x.id === r.hospital_id) || null;
+            copy.hospitals = h ? { ...h } : null;
+          }
+          if (String(this.selectCols).includes('hospital_cases(')) {
+            const hc = getTable('hospital_cases').find(x => x.id === r.hospital_case_id) || null;
+            copy.hospital_cases = hc ? { ...hc } : null;
+          }
+        }
         return copy;
       });
 
@@ -249,9 +275,12 @@ const IDS = {
   hospPharmacy: '44444444-4444-4444-8444-444444444445',
   hospAdmin: '44444444-4444-4444-8444-444444444446',
   hospBDoc: '44444444-4444-4444-8444-444444444447',
+  hospMockAdmin: '44444444-4444-4444-8444-444444444448',
   aloNurse: '55555555-5555-4555-8555-555555555551',
   aloOnlineDoc: '55555555-5555-4555-8555-555555555552',
   aloOnlineDocOther: '55555555-5555-4555-8555-555555555553',
+  aloCoordinator: '55555555-5555-4555-8555-555555555554',
+  aloAdmin: '55555555-5555-4555-8555-555555555555',
   patient1: '66666666-6666-4666-8666-666666666661',
   slot1: '77777777-7777-4777-8777-777777777771',
   slotBooked: '77777777-7777-4777-8777-777777777772',
@@ -275,9 +304,12 @@ const mem = createMemoryDb({
     { id: IDS.hospPharmacy, hospital_id: IDS.hospA, role: 'pharmacy', full_name: 'Pharmacist A', is_active: true, email: 'rx@hospa.sa', phone_e164: '+966500000005' },
     { id: IDS.hospAdmin, hospital_id: IDS.hospA, role: 'hospital_admin', full_name: 'Admin Hospital A', is_active: true, email: 'admin@hospa.sa', phone_e164: '+966500000009' },
     { id: IDS.hospBDoc, hospital_id: IDS.hospB, role: 'doctor', full_name: 'Dr. Clinic B', specialty: 'Cardiology', is_active: true, email: 'doc@hospb.sa', phone_e164: '+966500000010' },
+    { id: IDS.hospMockAdmin, hospital_id: 'mock-hosp-1', role: 'hospital_admin', full_name: 'Mock Hosp Admin', is_active: true, email: 'mockadmin@hosp.sa', phone_e164: '+966500000011' },
     { id: IDS.aloNurse, hospital_id: null, role: 'nurse', full_name: 'ALO Nurse Nadia', is_active: true, email: 'nurse@alodoc.online', phone_e164: '+966500000006' },
     { id: IDS.aloOnlineDoc, hospital_id: null, role: 'doctor', full_name: 'Dr. Online Telehealth', specialty: 'Internal Medicine', is_active: true, email: 'online@alodoc.online', phone_e164: '+966500000007' },
-    { id: IDS.aloOnlineDocOther, hospital_id: null, role: 'doctor', full_name: 'Dr. Other Online', specialty: 'Cardiology', is_active: true, email: 'other@alodoc.online', phone_e164: '+966500000008' }
+    { id: IDS.aloOnlineDocOther, hospital_id: null, role: 'doctor', full_name: 'Dr. Other Online', specialty: 'Cardiology', is_active: true, email: 'other@alodoc.online', phone_e164: '+966500000008' },
+    { id: IDS.aloCoordinator, hospital_id: null, role: 'coordinator', full_name: 'ALO Coordinator', is_active: true, email: 'coord@alodoc.online', phone_e164: '+966500000012' },
+    { id: IDS.aloAdmin, hospital_id: null, role: 'admin', full_name: 'ALO Admin', is_active: true, email: 'admin@alodoc.online', phone_e164: '+966500000013' }
   ],
   patients: [
     { id: IDS.patient1, full_name: 'Sara Al-Qahtani', phone: '+966511111111', dob: '1990-05-10', gender: 'FEMALE', preferred_lang: 'en' }
@@ -311,7 +343,8 @@ db.from = mem.from;
 db.rpc = mem.rpc;
 db.storage = mem.storage;
 
-const { app } = await import('../index.js');
+const { app, isBackgroundJobsDisabled } = await import('../index.js');
+const { hashToken } = await import('../services/magicLinkService.js');
 
 function tokenFor(user) {
   return jwt.sign(user, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -328,7 +361,10 @@ const TOKENS = {
   hospLab: tokenFor({ sub: IDS.hospLab, role: 'lab', kind: 'staff', hospital_id: IDS.hospA }),
   hospPharmacy: tokenFor({ sub: IDS.hospPharmacy, role: 'pharmacy', kind: 'staff', hospital_id: IDS.hospA }),
   hospAdmin: tokenFor({ sub: IDS.hospAdmin, role: 'hospital_admin', kind: 'staff', hospital_id: IDS.hospA }),
-  hospBDoc: tokenFor({ sub: IDS.hospBDoc, role: 'doctor', kind: 'staff', hospital_id: IDS.hospB })
+  hospBDoc: tokenFor({ sub: IDS.hospBDoc, role: 'doctor', kind: 'staff', hospital_id: IDS.hospB }),
+  hospMockAdmin: tokenFor({ sub: IDS.hospMockAdmin, role: 'hospital_admin', kind: 'staff', hospital_id: 'mock-hosp-1' }),
+  aloCoordinator: tokenFor({ sub: IDS.aloCoordinator, role: 'coordinator', kind: 'staff' }),
+  aloAdmin: tokenFor({ sub: IDS.aloAdmin, role: 'admin', kind: 'staff' })
 };
 
 let server;
@@ -346,19 +382,25 @@ test.before(async () => {
 
 test.after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
+  for (const fp of [TMP_QR_FILE, TMP_QR_REQ_FILE]) {
+    try { if (fs.existsSync(fp)) fs.unlinkSync(fp); } catch {}
+  }
 });
 
-async function apiReq(method, path, { token, body, formData } = {}) {
-  const headers = {};
+async function apiReq(method, pathUrl, { token, body, formData, headers: extraHeaders } = {}) {
+  const headers = { ...(extraHeaders || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`${baseUrl}${path}`, {
+  const res = await fetch(`${baseUrl}${pathUrl}`, {
     method,
     headers,
     body: formData !== undefined ? formData : (body !== undefined ? JSON.stringify(body) : undefined)
   });
-  const data = await res.json().catch(() => null);
-  return { status: res.status, data };
+  const contentType = res.headers.get('content-type') || '';
+  const data = contentType.includes('application/json')
+    ? await res.json().catch(() => null)
+    : await res.text().catch(() => null);
+  return { status: res.status, data, headers: res.headers };
 }
 
 test('1. Walk-in discovery, slot double-booking prevention, and hospital confirmation flow', async () => {
@@ -561,7 +603,7 @@ test('3. Online Consultation: catalog doctor isolation, Google Meet, Nursing tes
   // Staff directory must return ONLY platform staff (hospital_id === null)
   const dirRes = await apiReq('GET', '/staff/directory', { token: TOKENS.aloNurse });
   assert.equal(dirRes.status, 200);
-  assert.ok(dirRes.data.every(s => [IDS.aloNurse, IDS.aloOnlineDoc, IDS.aloOnlineDocOther].includes(s.id)));
+  assert.ok(dirRes.data.every(s => [IDS.aloNurse, IDS.aloOnlineDoc, IDS.aloOnlineDocOther, IDS.aloCoordinator, IDS.aloAdmin].includes(s.id)));
 
   // Reject past preferred_time and hospital-only doctor selection
   const pastCreate = await apiReq('POST', '/cases', {
@@ -1074,4 +1116,557 @@ test('7. Finding 3: Terminal-state clinical write guards & Meet URL visibility f
     assert.equal(res.status, 409, `${ep} must reject FOLLOW_UP closed case with 409`);
     assert.equal(res.data?.code, 'CASE_TERMINAL');
   }
+});
+
+test('8. External communication safety: Telegram, SMTP mailService, WhatsApp, background jobs', async () => {
+  const prevTgEnabled = process.env.TELEGRAM_DEBUG_ENABLED;
+  const prevTgToken = process.env.TELEGRAM_DEBUG_BOT_TOKEN;
+  const prevTgChat = process.env.TELEGRAM_DEBUG_CHAT_ID;
+  const prevEnv = process.env.NODE_ENV;
+
+  try {
+    // 1. In NODE_ENV=test, Telegram is always blocked even if TELEGRAM_DEBUG_ENABLED='true'
+    process.env.TELEGRAM_DEBUG_ENABLED = 'true';
+    process.env.TELEGRAM_DEBUG_BOT_TOKEN = 'test-token-not-real';
+    process.env.TELEGRAM_DEBUG_CHAT_ID = 'test-chat-id';
+    assert.equal(getTelegramConfig().enabled, false);
+    const tgBlocked = await sendTelegramDebug('should be blocked in test');
+    assert.equal(tgBlocked.skipped, true);
+    assert.equal(tgBlocked.reason, 'blocked_in_test');
+
+    // 2. Outside test, Telegram stays disabled by default and never falls back to hardcoded secrets
+    process.env.NODE_ENV = 'development';
+    delete process.env.TELEGRAM_DEBUG_ENABLED;
+    delete process.env.TELEGRAM_DEBUG_BOT_TOKEN;
+    delete process.env.TELEGRAM_DEBUG_CHAT_ID;
+    assert.equal(getTelegramConfig().enabled, false);
+    assert.equal((await sendTelegramDebug('default disabled')).reason, 'disabled');
+
+    process.env.TELEGRAM_DEBUG_ENABLED = 'true';
+    const tgMissingCreds = await sendTelegramDebug('missing creds');
+    assert.equal(tgMissingCreds.skipped, true);
+    assert.ok(tgMissingCreds.error?.includes('not configured'));
+
+    // 3. Mail service in NODE_ENV=test uses in-memory mock transport (never opens SMTP socket)
+    process.env.NODE_ENV = 'test';
+    clearMockSentEmails();
+    assert.equal(await verifySmtpConnection(), true);
+    await sendStaffActivationEmail({
+      to: 'newstaff@alodoc.online',
+      fullName: 'Test Staff',
+      role: 'nurse',
+      token: 'tok-abc-123'
+    });
+    const outbox = getMockSentEmails();
+    assert.equal(outbox.length, 1);
+    assert.equal(outbox[0].to, 'newstaff@alodoc.online');
+
+    // 4. Outside test/mock without SMTP credentials, mailService fails closed (503 SMTP_NOT_CONFIGURED)
+    process.env.NODE_ENV = 'production';
+    delete process.env.ENABLE_MOCK_MAIL;
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+    assert.throws(() => getMailTransporter(), (err) => err?.code === 'SMTP_NOT_CONFIGURED' && err?.status === 503);
+
+    // 5. WhatsApp & background scheduler stay safe in NODE_ENV=test
+    process.env.NODE_ENV = 'test';
+    assert.equal(whatsappMode({ otpEnabled: true, notifyEnabled: true, phoneNumberId: '1', token: 'x' }, 'notify'), 'mock');
+    assert.equal(isBackgroundJobsDisabled(), true);
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+    if (prevTgEnabled !== undefined) process.env.TELEGRAM_DEBUG_ENABLED = prevTgEnabled; else delete process.env.TELEGRAM_DEBUG_ENABLED;
+    if (prevTgToken !== undefined) process.env.TELEGRAM_DEBUG_BOT_TOKEN = prevTgToken; else delete process.env.TELEGRAM_DEBUG_BOT_TOKEN;
+    if (prevTgChat !== undefined) process.env.TELEGRAM_DEBUG_CHAT_ID = prevTgChat; else delete process.env.TELEGRAM_DEBUG_CHAT_ID;
+  }
+});
+
+test('9. Platform case enhancement auth, unreleased PDF/draft protection, and magic-link document privacy', async () => {
+  // Create GMO case
+  const gmoRes = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: { service_type: 'GMO', specialty: 'Cardiology', purpose: 'Second Opinion', reason: 'Section 4 & 5 verification' }
+  });
+  assert.equal(gmoRes.status, 201);
+  const caseId = gmoRes.data.id;
+
+  // Seed reports-request (pending, non-expired) and an expired reports-request + case documents
+  const reqId = crypto.randomUUID();
+  const rawPubReqTok = crypto.randomBytes(24).toString('hex'); // 48 chars
+  const rawExpiredPubReqTok = crypto.randomBytes(24).toString('hex');
+  await db.from('case_reports_requests').insert([
+    {
+      id: reqId,
+      case_id: caseId,
+      token_hash: hashToken(rawPubReqTok),
+      token_expires_at: new Date(Date.now() + 86400_000).toISOString(),
+      status: 'pending',
+      items: [{ id: 'it-1', label: 'MRI Report', category: 'Radiology', required: true, status: 'pending' }]
+    },
+    {
+      id: crypto.randomUUID(),
+      case_id: caseId,
+      token_hash: hashToken(rawExpiredPubReqTok),
+      token_expires_at: new Date(Date.now() - 60_000).toISOString(),
+      status: 'pending',
+      items: [{ id: 'it-exp', label: 'Expired Upload', category: 'Other', required: true, status: 'pending' }]
+    }
+  ]);
+
+  // Platform auth checks on /cases/:id/* enhancements & /refer-to-hospital
+  assert.equal((await apiReq('POST', `/cases/${caseId}/ai-summary/generate`, {})).status, 401);
+  assert.equal((await apiReq('PATCH', `/cases/${caseId}/reports-requests/${reqId}/item`, {
+    token: TOKENS.patient,
+    body: { item_index: 0, status: 'received' }
+  })).status, 403);
+  assert.equal((await apiReq('GET', `/cases/${caseId}/reviews`, { token: TOKENS.patient })).status, 403);
+  assert.equal((await apiReq('GET', `/cases/${caseId}/reports-requests`, { token: TOKENS.patient })).status, 200);
+
+  for (const hTok of [TOKENS.hospDoc1, TOKENS.hospReception, TOKENS.hospAdmin]) {
+    assert.equal((await apiReq('GET', `/cases/${caseId}/reports-requests`, { token: hTok })).status, 403);
+    assert.equal((await apiReq('GET', `/cases/${caseId}/reviews`, { token: hTok })).status, 403);
+    assert.equal((await apiReq('GET', `/cases/${caseId}/report/pdf`, { token: hTok })).status, 403);
+    assert.equal((await apiReq('POST', `/cases/${caseId}/refer-to-hospital`, { token: hTok, body: { hospital_id: IDS.hospA } })).status, 403);
+  }
+
+  // Authorized platform staff
+  assert.equal((await apiReq('PATCH', `/cases/${caseId}/reports-requests/${reqId}/item`, {
+    token: TOKENS.aloNurse,
+    body: { item_index: 0, status: 'received' }
+  })).status, 200);
+  assert.equal((await apiReq('GET', `/cases/${caseId}/reviews`, { token: TOKENS.aloCoordinator })).status, 200);
+  assert.equal((await apiReq('GET', `/cases/${caseId}/reviews`, { token: TOKENS.aloAdmin })).status, 200);
+
+  // Unreleased report PDF & JSON draft fields hidden from patient before release
+  assert.equal((await apiReq('GET', `/cases/${caseId}/report/pdf`, { token: TOKENS.patient })).status, 403);
+  await db.from('cases').update({
+    final_report_en: 'Internal Draft EN',
+    final_report_ar: 'مسودة داخلية',
+    ai_summary_en: 'Internal AI Draft',
+    ai_summary_status: 'draft'
+  }).eq('id', caseId);
+  const patPreRel = await apiReq('GET', `/cases/${caseId}`, { token: TOKENS.patient });
+  assert.equal(patPreRel.status, 200);
+  assert.equal(patPreRel.data.final_report_en, null);
+  assert.equal(patPreRel.data.final_report_ar, null);
+  assert.equal(patPreRel.data.ai_summary_en, null);
+
+  // Public reports-request upload rejects expired tokens & disallowed file extensions
+  const expFd = new FormData();
+  expFd.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'report.pdf');
+  assert.equal((await apiReq('POST', `/public/reports-request/${rawExpiredPubReqTok}/upload`, { formData: expFd })).status, 403);
+
+  const badExtFd = new FormData();
+  badExtFd.append('file', new Blob(['<script>alert(1)</script>'], { type: 'text/html' }), 'evil.html');
+  assert.equal((await apiReq('POST', `/public/reports-request/${rawPubReqTok}/upload`, { formData: badExtFd })).status, 400);
+
+  // Magic-link document privacy: /review/:token/documents/:docId
+  const deidDoc = await db.from('documents').insert({
+    case_id: caseId, uploader_role: 'nurse', category: 'De-identified Medical Report', is_deidentified: true,
+    file_name: 'summary-deid.pdf', file_type: 'application/pdf', file_size: 10, storage_path: `${caseId}/deid.pdf`, is_deleted: false
+  }).select().single();
+  const idDoc = await db.from('documents').insert({
+    case_id: caseId, uploader_role: 'patient', category: 'ID Document', is_deidentified: false,
+    file_name: 'passport.pdf', file_type: 'application/pdf', file_size: 10, storage_path: `${caseId}/passport.pdf`, is_deleted: false
+  }).select().single();
+  const otherCaseDoc = await db.from('documents').insert({
+    case_id: crypto.randomUUID(), uploader_role: 'nurse', category: 'De-identified Medical Report', is_deidentified: true,
+    file_name: 'other.pdf', file_type: 'application/pdf', file_size: 10, storage_path: 'other/other.pdf', is_deleted: false
+  }).select().single();
+
+  assert.equal((await apiReq('POST', `/cases/${caseId}/confirm-payment`, { token: TOKENS.aloNurse, body: { note: 'paid' } })).status, 200);
+  const disp = await apiReq('POST', `/cases/${caseId}/reviews/dispatch`, {
+    token: TOKENS.aloNurse,
+    body: {
+      specialist_id: IDS.intlSpec,
+      specialist_name: 'Prof. Privacy Test',
+      specialist_phone: '+4915122222222',
+      deidentified_consent: true,
+      questions: ['Assess MRI findings.'],
+      translated_reason_en: 'Translated MRI summary'
+    }
+  });
+  assert.equal(disp.status, 201);
+  const revToken = disp.data.review_url.split('/review/')[1];
+
+  assert.equal((await apiReq('GET', `/review/${revToken}/documents/${deidDoc.data.id}`)).status, 200);
+  assert.equal((await apiReq('GET', `/review/${revToken}/documents/${idDoc.data.id}`)).status, 404);
+  assert.equal((await apiReq('GET', `/review/${revToken}/documents/${otherCaseDoc.data.id}`)).status, 404);
+  assert.equal((await apiReq('GET', `/review/${'a'.repeat(48)}/documents/${deidDoc.data.id}`)).status, 403);
+
+  // Expired review token rejected with 403
+  const expRevTok = crypto.randomBytes(24).toString('hex');
+  await db.from('case_reviews').insert({
+    case_id: caseId,
+    round_number: 2,
+    specialist_name: 'Expired Doc',
+    magic_token_hash: hashToken(expRevTok),
+    token_expires_at: new Date(Date.now() - 60_000).toISOString(),
+    status: 'dispatched'
+  });
+  assert.equal((await apiReq('GET', `/review/${expRevTok}/documents/${deidDoc.data.id}`)).status, 403);
+
+  // Bridge 2 document privacy: /review/intl/:token/documents/:docId
+  const hCase = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospA, hospital_patient_id: crypto.randomUUID(), case_number: 'HC-INTL-1', checkin_code: 'INTL01',
+    status: 'new', arrival_status: 'scheduled', assigned_doctor_id: IDS.hospDoc1, requested_specialty: 'Cardiology'
+  }).select().single();
+  const hAllowedDoc = await db.from('hospital_documents').insert({
+    hospital_id: IDS.hospA, hospital_case_id: hCase.data.id, category: 'lab_report', file_name: 'cbc.pdf',
+    file_type: 'application/pdf', storage_path: 'hosp/cbc.pdf', is_deleted: false
+  }).select().single();
+  const hDisallowedDoc = await db.from('hospital_documents').insert({
+    hospital_id: IDS.hospA, hospital_case_id: hCase.data.id, category: 'id_document', file_name: 'national-id.pdf',
+    file_type: 'application/pdf', storage_path: 'hosp/id.pdf', is_deleted: false
+  }).select().single();
+  const hOtherDoc = await db.from('hospital_documents').insert({
+    hospital_id: IDS.hospA, hospital_case_id: crypto.randomUUID(), category: 'lab_report', file_name: 'other.pdf',
+    file_type: 'application/pdf', storage_path: 'hosp/other.pdf', is_deleted: false
+  }).select().single();
+
+  const intlTok = crypto.randomBytes(24).toString('hex');
+  const expIntlTok = crypto.randomBytes(24).toString('hex');
+  await db.from('international_opinion_requests').insert([
+    {
+      hospital_id: IDS.hospA, hospital_case_id: hCase.data.id, requesting_doctor_id: IDS.hospDoc1,
+      specialty: 'Cardiology', clinical_question: 'Review CBC', status: 'dispatched',
+      magic_token_hash: hashToken(intlTok), token_expires_at: new Date(Date.now() + 86400_000).toISOString()
+    },
+    {
+      hospital_id: IDS.hospA, hospital_case_id: hCase.data.id, requesting_doctor_id: IDS.hospDoc1,
+      specialty: 'Cardiology', clinical_question: 'Expired', status: 'dispatched',
+      magic_token_hash: hashToken(expIntlTok), token_expires_at: new Date(Date.now() - 60_000).toISOString()
+    }
+  ]);
+
+  assert.equal((await apiReq('GET', `/review/intl/${intlTok}/documents/${hAllowedDoc.data.id}`)).status, 200);
+  assert.equal((await apiReq('GET', `/review/intl/${intlTok}/documents/${hDisallowedDoc.data.id}`)).status, 404);
+  assert.equal((await apiReq('GET', `/review/intl/${intlTok}/documents/${hOtherDoc.data.id}`)).status, 404);
+  assert.equal((await apiReq('GET', `/review/intl/${'b'.repeat(48)}/documents/${hAllowedDoc.data.id}`)).status, 403);
+  assert.equal((await apiReq('GET', `/review/intl/${expIntlTok}/documents/${hAllowedDoc.data.id}`)).status, 403);
+
+  // Release flow: missing final_report_ar rejects 400 WITHOUT mutating consultations.released_at, then valid release unlocks patient PDF
+  const onlineCase = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: { service_type: 'CONSULTATION', service_subtype: 'ONLINE', specialty: 'Internal Medicine', reason: 'Release atomic check' }
+  });
+  const oId = onlineCase.data.id;
+  assert.equal((await apiReq('POST', `/cases/${oId}/confirm-payment`, { token: TOKENS.aloNurse, body: { note: 'ok' } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${oId}/assign`, { token: TOKENS.aloNurse, body: { staff_id: IDS.aloOnlineDoc } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${oId}/report`, { token: TOKENS.aloDoctor, body: { report: 'Clear findings' } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${oId}/release`, { token: TOKENS.aloNurse, body: {} })).status, 400);
+  const { data: consAfterFail } = await db.from('consultations').select().eq('case_id', oId).single();
+  assert.equal(consAfterFail.released_at ?? null, null, 'Failed release must not mutate consultations.released_at');
+
+  assert.equal((await apiReq('POST', `/cases/${oId}/release`, { token: TOKENS.aloNurse, body: { final_report_ar: 'نتائج سليمة' } })).status, 200);
+  const patPdf = await apiReq('GET', `/cases/${oId}/report/pdf`, { token: TOKENS.patient });
+  assert.equal(patPdf.status, 200);
+  assert.ok(String(patPdf.data).startsWith('%PDF-'));
+});
+
+test('10. Public case tracker, SSE stream redaction, PDF completion gate, and rate limiting', async () => {
+  const pat = await db.from('hospital_patients').insert({ hospital_id: IDS.hospA, full_name: 'Tracker Patient Secret', phone: '+966533333333' }).select().single();
+  const activeCase = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospA, hospital_patient_id: pat.data.id, case_number: 'HC-PUB-1', checkin_code: 'PUB111',
+    status: 'new', arrival_status: 'arrived', queue_number: 'A-010', assigned_doctor_id: IDS.hospDoc1,
+    requested_specialty: 'Cardiology', doctor_opinion: 'TOP_SECRET_CLINICAL_NOTE'
+  }).select().single();
+  const cancelledCase = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospA, hospital_patient_id: pat.data.id, case_number: 'HC-PUB-2', checkin_code: 'PUB222',
+    status: 'cancelled', arrival_status: 'scheduled', doctor_opinion: 'Cancelled opinion'
+  }).select().single();
+
+  // Active case: GET /public/case/:code & /stream redact doctor_opinion; PDF blocked (403)
+  const pubGet = await apiReq('GET', '/public/case/PUB111');
+  assert.equal(pubGet.status, 200);
+  assert.equal(pubGet.data.case.report_available, false);
+  assert.equal(pubGet.data.case.doctor_opinion, undefined);
+  assert.equal((await apiReq('GET', '/public/case/PUB111/report/pdf')).status, 403);
+  assert.equal((await apiReq('GET', '/public/case/PUB222/report/pdf')).status, 403);
+
+  // Verify SSE initial chunk omits doctor_opinion & hospital_patient_id
+  const ac = new AbortController();
+  const sseRes = await fetch(`${baseUrl}/public/case/PUB111/stream`, { signal: ac.signal });
+  assert.equal(sseRes.status, 200);
+  assert.ok(sseRes.headers.get('ratelimit-limit'));
+  const reader = sseRes.body.getReader();
+  const { value } = await reader.read();
+  ac.abort();
+  const sseText = new TextDecoder().decode(value);
+  assert.ok(sseText.includes('PUB111'));
+  assert.ok(!sseText.includes('TOP_SECRET_CLINICAL_NOTE'));
+  assert.ok(!sseText.includes(pat.data.id));
+
+  // Complete the case -> public PDF now succeeds (200)
+  await db.from('hospital_cases').update({ status: 'completed', arrival_status: 'done' }).eq('id', activeCase.data.id);
+  const donePdf = await apiReq('GET', '/public/case/PUB111/report/pdf');
+  assert.equal(donePdf.status, 200);
+  assert.ok(String(donePdf.data).startsWith('%PDF-'));
+  assert.equal((await apiReq('GET', '/public/case/BAD999')).status, 404);
+
+  // Rate limit verification on /public/kiosk/:pin using isolated client IP header
+  let hit429 = false;
+  for (let i = 0; i < 65; i++) {
+    const r = await apiReq('GET', '/public/kiosk/111111', { headers: { 'X-Forwarded-For': '198.51.100.77' } });
+    if (r.status === 429) {
+      hit429 = true;
+      break;
+    }
+  }
+  assert.equal(hit429, true, 'Expected rate limiter on /public/kiosk/:pin to return 429');
+});
+
+test('11. Hospital doctor ?doctor_id override guard, arrival authorization, and concurrent appointment decisions', async () => {
+  const pat = await db.from('hospital_patients').insert({ hospital_id: IDS.hospA, full_name: 'F78 Patient', phone: '+966544444444' }).select().single();
+  const cDoc1 = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospA, hospital_patient_id: pat.data.id, case_number: 'HC-F7-1', checkin_code: 'F7DOC1',
+    status: 'new', arrival_status: 'arrived', queue_number: 'A-020', assigned_doctor_id: IDS.hospDoc1, requested_specialty: 'Cardiology'
+  }).select().single();
+  const cUnass = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospA, hospital_patient_id: pat.data.id, case_number: 'HC-F7-2', checkin_code: 'F7UNAS',
+    status: 'new', arrival_status: 'arrived', queue_number: 'A-021', assigned_doctor_id: null, requested_specialty: 'Cardiology'
+  }).select().single();
+
+  // ?doctor_id=hospDoc1 override ignored for hospDoc2 (must never return hospDoc1's cases)
+  const doc2OverrideList = await apiReq('GET', `/hospital/cases?doctor_id=${IDS.hospDoc1}`, { token: TOKENS.hospDoc2 });
+  assert.equal(doc2OverrideList.status, 200);
+  assert.ok(!doc2OverrideList.data.cases.some(c => c.id === cDoc1.data.id), 'Doctor query param must never expose another doctor case');
+
+  // Arrival endpoint authorization
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospDoc2, body: { case_id: cDoc1.data.id, arrival_status: 'in_clinic' } })).status, 403);
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospDoc1, body: { case_id: cUnass.data.id, arrival_status: 'in_clinic' } })).status, 403);
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospBDoc, body: { case_id: cDoc1.data.id, arrival_status: 'in_clinic' } })).status, 404);
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospDoc1, body: { case_id: cDoc1.data.id, arrival_status: 'in_clinic' } })).status, 200);
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospReception, body: { case_id: cUnass.data.id, arrival_status: 'in_clinic' } })).status, 200);
+  assert.equal((await apiReq('POST', '/hospital/reception/arrival', { token: TOKENS.hospAdmin, body: { case_id: cUnass.data.id, arrival_status: 'done' } })).status, 200);
+
+  // Appointment decision tenant/status/concurrency safety
+  const freeSlot = await db.from('hospital_slots').insert({
+    hospital_id: IDS.hospA, doctor_id: IDS.hospDoc1, date: tomorrowStr, time: '14:00', duration_min: 30, status: 'free'
+  }).select().single();
+  const occupiedSlot = await db.from('hospital_slots').insert({
+    hospital_id: IDS.hospA, doctor_id: IDS.hospDoc1, date: tomorrowStr, time: '14:30', duration_min: 30, status: 'booked'
+  }).select().single();
+  const hospBSlot = await db.from('hospital_slots').insert({
+    hospital_id: IDS.hospB, doctor_id: IDS.hospBDoc, date: tomorrowStr, time: '15:00', duration_min: 30, status: 'free'
+  }).select().single();
+
+  const reqA = await db.from('hospital_appointment_requests').insert({
+    hospital_id: IDS.hospA, hospital_case_id: cUnass.data.id, status: 'pending', due_at: new Date(Date.now() + 7200_000).toISOString()
+  }).select().single();
+
+  assert.equal((await apiReq('POST', `/hospital/appointment-requests/${reqA.data.id}/decision`, {
+    token: TOKENS.hospReception,
+    body: { decision: 'confirm', date: tomorrowStr, time: '14:30', slot_id: occupiedSlot.data.id }
+  })).status, 409);
+  assert.equal((await apiReq('POST', `/hospital/appointment-requests/${reqA.data.id}/decision`, {
+    token: TOKENS.hospReception,
+    body: { decision: 'confirm', date: tomorrowStr, time: '15:00', slot_id: hospBSlot.data.id }
+  })).status, 409);
+
+  // Concurrent decisions on same request & free slot: exactly one succeeds (200), one conflicts (409)
+  const [dec1, dec2] = await Promise.all([
+    apiReq('POST', `/hospital/appointment-requests/${reqA.data.id}/decision`, {
+      token: TOKENS.hospReception,
+      body: { decision: 'confirm', date: tomorrowStr, time: '14:00', slot_id: freeSlot.data.id, doctor_id: IDS.hospDoc1 }
+    }),
+    apiReq('POST', `/hospital/appointment-requests/${reqA.data.id}/decision`, {
+      token: TOKENS.hospAdmin,
+      body: { decision: 'decline', decline_reason: 'Duplicate click' }
+    })
+  ]);
+  assert.deepEqual([dec1.status, dec2.status].sort(), [200, 409]);
+
+  // Repeat decline on already confirmed request -> 409
+  assert.equal((await apiReq('POST', `/hospital/appointment-requests/${reqA.data.id}/decision`, {
+    token: TOKENS.hospReception,
+    body: { decision: 'decline' }
+  })).status, 409);
+});
+
+test('12. Timezone-aware expired slot exclusion, booking guard, and Bridge 1 referral directory', async () => {
+  const { date: riyadhToday, time: riyadhTime } = getHospitalLocalNow('Asia/Riyadh');
+  const tzHosp = await db.from('hospitals').insert({
+    name: 'Pacific Clinic', city: 'Honolulu', timezone: 'Pacific/Honolulu', is_active: true
+  }).select().single();
+  const tzDoc = await db.from('staff_users').insert({
+    hospital_id: tzHosp.data.id, role: 'doctor', full_name: 'Dr. Honolulu', specialty: 'Cardiology', is_active: true
+  }).select().single();
+  const { date: honToday, time: honTime } = getHospitalLocalNow('Pacific/Honolulu');
+
+  const pastSlot = await db.from('hospital_slots').insert({
+    hospital_id: IDS.hospA, doctor_id: IDS.hospDoc1, date: riyadhToday, time: '00:00', duration_min: 30, status: 'free'
+  }).select().single();
+  const currentSlot = await db.from('hospital_slots').insert({
+    hospital_id: IDS.hospA, doctor_id: IDS.hospDoc1, date: riyadhToday, time: riyadhTime, duration_min: 30, status: 'free'
+  }).select().single();
+  const futureTodaySlot = honTime < '23:59'
+    ? await db.from('hospital_slots').insert({
+        hospital_id: tzHosp.data.id, doctor_id: tzDoc.data.id, date: honToday, time: '23:59', duration_min: 30, status: 'free'
+      }).select().single()
+    : null;
+
+  // Past and current-time today slots excluded from /public/hospitals/:id/slots
+  const slotsA = await apiReq('GET', `/public/hospitals/${IDS.hospA}/slots?date=${riyadhToday}`);
+  assert.equal(slotsA.status, 200);
+  const slotIdsA = slotsA.data.slots.map(s => s.id);
+  assert.ok(!slotIdsA.includes(pastSlot.data.id), 'Past slot today must be excluded');
+  assert.ok(!slotIdsA.includes(currentSlot.data.id), 'Current-time slot must be excluded');
+
+  if (futureTodaySlot) {
+    const slotsTz = await apiReq('GET', `/public/hospitals/${tzHosp.data.id}/slots?date=${honToday}`);
+    assert.ok(slotsTz.data.slots.some(s => s.id === futureTodaySlot.data.id), 'Future same-day slot in hospital timezone must appear');
+  }
+
+  // Server-side booking rejects past/current slot with 409 SLOT_EXPIRED
+  const bookPast = await apiReq('POST', '/walkin-bookings', {
+    token: TOKENS.patient,
+    body: { hospital_id: IDS.hospA, slot_id: pastSlot.data.id, reason: 'Try booking past slot' }
+  });
+  assert.equal(bookPast.status, 409);
+  assert.equal(bookPast.data.code, 'SLOT_EXPIRED');
+
+  // Bridge 1 /staff/referral-hospitals RBAC + active referral
+  assert.equal((await apiReq('GET', '/staff/referral-hospitals', { token: TOKENS.hospDoc1 })).status, 403);
+  assert.equal((await apiReq('GET', '/staff/referral-hospitals', { token: TOKENS.patient })).status, 403);
+  for (const tok of [TOKENS.aloNurse, TOKENS.aloCoordinator, TOKENS.aloAdmin]) {
+    const rh = await apiReq('GET', '/staff/referral-hospitals', { token: tok });
+    assert.equal(rh.status, 200);
+    assert.ok(rh.data.hospitals.some(h => h.id === IDS.hospA));
+    assert.ok(!rh.data.hospitals.some(h => h.id === IDS.hospInactive));
+    assert.equal(rh.data.hospitals[0].kiosk_pin, undefined);
+  }
+
+  const intakeCase = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: { service_type: 'CONSULTATION', service_subtype: 'ONLINE', specialty: 'Cardiology', reason: 'Bridge 1 test' }
+  });
+  assert.equal((await apiReq('POST', `/cases/${intakeCase.data.id}/refer-to-hospital`, {
+    token: TOKENS.aloNurse,
+    body: { hospital_id: IDS.hospInactive }
+  })).status, 404);
+  const referOk = await apiReq('POST', `/cases/${intakeCase.data.id}/refer-to-hospital`, {
+    token: TOKENS.aloNurse,
+    body: { hospital_id: IDS.hospA, appointment_date: tomorrowStr, appointment_time: '15:00', nurse_interview_summary: 'Referred for echo' }
+  });
+  assert.equal(referOk.status, 201);
+});
+
+test('13. Full local mock QR lifecycle + Kiosk response contract & concurrency', async () => {
+  await db.from('hospitals').insert({
+    id: 'mock-hosp-1', name: 'AloDoc Demo Medical Clinic (Mock)', name_ar: 'عيادة ألو دكتور التجريبية',
+    short_name: 'ADMC', city: 'Riyadh', address: 'King Fahd Rd', phone: '+966133333333', timezone: 'Asia/Riyadh', kiosk_pin: '333333', is_active: true
+  });
+  const mockDoc = await db.from('staff_users').insert({
+    hospital_id: 'mock-hosp-1', role: 'doctor', full_name: 'Dr. Mock QR Cardio', specialty: 'Cardiology', is_active: true
+  }).select().single();
+  const mockDocTok = tokenFor({ sub: mockDoc.data.id, role: 'doctor', kind: 'staff', hospital_id: 'mock-hosp-1' });
+
+  const recM = await db.from('staff_users').insert({ hospital_id: 'mock-hosp-1', role: 'reception', full_name: 'Mock Rec', is_active: true }).select().single();
+  const labM = await db.from('staff_users').insert({ hospital_id: 'mock-hosp-1', role: 'lab', full_name: 'Mock Lab', is_active: true }).select().single();
+  const rxM = await db.from('staff_users').insert({ hospital_id: 'mock-hosp-1', role: 'pharmacy', full_name: 'Mock Rx', is_active: true }).select().single();
+  const recMTok = tokenFor({ sub: recM.data.id, role: 'reception', kind: 'staff', hospital_id: 'mock-hosp-1' });
+  const labMTok = tokenFor({ sub: labM.data.id, role: 'lab', kind: 'staff', hospital_id: 'mock-hosp-1' });
+  const rxMTok = tokenFor({ sub: rxM.data.id, role: 'pharmacy', kind: 'staff', hospital_id: 'mock-hosp-1' });
+
+  // 1. Hospital admin fetches QR; patient resolves & submits QR check-in
+  const qrRes = await apiReq('GET', '/hospital/qr', { token: TOKENS.hospMockAdmin });
+  assert.equal(qrRes.status, 200);
+  const qrToken = qrRes.data.qr_token;
+  assert.ok(qrToken);
+  assert.equal((await apiReq('GET', `/public/qr/${qrToken}`)).status, 200);
+
+  const subQr = await apiReq('POST', `/public/qr/${qrToken}/checkin`, {
+    body: {
+      phone: '+966555555551',
+      country_code: '+966',
+      full_name: 'Zaid Mock Patient',
+      requested_specialty: 'Cardiology',
+      reason_for_visit: 'Checkup via QR'
+    }
+  });
+  assert.equal(subQr.status, 201);
+  const qrReqId = subQr.data.request.id;
+  const qrCode = subQr.data.request.checkin_code;
+
+  // 2. Public tracker sees mock QR case immediately
+  const trk = await apiReq('GET', `/public/case/${qrCode}`);
+  assert.equal(trk.status, 200);
+  assert.equal(trk.data.case.checkin_code, qrCode);
+
+  // 3. Reception assigns doctor -> mock Kiosk checks in and returns aligned contract fields
+  assert.equal((await apiReq('PATCH', `/hospital/cases/${qrReqId}/assign`, {
+    token: recMTok,
+    body: { doctor_id: mockDoc.data.id }
+  })).status, 200);
+
+  const kiosk1 = await apiReq('POST', '/public/kiosk/333333/checkin', { body: { checkin_code: qrCode } });
+  assert.equal(kiosk1.status, 200);
+  assert.equal(kiosk1.data.patient_name, 'Zaid');
+  assert.equal(kiosk1.data.checkin_code, qrCode);
+  assert.equal(typeof kiosk1.data.estimated_wait_min, 'number');
+  assert.equal(kiosk1.data.queue_number, 'A-001');
+  assert.equal(kiosk1.data.doctor_name, 'Dr. Mock QR Cardio');
+
+  // Wrong hospital PIN -> 404
+  assert.equal((await apiReq('POST', '/public/kiosk/222222/checkin', { body: { checkin_code: qrCode } })).status, 404);
+
+  // Concurrent kiosk check-ins across 2 fresh DB clinic cases -> unique monotonic queue numbers + wait mins
+  const kPat = await db.from('hospital_patients').insert({ hospital_id: IDS.hospB, full_name: '', phone: '+966566666661' }).select().single();
+  const kCase1 = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospB, hospital_patient_id: kPat.data.id, case_number: 'HC-K-1', checkin_code: 'KIOSK1', status: 'new', arrival_status: 'scheduled'
+  }).select().single();
+  const kCase2 = await db.from('hospital_cases').insert({
+    hospital_id: IDS.hospB, hospital_patient_id: kPat.data.id, case_number: 'HC-K-2', checkin_code: 'KIOSK2', status: 'new', arrival_status: 'scheduled'
+  }).select().single();
+
+  const [kc1, kc2] = await Promise.all([
+    apiReq('POST', '/public/kiosk/222222/checkin', { body: { checkin_code: 'KIOSK1' } }),
+    apiReq('POST', '/public/kiosk/222222/checkin', { body: { checkin_code: 'KIOSK2' } })
+  ]);
+  assert.equal(kc1.status, 200);
+  assert.equal(kc2.status, 200);
+  assert.notEqual(kc1.data.queue_number, kc2.data.queue_number);
+  assert.equal(kc1.data.patient_name, null);
+  assert.equal(kc1.data.checkin_code, 'KIOSK1');
+
+  // 4. Assigned doctor accesses mock QR case, orders lab + Rx, tech + pharmacy complete, doctor saves opinion & PDF
+  const mockDocCases = await apiReq('GET', '/hospital/cases', { token: mockDocTok });
+  assert.ok(mockDocCases.data.cases.some(c => c.id === qrReqId));
+  assert.equal((await apiReq('GET', `/hospital/cases/${qrReqId}`, { token: mockDocTok })).status, 200);
+
+  const mockLab = await apiReq('POST', '/hospital/lab/tests', {
+    token: mockDocTok,
+    body: { hospital_case_id: qrReqId, test_name: 'Mock Lipid Panel', specimen_type: 'Blood' }
+  });
+  assert.equal(mockLab.status, 201);
+  assert.equal((await apiReq('PATCH', `/hospital/lab/tests/${mockLab.data.test.id}/status`, {
+    token: labMTok, body: { status: 'collected' }
+  })).status, 200);
+  assert.equal((await apiReq('POST', `/hospital/lab/tests/${mockLab.data.test.id}/results`, {
+    token: labMTok, body: { results: { cholesterol: '180 mg/dL' }, result_status: 'normal' }
+  })).status, 200);
+
+  const mockRx = await apiReq('POST', `/hospital/cases/${qrReqId}/medications`, {
+    token: mockDocTok,
+    body: { medications: [{ drug_name: 'Atorvastatin', dosage: '10mg', frequency: 'Nightly', duration_days: 30 }] }
+  });
+  assert.equal(mockRx.status, 201);
+  assert.equal((await apiReq('POST', `/hospital/pharmacy/medications/${mockRx.data.medication.id}/dispense`, {
+    token: rxMTok, body: { dispense_status: 'dispensed' }
+  })).status, 200);
+
+  // Public PDF blocked before opinion completion -> allowed after completion
+  assert.equal((await apiReq('GET', `/public/case/${qrCode}/report/pdf`)).status, 403);
+  assert.equal((await apiReq('POST', `/hospital/cases/${qrReqId}/opinion`, {
+    token: mockDocTok,
+    body: { doctor_opinion: 'Lipid panel normal; continue therapy.', completed: true }
+  })).status, 200);
+
+  const staffPdf = await apiReq('GET', `/hospital/cases/${qrReqId}/report/pdf`, { token: mockDocTok });
+  assert.equal(staffPdf.status, 200);
+  assert.ok(String(staffPdf.data).startsWith('%PDF-'));
+  const pubQrPdf = await apiReq('GET', `/public/case/${qrCode}/report/pdf`);
+  assert.equal(pubQrPdf.status, 200);
+  assert.ok(String(pubQrPdf.data).startsWith('%PDF-'));
 });

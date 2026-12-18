@@ -41,13 +41,16 @@ export const isConfigured = cfg => !!(cfg.phoneNumberId && cfg.token);
 // being OFF never blocks the other and a flow can be tested without billing a
 // message at every step.
 export function whatsappMode(cfg, channel = 'otp') {
-  if (MOCK_WHATSAPP) return 'mock';
+  if (MOCK_WHATSAPP || process.env.NODE_ENV === 'test') return 'mock';
   if (!(channel === 'notify' ? cfg.notifyEnabled : cfg.otpEnabled)) return 'disabled';
   if (!isConfigured(cfg)) return 'not_configured';
   return 'live';
 }
 
 async function graph(cfg, path, body, method = 'POST') {
+  if (process.env.NODE_ENV === 'test') {
+    throw new Error('WhatsApp live Graph API calls are blocked in NODE_ENV=test');
+  }
   const res = await fetch(`https://graph.facebook.com/${cfg.apiVersion}/${path}`, {
     method,
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },

@@ -675,13 +675,14 @@ export const reviewIntlDocument = ah(async (req, res) => {
     throw httpError(403, 'expired');
   }
 
-  // Fetch document ensuring it belongs to the hospital case
+  // Fetch document ensuring it belongs to the hospital case and falls in permitted external-review categories
   const { data: doc, error: docErr } = await db
     .from('hospital_documents')
     .select('*')
     .eq('id', docId)
     .eq('hospital_case_id', opReq.hospital_case_id)
     .eq('is_deleted', false)
+    .in('category', ['lab_report', 'radiology', 'clinical_note', 'other'])
     .maybeSingle();
 
   if (docErr || !doc) throw httpError(404, 'Document not found');

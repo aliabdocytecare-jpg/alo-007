@@ -3,6 +3,10 @@ import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 import { generateBarcode128Svg, encodeCode128B } from '../lib/barcode128.js';
+import {
+  getQrCheckinRequestRepository,
+  isLocalMockQrReceptionEnabled
+} from '../repositories/qrCheckinRequestRepository.js';
 
 function generateSpecimenId(shortName) {
   const prefix = (shortName || 'HOSP').slice(0, 4).toUpperCase();
@@ -80,8 +84,20 @@ export const listLabTests = ah(async (req, res) => {
   const { data: tests, error } = await query.limit(100);
   if (error) throw httpError(500, error.message);
 
+  let combinedTests = tests || [];
+  if (isLocalMockQrReceptionEnabled()) {
+    const mockTests = (await getQrCheckinRequestRepository().listLabTestsForHospital(req.tenant.id))
+      .filter((t) => {
+        if (status && t.status !== status) return false;
+        if (hospital_case_id && t.hospital_case_id !== hospital_case_id) return false;
+        if (priority && t.priority !== priority) return false;
+        return true;
+      });
+    combinedTests = [...mockTests, ...combinedTests];
+  }
+
   // Enrich with barcode SVG for client viewing
-  const enriched = (tests || []).map(t => ({
+  const enriched = combinedTests.map(t => ({
     ...t,
     barcode_svg: generateBarcode128Svg(t.specimen_id),
     barcode_encoded: encodeCode128B(t.specimen_id)
@@ -99,6 +115,59 @@ export const requestLabTest = ah(async (req, res) => {
 
   if (!hospital_case_id) throw httpError(400, 'hospital_case_id is required');
 
+  const rawItems = Array.isArray(tests) ? tests : [req.body];
+  const catIds = [...new Set(rawItems.map(i => i?.test_catalogue_id).filter(Boolean))];
+  const { data: catRows } = catIds.length
+    ? await db.from('hospital_test_catalogue').select('id, name, specimen_type').in('id', catIds).eq('hospital_id', req.tenant.id)
+    : { data: [] };
+  const catMap = Object.fromEntries((catRows || []).map(item => [item.id, item]));
+
+  if (isLocalMockQrReceptionEnabled() && String(hospital_case_id).startsWith('qr-req-')) {
+    const mockCase = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, hospital_case_id);
+    if (!mockCase) throw httpError(404, 'Case not found');
+    assertHospitalDoctorCaseAccess(mockCase, req.staff);
+
+    const mockPayloads = rawItems
+      .map(item => {
+        const cat = item?.test_catalogue_id ? catMap[item.test_catalogue_id] : null;
+        const resolvedName = String(item?.test_name || cat?.name || '').trim();
+        if (!resolvedName) return null;
+        return {
+          test_catalogue_id: item?.test_catalogue_id || null,
+          test_name: resolvedName,
+          specimen_type: String(item?.specimen_type || cat?.specimen_type || 'Blood').trim(),
+          specimen_id: generateSpecimenId(req.tenant.short_name),
+          priority: ['routine', 'urgent', 'stat'].includes(item?.priority) ? item.priority : 'routine',
+          parameters: Array.isArray(item?.parameters) ? item.parameters : [],
+          notes: item?.notes || null
+        };
+      })
+      .filter(Boolean);
+
+    if (!mockPayloads.length) {
+      throw httpError(400, 'At least one lab test name is required');
+    }
+
+    const createdList = await getQrCheckinRequestRepository().addLabTests({
+      hospitalId: req.tenant.id,
+      caseId: hospital_case_id,
+      tests: mockPayloads,
+      actorId: req.staff.id,
+      actorRole: req.staff.role
+    });
+    const enrichedMock = (createdList || []).map(created => ({
+      ...created,
+      barcode_svg: generateBarcode128Svg(created.specimen_id),
+      barcode_encoded: encodeCode128B(created.specimen_id)
+    }));
+    return res.status(201).json({
+      ok: true,
+      mock_mode: true,
+      test: enrichedMock[0],
+      tests: enrichedMock
+    });
+  }
+
   const { data: c, error: caseErr } = await db
     .from('hospital_cases')
     .select('id, hospital_patient_id, status, assigned_doctor_id')
@@ -108,13 +177,6 @@ export const requestLabTest = ah(async (req, res) => {
 
   if (caseErr || !c) throw httpError(404, 'Case not found');
   assertHospitalDoctorCaseAccess(c, req.staff);
-
-  const rawItems = Array.isArray(tests) ? tests : [req.body];
-  const catIds = [...new Set(rawItems.map(i => i?.test_catalogue_id).filter(Boolean))];
-  const { data: catRows } = catIds.length
-    ? await db.from('hospital_test_catalogue').select('id, name, specimen_type').in('id', catIds).eq('hospital_id', req.tenant.id)
-    : { data: [] };
-  const catMap = Object.fromEntries((catRows || []).map(item => [item.id, item]));
 
   const payloads = rawItems
     .map(item => {
@@ -202,6 +264,16 @@ export const updateLabTestStatus = ah(async (req, res) => {
     throw httpError(400, `Status must be one of: ${allowed.join(', ')}`);
   }
 
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-lab-')) {
+    const updatedMock = await getQrCheckinRequestRepository().updateLabTestStatus({
+      hospitalId: req.tenant.id,
+      testId: id,
+      status
+    });
+    if (!updatedMock) throw httpError(404, 'Lab test not found');
+    return res.json({ ok: true, mock_mode: true, test: updatedMock });
+  }
+
   const { data: updated, error } = await db
     .from('hospital_lab_tests')
     .update({ status })
@@ -221,6 +293,24 @@ export const updateLabTestStatus = ah(async (req, res) => {
 export const submitLabResults = ah(async (req, res) => {
   const { id } = req.params;
   const { results, result_status, has_abnormal, critical_result, notes, amendment_reason } = req.body;
+
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-lab-')) {
+    const updatedMock = await getQrCheckinRequestRepository().submitLabResults({
+      hospitalId: req.tenant.id,
+      testId: id,
+      patch: {
+        results: results || {},
+        result_status: ['normal', 'abnormal', 'critical'].includes(result_status) ? result_status : 'normal',
+        has_abnormal: !!has_abnormal,
+        critical_result: !!critical_result,
+        notes: notes !== undefined ? notes : null,
+        completed_by: req.staff.id,
+        completed_at: new Date().toISOString()
+      }
+    });
+    if (!updatedMock) throw httpError(404, 'Lab test not found');
+    return res.json({ ok: true, mock_mode: true, test: updatedMock });
+  }
 
   const { data: existing, error: findErr } = await db
     .from('hospital_lab_tests')

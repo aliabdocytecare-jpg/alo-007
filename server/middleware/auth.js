@@ -87,6 +87,9 @@ export async function loadCase(req, res, next) {
 export async function requireCaseAccess(req, res, next) {
   try {
     const s = req.session, c = req.case;
+    if (s?.hospital_id) {
+      return res.status(403).json({ error: 'Forbidden: hospital tenant accounts cannot access platform remote cases', code: 'HOSPITAL_TENANT_FORBIDDEN' });
+    }
     let ok = false;
     if (s.role === 'patient') ok = c.patient_id === s.sub;
     else if (['nurse', 'coordinator', 'admin'].includes(s.role)) ok = true;

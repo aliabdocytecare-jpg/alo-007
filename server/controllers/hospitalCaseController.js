@@ -2,7 +2,7 @@
 import crypto from 'crypto';
 import multer from 'multer';
 import { db } from '../config/db.js';
-import { ah, httpError, audit } from '../lib/helpers.js';
+import { ah, httpError, audit, getHospitalLocalNow, isSlotExpiredInTimezone } from '../lib/helpers.js';
 import { sanitizeHospitalCaseForRole, assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 import { buildHospitalClinicVisitPdf } from '../services/pdfReportService.js';
 import { notify } from '../services/notificationService.js';
@@ -134,13 +134,14 @@ export const listHospitalCases = ah(async (req, res) => {
     .order('created_at', { ascending: false });
 
   if (status) query = query.eq('status', status);
-  if (doctor_id) query = query.eq('assigned_doctor_id', doctor_id);
   if (date) query = query.eq('appointment_date', date);
   if (arrival_status) query = query.eq('arrival_status', arrival_status);
 
-  // If doctor, default filter to own cases unless hospital_admin
-  if (req.staff.role === 'doctor' && !doctor_id) {
+  // Hospital doctors can strictly view only their own assigned cases (ignore ?doctor_id override)
+  if (req.staff.role === 'doctor') {
     query = query.eq('assigned_doctor_id', req.staff.id);
+  } else if (doctor_id) {
+    query = query.eq('assigned_doctor_id', doctor_id);
   }
 
   const { data: cases, error } = await query.limit(100);
@@ -169,13 +170,17 @@ export const listHospitalCases = ah(async (req, res) => {
     return sanitizeHospitalCaseForRole(raw, req.staff.role);
   });
 
-  if (isLocalMockQrReceptionEnabled() && req.staff.role !== 'doctor') {
+  if (isLocalMockQrReceptionEnabled()) {
     const mockCases = await getQrCheckinRequestRepository().listAllForHospital(req.tenant.id);
     const filteredMock = mockCases.filter((mc) => {
       if (status && mc.status !== status) return false;
       if (arrival_status && mc.arrival_status !== arrival_status) return false;
       if (date && mc.appointment_date !== date) return false;
-      if (doctor_id && mc.assigned_doctor_id !== doctor_id) return false;
+      if (req.staff.role === 'doctor') {
+        if (!mc.assigned_doctor_id || String(mc.assigned_doctor_id) !== String(req.staff.id)) return false;
+      } else if (doctor_id && mc.assigned_doctor_id !== doctor_id) {
+        return false;
+      }
       return true;
     }).map(mc => sanitizeHospitalCaseForRole(mc, req.staff.role));
     sanitized = [...filteredMock, ...sanitized];
@@ -465,12 +470,23 @@ export const uploadHospitalDocument = ah(async (req, res) => {
 export const downloadClinicVisitPdf = ah(async (req, res) => {
   const c = req.hospitalCase;
 
-  const [patRes, docRes, labRes, medRes] = await Promise.all([
-    db.from('hospital_patients').select('*').eq('id', c.hospital_patient_id).maybeSingle(),
-    c.assigned_doctor_id ? db.from('staff_users').select('*').eq('id', c.assigned_doctor_id).maybeSingle() : { data: null },
-    db.from('hospital_lab_tests').select('*').eq('hospital_case_id', c.id).order('created_at'),
-    db.from('hospital_medications').select('*').eq('hospital_case_id', c.id).order('created_at')
-  ]);
+  let patientData = c.patient || {};
+  let doctorData = c.doctor || {};
+  let labTests = c.lab_tests || [];
+  let medications = c.medications || [];
+
+  if (!c.is_qr_mock) {
+    const [patRes, docRes, labRes, medRes] = await Promise.all([
+      db.from('hospital_patients').select('*').eq('id', c.hospital_patient_id).maybeSingle(),
+      c.assigned_doctor_id ? db.from('staff_users').select('*').eq('id', c.assigned_doctor_id).maybeSingle() : { data: null },
+      db.from('hospital_lab_tests').select('*').eq('hospital_case_id', c.id).order('created_at'),
+      db.from('hospital_medications').select('*').eq('hospital_case_id', c.id).order('created_at')
+    ]);
+    patientData = patRes.data || {};
+    doctorData = docRes.data || {};
+    labTests = labRes.data || [];
+    medications = medRes.data || [];
+  }
 
   const isMobile = ['ios', 'android'].includes(req.clientInfo?.platform || req.headers['x-client-platform']);
   const inline = req.query.inline === 'true' || isMobile;
@@ -483,10 +499,10 @@ export const downloadClinicVisitPdf = ah(async (req, res) => {
   buildHospitalClinicVisitPdf({
     hospitalCaseData: c,
     hospitalData: req.tenant,
-    patientData: patRes.data || {},
-    doctorData: docRes.data || {},
-    labTests: labRes.data || [],
-    medications: medRes.data || [],
+    patientData,
+    doctorData,
+    labTests,
+    medications,
     streamRes: res
   });
 });
@@ -498,15 +514,6 @@ export const downloadClinicVisitPdf = ah(async (req, res) => {
 export const assignHospitalCaseDoctor = ah(async (req, res) => {
   const { id } = req.params;
   const { doctor_id } = req.body;
-
-  const { data: c, error: findErr } = await db
-    .from('hospital_cases')
-    .select('id, hospital_id, status, arrival_status, assigned_doctor_id')
-    .eq('id', id)
-    .eq('hospital_id', req.tenant.id)
-    .maybeSingle();
-
-  if (findErr || !c) throw httpError(404, 'Case not found');
 
   let assignedDoctor = null;
   if (doctor_id) {
@@ -521,6 +528,25 @@ export const assignHospitalCaseDoctor = ah(async (req, res) => {
     if (docErr || !doc) throw httpError(400, 'Selected doctor is invalid or inactive for this hospital.');
     assignedDoctor = doc;
   }
+
+  if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-req-')) {
+    const updatedMock = await getQrCheckinRequestRepository().assignDoctor({
+      hospitalId: req.tenant.id,
+      caseId: id,
+      doctor: assignedDoctor
+    });
+    if (!updatedMock) throw httpError(404, 'Case not found');
+    return res.json({ ok: true, mock_mode: true, case: updatedMock, doctor: assignedDoctor });
+  }
+
+  const { data: c, error: findErr } = await db
+    .from('hospital_cases')
+    .select('id, hospital_id, status, arrival_status, assigned_doctor_id')
+    .eq('id', id)
+    .eq('hospital_id', req.tenant.id)
+    .maybeSingle();
+
+  if (findErr || !c) throw httpError(404, 'Case not found');
 
   const { data: updated, error: updErr } = await db
     .from('hospital_cases')
@@ -585,18 +611,7 @@ export const createPatientWalkinBooking = ah(async (req, res) => {
   if (hospErr) throw httpError(500, hospErr.message);
   if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
 
-  const hospTodayStr = (() => {
-    try {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: hosp.timezone || 'Asia/Riyadh',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).format(new Date());
-    } catch {
-      return new Date().toISOString().split('T')[0];
-    }
-  })();
+  const { date: hospTodayStr } = getHospitalLocalNow(hosp.timezone);
 
   const { data: patient, error: patErr } = await db
     .from('patients')
@@ -646,6 +661,10 @@ export const createPatientWalkinBooking = ah(async (req, res) => {
     }
 
     bookedSlot = claimedSlots[0];
+    if (isSlotExpiredInTimezone(bookedSlot.date, bookedSlot.time, hosp.timezone)) {
+      await db.from('hospital_slots').update({ status: 'free', booked_at: null }).eq('id', bookedSlot.id);
+      throw httpError(409, 'This appointment slot has already passed. Please pick an upcoming slot.', 'SLOT_EXPIRED');
+    }
     apptDate = bookedSlot.date;
     apptTime = bookedSlot.time;
 
