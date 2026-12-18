@@ -79,26 +79,28 @@ export default function IntlReview() {
 
   if (done) {
     return (
-      <div className="wrap" style={{ maxWidth: 800 }}>
+      <div className="wrap" style={{ maxWidth: 820 }}>
         {header}
-        <section className="box" style={{ textAlign: 'center', padding: 32 }}>
-          <h2>{t('thankYou')}</h2>
-          <p className="muted">{t('secondOpinionSubmittedDesc')}</p>
+        <section className="alo-confirm-card" style={{ textAlign: 'center', padding: 32 }}>
+          <h2 style={{ margin: '0 0 8px', border: 'none' }}>✓ {t('thankYou')}</h2>
+          <p className="muted" style={{ margin: 0 }}>{t('secondOpinionSubmittedDesc')}</p>
         </section>
       </div>
     );
   }
 
   return (
-    <div className="wrap" style={{ maxWidth: 800 }}>
+    <div className="wrap" style={{ maxWidth: 820 }}>
       {header}
-      <h1><span dir="ltr">{data.case_number}</span> · {t('secondOpinionConsultation')}</h1>
-      <p className="muted">
-        {t('hospitalCol')}: <strong>{data.hospital_name}</strong> ({translateDynamic(data.hospital_city, lang)}) · {t('specialty')}: <strong>{translateDynamic(data.specialty, lang)}</strong> · {t('slaDueCol')}: {fmtDate(data.due_at || data.expires_at)}
+      <div className="alo-page-head" style={{ marginBottom: 8 }}>
+        <h1 style={{ margin: 0 }}><span dir="ltr">{data.case_number}</span> · {t('secondOpinionConsultation')}</h1>
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {t('hospitalCol')}: <strong>{data.hospital_name}</strong> ({translateDynamic(data.hospital_city, lang)}) · {t('specialty')}: <strong>{translateDynamic(data.specialty, lang)}</strong> · {t('slaDueCol')}: <span dir="ltr">{fmtDate(data.due_at || data.expires_at)}</span>
       </p>
 
       {/* Privacy-Minimization Banner */}
-      <div className="badge" style={{ display: 'inline-block', margin: '8px 0 16px' }}>
+      <div className="alo-info-banner is-info" style={{ margin: '8px 0 16px' }}>
         {t('patientProfileAnonymized', {
           age: data.patient_age ? `${data.patient_age} ${t('yrsLabel')}` : t('adultLabel'),
           gender: data.patient_gender === 'MALE' ? t('male') : data.patient_gender === 'FEMALE' ? t('female') : '—'
@@ -114,8 +116,8 @@ export default function IntlReview() {
         <h2>{t('attachedDocsScans')} [{data.documents?.length || 0}]</h2>
         {!data.documents?.length && <p className="muted">{t('noItems')}</p>}
         {data.documents?.map(d => (
-          <div key={d.id} style={{ marginBottom: 16, borderBottom: '1px solid #ccc', paddingBottom: 12 }}>
-            <p><strong>{d.file_name}</strong> <span className="muted">({translateDocCategory(d.category, lang)})</span></p>
+          <div key={d.id} style={{ marginBottom: 14, border: '1px solid #D9E3EF', borderRadius: 10, padding: 12, background: '#F4F8FC' }}>
+            <p style={{ marginTop: 0 }}><strong>{d.file_name}</strong> <span className="muted">({translateDocCategory(d.category, lang)})</span></p>
             <DocPreview url={`/api/v1/review/intl/${token}/documents/${d.id}`} doc={d} />
           </div>
         ))}
@@ -127,7 +129,7 @@ export default function IntlReview() {
 
         <div style={{ margin: '16px 0' }}>
           <label><strong>1. {t('decisionChips')}</strong></label>
-          <div className="row" style={{ marginTop: 6, gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginTop: 8 }}>
             <div>
               <span className="muted" style={{ display: 'block', fontSize: 12 }}>{t('clinicalAgreementLabel')}</span>
               <select value={chips.agreement} onChange={e => setChips({ ...chips, agreement: e.target.value })}>

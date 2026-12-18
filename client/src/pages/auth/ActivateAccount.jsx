@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api, errMsg } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useI18n, translateRole, translateDynamic } from '../../lib/i18n';
+import { useI18n, translateRole, translateDynamic, dirArrow } from '../../lib/i18n';
 import { Msg, Field, PasswordInput } from '../../components/ui';
 
 export default function ActivateAccount() {
@@ -89,9 +89,16 @@ export default function ActivateAccount() {
     <div className="alo-login-shell">
       <div className="alo-login-banner" />
       <div className="alo-login-container">
-        <header className="alo-login-header">
-          <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" className="alo-login-logo" />
-          <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+        <header className="alo-login-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <Link to="/" style={{ display: 'inline-block' }}>
+            <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" className="alo-login-logo" />
+          </Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Link to="/" className="alo-login-lang-btn" style={{ textDecoration: 'none' }}>
+              {dirArrow('back', lang)} {t('home')}
+            </Link>
+            <button type="button" className="alo-login-lang-btn" onClick={toggle}>{t('language')}</button>
+          </div>
         </header>
 
         <div className="alo-login-card">
@@ -100,28 +107,31 @@ export default function ActivateAccount() {
         <Msg err={err} ok={okMsg} />
 
         {loading ? (
-          <p style={{ color: '#64748b' }}>{t('validatingToken')}</p>
+          <p className="muted">{t('validatingToken')}</p>
         ) : !tokenValid ? (
           <div style={{ marginTop: '1rem' }}>
-            <p style={{ color: '#dc2626', marginBottom: '1.5rem' }}>
+            <div className="alo-info-banner is-danger" style={{ marginBottom: '1.25rem' }}>
               {t('invalidActivationLink')}
-            </p>
-            <Link to="/staff-login" className="btn" style={{ display: 'inline-block', textDecoration: 'none', padding: '8px 16px', background: '#0284c7', color: '#fff', borderRadius: '4px' }}>
-              {t('backToSignIn')}
+            </div>
+            <Link
+              to="/staff-login"
+              style={{ display: 'inline-block', textDecoration: 'none', padding: '9px 18px', background: '#037B7E', color: '#fff', borderRadius: 8, fontWeight: 600 }}
+            >
+              {dirArrow('back', lang)} {t('backToSignIn')}
             </Link>
           </div>
         ) : (
           <div>
             {staffInfo && (
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.85rem', marginBottom: '1.25rem' }}>
-                <div style={{ fontWeight: 600, fontSize: '1rem', color: '#0f172a' }}>{staffInfo.full_name}</div>
-                <div style={{ color: '#64748b', fontSize: '0.9rem', marginTop: '2px' }} dir="ltr">{staffInfo.email}</div>
-                <div style={{ marginTop: '6px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px' }}>
+              <div className="alo-info-banner is-neutral" style={{ marginBottom: '1.25rem' }}>
+                <div style={{ fontWeight: 700, fontSize: '1rem', color: '#062B62' }}>{staffInfo.full_name}</div>
+                <div style={{ color: '#475569', fontSize: '0.9rem', marginTop: '2px' }} dir="ltr">{staffInfo.email}</div>
+                <div style={{ marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span className="alo-status-pill is-info">
                     {translateRole(staffInfo.role, lang)}
                   </span>
                   {staffInfo.specialty && (
-                    <span style={{ fontSize: '0.8rem', background: '#f1f5f9', color: '#475569', padding: '2px 8px', borderRadius: '4px' }}>
+                    <span className="alo-status-pill is-neutral">
                       {translateDynamic(staffInfo.specialty, lang)}
                     </span>
                   )}
@@ -157,8 +167,8 @@ export default function ActivateAccount() {
               </Field>
 
               {/* Real-time complexity check */}
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '0.75rem 1rem', margin: '1rem 0', fontSize: '0.82rem' }}>
-                <div style={{ fontWeight: 600, marginBottom: '6px', color: '#334155' }}>{t('passwordReqTitle')}</div>
+              <div className="alo-info-banner is-neutral" style={{ margin: '1rem 0', fontSize: '0.82rem' }}>
+                <div style={{ fontWeight: 700, marginBottom: '6px', color: '#062B62' }}>{t('passwordReqTitle')}</div>
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <li style={{ color: hasMinLength ? '#059669' : '#94a3b8' }}>
                     {hasMinLength ? '✓' : '○'} {t('reqMin10')}

@@ -295,11 +295,11 @@ export default function Login({ forcedPortal = null }) {
     <div className="alo-login-shell">
       <div className="alo-login-banner" />
       <div className="alo-login-container">
-        <header className="alo-login-header">
+        <header className="alo-login-header" style={{ flexWrap: 'wrap', gap: 10 }}>
           <Link to="/" style={{ display: 'inline-block' }}>
             <img src={BRAND_LOGO_SRC} alt="ALO DOCTOR" className="alo-login-logo" />
           </Link>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Link to="/" className="alo-login-lang-btn" style={{ textDecoration: 'none' }}>
               {dirArrow('back', lang)} {t('home')}
             </Link>
@@ -335,10 +335,9 @@ export default function Login({ forcedPortal = null }) {
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => { setHospResetFlow(false); sendHospOtp(); }}
                   disabled={busy || !hospPhone.trim()}
-                  style={{ fontSize: '0.85rem' }}
                 >
                   {t('signInWithOtp')}
                 </button>
@@ -356,8 +355,7 @@ export default function Login({ forcedPortal = null }) {
                 </div>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '4px 8px', fontSize: '0.8rem' }}
+                  className="btn btn-sm"
                   onClick={() => { setHospMode('phone'); setHospPassword(''); setErr(''); }}
                 >
                   {t('changePhone')}
@@ -379,10 +377,9 @@ export default function Login({ forcedPortal = null }) {
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => { setHospResetFlow(true); sendHospOtp(); }}
                   disabled={busy}
-                  style={{ fontSize: '0.85rem' }}
                 >
                   {t('forgotViaOtp')}
                 </button>
@@ -397,8 +394,7 @@ export default function Login({ forcedPortal = null }) {
                 <strong>{t('verifyWhatsappOtp')}</strong>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '4px 8px', fontSize: '0.8rem' }}
+                  className="btn btn-sm"
                   onClick={() => { setHospMode('phone'); setHospOtpSent(false); setHospOtp(''); setErr(''); }}
                 >
                   {t('changePhone')}
@@ -431,11 +427,11 @@ export default function Login({ forcedPortal = null }) {
           {/* State 4: Set / Reset Password */}
           {hospMode === 'set_password' && (
             <form onSubmit={saveHospPasswordAndProceed}>
-              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, padding: 14, marginBottom: 14 }}>
-                <h3 style={{ margin: '0 0 4px', color: '#166534' }}>
+              <div className="alo-info-banner is-success" style={{ marginBottom: 14 }}>
+                <strong style={{ display: 'block', marginBottom: 4 }}>
                   {hospResetFlow ? t('resetPasswordHeading') : t('setPasswordHeading')}
-                </h3>
-                <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
+                </strong>
+                <p style={{ margin: 0, fontSize: '0.88rem' }}>
                   {hospResetFlow ? t('resetPasswordDesc') : t('setPasswordDesc')}
                 </p>
               </div>
@@ -491,10 +487,9 @@ export default function Login({ forcedPortal = null }) {
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => { setIsResetFlow(false); triggerSendOtp(); }}
                   disabled={busy || !phone.trim()}
-                  style={{ fontSize: '0.85rem' }}
                 >
                   {t('signInWithOtp')}
                 </button>
@@ -512,8 +507,7 @@ export default function Login({ forcedPortal = null }) {
                 </div>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '4px 8px', fontSize: '0.8rem' }}
+                  className="btn btn-sm"
                   onClick={() => { setPatientMode('phone'); setPatientPassword(''); setErr(''); }}
                 >
                   {t('changePhone')}
@@ -535,10 +529,9 @@ export default function Login({ forcedPortal = null }) {
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => { setIsResetFlow(true); triggerSendOtp(); }}
                   disabled={busy}
-                  style={{ fontSize: '0.85rem' }}
                 >
                   {t('forgotViaOtp')}
                 </button>
@@ -553,8 +546,7 @@ export default function Login({ forcedPortal = null }) {
                 <h2>{exists ? t('returningPatientHeading') : t('newPatientHeading')}</h2>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ padding: '4px 8px', fontSize: '0.8rem' }}
+                  className="btn btn-sm"
                   onClick={() => { setPatientMode('phone'); setOtpSent(false); setOtp(''); setErr(''); }}
                 >
                   {t('changePhone')}
@@ -580,7 +572,7 @@ export default function Login({ forcedPortal = null }) {
                 <>
                   <Field label={`${t('fullName')} *`}><input value={reg.full_name} onChange={e => setReg({ ...reg, full_name: e.target.value })} /></Field>
                   <div className="grid2">
-                    <Field label={t('dob')}><input type="date" value={reg.dob} onChange={e => setReg({ ...reg, dob: e.target.value })} /></Field>
+                    <Field label={t('dob')}><input type="date" dir="ltr" value={reg.dob} onChange={e => setReg({ ...reg, dob: e.target.value })} /></Field>
                     <Field label={t('gender')}>
                       <select value={reg.gender} onChange={e => setReg({ ...reg, gender: e.target.value })}>
                         <option value="">—</option><option value="FEMALE">{t('female')}</option><option value="MALE">{t('male')}</option>
@@ -608,11 +600,11 @@ export default function Login({ forcedPortal = null }) {
           {/* State 4: Set / Reset Password Prompt (First time or Forgot Password) */}
           {patientMode === 'set_password' && (
             <form onSubmit={savePasswordAndProceed}>
-              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, padding: 14, marginBottom: 14 }}>
-                <h3 style={{ margin: '0 0 4px', color: '#166534' }}>
+              <div className="alo-info-banner is-success" style={{ marginBottom: 14 }}>
+                <strong style={{ display: 'block', marginBottom: 4 }}>
                   {isResetFlow ? t('resetPasswordHeading') : t('setPasswordHeading')}
-                </h3>
-                <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
+                </strong>
+                <p style={{ margin: 0, fontSize: '0.88rem' }}>
                   {isResetFlow ? t('resetPasswordDesc') : t('setPasswordDesc')}
                 </p>
               </div>
@@ -668,7 +660,6 @@ export default function Login({ forcedPortal = null }) {
               type="button"
               className="alo-link-btn"
               onClick={() => { setForgotMode(true); setErr(''); setForgotSuccess(''); setForgotEmail(staff.email || ''); }}
-              style={{ background: 'none', border: 'none', color: '#037B7E', padding: '4px 0', fontSize: '0.88rem', textDecoration: 'underline', cursor: 'pointer' }}
             >
               {t('forgotPassword')}
             </button>
@@ -686,7 +677,7 @@ export default function Login({ forcedPortal = null }) {
           </p>
           {forgotSuccess ? (
             <div>
-              <div style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: 6, padding: '0.85rem', marginBottom: '1.25rem', fontSize: '0.92rem' }}>
+              <div className="alo-info-banner is-success" style={{ marginBottom: '1.25rem' }}>
                 ✓ {forgotSuccess}
               </div>
               <button type="button" onClick={() => { setForgotMode(false); setForgotSuccess(''); setErr(''); }}>

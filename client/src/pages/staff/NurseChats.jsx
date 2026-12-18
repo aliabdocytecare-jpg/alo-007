@@ -194,9 +194,9 @@ export default function NurseChats() {
 
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+      <div className="alo-page-head">
         <div>
-          <h1 style={{ margin: 0, border: 'none', padding: 0, fontSize: '1.4rem' }}>{t('talkToNurse')}</h1>
+          <h1 style={{ margin: 0, border: 'none', padding: 0 }}>{t('talkToNurse')}</h1>
           <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.86rem' }}>
             {isAr
               ? 'محادثات مباشرة واتصالات سريعة مع المرضى — منفصلة عن الحالات السريرية.'
@@ -299,14 +299,7 @@ export default function NurseChats() {
                       <span style={{ fontSize: '0.74rem', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 999 }}>
                         {activeChat.chat_number}
                       </span>
-                      <span style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 600,
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        background: activeChat.status === 'closed' ? '#f1f5f9' : '#eff6ff',
-                        color: activeChat.status === 'closed' ? '#64748b' : '#1d4ed8'
-                      }}>
+                      <span className={`alo-status-pill ${activeChat.status === 'closed' ? 'is-neutral' : 'is-info'}`}>
                         {activeChat.status === 'closed' ? (isAr ? 'مغلقة' : 'Closed') : (isAr ? '● مباشر' : '● Live')}
                       </span>
                       {statusNote && (
@@ -316,7 +309,15 @@ export default function NurseChats() {
                     <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 2 }}>
                       <span dir="ltr">{activeChat.patient_phone}</span>
                       {activeChat.call_status && activeChat.call_status !== 'none' && (
-                        <span> · Call: {activeChat.call_status}</span>
+                        <span>
+                          {' · '}
+                          {isAr ? 'المكالمة:' : 'Call:'}{' '}
+                          {activeChat.call_status === 'calling'
+                            ? (isAr ? 'جارٍ الاتصال' : 'Calling')
+                            : activeChat.call_status === 'called'
+                              ? (isAr ? 'تم الاتصال' : 'Called')
+                              : activeChat.call_status}
+                        </span>
                       )}
                     </div>
                   </div>

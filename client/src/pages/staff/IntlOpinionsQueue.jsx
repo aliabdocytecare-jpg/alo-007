@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { api, errMsg, fmtDate } from '../../lib/api';
 import { useI18n, translateStatus, translateDynamic } from '../../lib/i18n';
-import { Msg, Field, Spinner } from '../../components/ui';
+import { Msg, Field, Spinner, StatusBadge } from '../../components/ui';
 
 export default function IntlOpinionsQueue() {
   const { t, lang } = useI18n();
@@ -74,114 +74,116 @@ export default function IntlOpinionsQueue() {
   };
 
   return (
-    <div className="wrap">
-      <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
+    <div>
+      <div className="alo-page-head">
         <div>
           <h1 style={{ margin: 0, border: 'none', padding: 0 }}>{t('intlQueue')}</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>{t('intlQueueDesc')}</p>
         </div>
-        <button onClick={reload}>{t('refresh')}</button>
+        <button type="button" className="btn" onClick={reload}>{t('refresh')}</button>
       </div>
 
       <Msg err={err} ok={ok} />
 
-      <section className="box" style={{ marginTop: 16 }}>
+      <section className="box" style={{ marginTop: 12 }}>
         <h2>{t('activeOpinionRequests')} ({opinions.length})</h2>
         {!opinions.length && <p className="muted">{t('noItems')}</p>}
-        <div className="alo-table-wrap">
-          <table>
-            <thead>
-              <tr><th>{t('hospitalCol')}</th><th>{t('specialty')}</th><th>{t('clinicalQuestionCol')}</th><th>{t('slaDueCol')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
-            </thead>
-            <tbody>
-              {opinions.map(o => (
-                <tr key={o.id}>
-                  <td><strong>{o.hospitals?.name}</strong> ({translateDynamic(o.hospitals?.city, lang)})</td>
-                  <td>{translateDynamic(o.specialty, lang)}</td>
-                  <td style={{ maxWidth: 300 }}>
-                    <div style={{ maxHeight: 60, overflowY: 'hidden', textOverflow: 'ellipsis' }}>
-                      {o.clinical_question}
-                    </div>
-                    <span className="muted" style={{ fontSize: 11 }}>{t('doctor')}: {o.staff_users?.full_name}</span>
-                  </td>
-                  <td><span className="badge">{fmtDate(o.due_at)}</span></td>
-                  <td><span className="badge">{translateStatus(o.status, lang)}</span></td>
-                  <td>
-                    {o.status === 'requested' ? (
-                      <button onClick={() => { setSelectedReq(o); onSpecialistSelect(''); }}>
-                        {t('dispatchSpecialist')}
-                      </button>
-                    ) : (
-                      <span className="muted">
-                        {o.status === 'submitted' ? `✓ ${translateStatus('completed', lang)}` : t('pendingReviewLabel')}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {opinions.length > 0 && (
+          <div className="alo-table-wrap">
+            <table className="alo-table">
+              <thead>
+                <tr><th>{t('hospitalCol')}</th><th>{t('specialty')}</th><th>{t('clinicalQuestionCol')}</th><th>{t('slaDueCol')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
+              </thead>
+              <tbody>
+                {opinions.map(o => (
+                  <tr key={o.id}>
+                    <td><strong>{o.hospitals?.name}</strong> ({translateDynamic(o.hospitals?.city, lang)})</td>
+                    <td>{translateDynamic(o.specialty, lang)}</td>
+                    <td style={{ maxWidth: 300 }}>
+                      <div style={{ maxHeight: 60, overflowY: 'hidden', textOverflow: 'ellipsis' }}>
+                        {o.clinical_question}
+                      </div>
+                      <span className="muted" style={{ fontSize: 11 }}>{t('doctor')}: {o.staff_users?.full_name}</span>
+                    </td>
+                    <td><span className="alo-code-chip" dir="ltr">{fmtDate(o.due_at)}</span></td>
+                    <td><StatusBadge status={o.status} /></td>
+                    <td>
+                      {o.status === 'requested' ? (
+                        <button type="button" className="btn-sm" onClick={() => { setSelectedReq(o); onSpecialistSelect(''); }}>
+                          {t('dispatchSpecialist')}
+                        </button>
+                      ) : (
+                        <span className="muted">
+                          {o.status === 'submitted' ? `✓ ${translateStatus('completed', lang)}` : t('pendingReviewLabel')}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Dispatch Modal */}
       {selectedReq && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div className="box" style={{ background: '#fff', maxWidth: 600, width: '90%' }}>
-            <h2>{t('dispatchSpecialist')}</h2>
-            <p className="muted">
-              {t('hospitalCol')}: <strong>{selectedReq.hospitals?.name}</strong> · {t('specialty')}: <strong>{translateDynamic(selectedReq.specialty, lang)}</strong>
-            </p>
+        <div className="alo-case-modal-backdrop" role="dialog" aria-modal="true" onClick={() => !busy && setSelectedReq(null)}>
+          <div className="alo-case-modal" style={{ maxWidth: 600 }} onClick={e => e.stopPropagation()}>
+            <header className="alo-case-modal-header">
+              <h2 className="alo-case-modal-title" style={{ margin: 0 }}>{t('dispatchSpecialist')}</h2>
+              <button type="button" className="btn alo-case-modal-close" disabled={busy} onClick={() => setSelectedReq(null)} aria-label={t('close')}>✕</button>
+            </header>
+            <div className="alo-case-modal-body">
+              <p className="muted" style={{ marginTop: 0 }}>
+                {t('hospitalCol')}: <strong>{selectedReq.hospitals?.name}</strong> · {t('specialty')}: <strong>{translateDynamic(selectedReq.specialty, lang)}</strong>
+              </p>
 
-            <form onSubmit={dispatchToSpecialist}>
-              <Field label={t('selectFromDirectory')}>
-                <select value={dispForm.specialist_id} onChange={e => onSpecialistSelect(e.target.value)}>
-                  <option value="">{t('customSpecialistOption')}</option>
-                  {specialists.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.full_name} ({translateDynamic(s.specialty, lang)} - {s.institution || s.country})
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <form onSubmit={dispatchToSpecialist}>
+                <Field label={t('selectFromDirectory')}>
+                  <select value={dispForm.specialist_id} onChange={e => onSpecialistSelect(e.target.value)}>
+                    <option value="">{t('customSpecialistOption')}</option>
+                    {specialists.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.full_name} ({translateDynamic(s.specialty, lang)} - {s.institution || s.country})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
 
-              <Field label={t('specialistFullName')}>
-                <input
-                  required
-                  value={dispForm.specialist_name}
-                  onChange={e => setDispForm({ ...dispForm, specialist_name: e.target.value })}
-                  placeholder={lang === 'ar' ? 'مثال: د. ديفيد نونيز' : 'e.g. Dr. David Nunez'}
-                />
-              </Field>
+                <Field label={t('specialistFullName')}>
+                  <input
+                    required
+                    value={dispForm.specialist_name}
+                    onChange={e => setDispForm({ ...dispForm, specialist_name: e.target.value })}
+                    placeholder={lang === 'ar' ? 'مثال: د. ديفيد نونيز' : 'e.g. Dr. David Nunez'}
+                  />
+                </Field>
 
-              <Field label={t('specialistWhatsappPhone')}>
-                <input
-                  required
-                  dir="ltr"
-                  value={dispForm.specialist_phone}
-                  onChange={e => setDispForm({ ...dispForm, specialist_phone: e.target.value })}
-                  placeholder="+12165550199"
-                />
-              </Field>
+                <Field label={t('specialistWhatsappPhone')}>
+                  <input
+                    required
+                    dir="ltr"
+                    value={dispForm.specialist_phone}
+                    onChange={e => setDispForm({ ...dispForm, specialist_phone: e.target.value })}
+                    placeholder="+12165550199"
+                  />
+                </Field>
 
-              <div className="row" style={{ marginTop: 16, alignItems: 'center', gap: 8 }}>
-                <button
-                  type="submit"
-                  disabled={busy || done || !dispForm.specialist_name || !dispForm.specialist_phone}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    ...(done ? { background: '#16a34a', borderColor: '#16a34a', color: '#fff' } : {})
-                  }}
-                >
-                  {busy && <Spinner />}
-                  {done ? t('doneLabel') : busy ? t('loading') : t('generateMagicLinkSendWa')}
-                </button>
-                {busy && <Spinner />}
-                <button type="button" disabled={busy} onClick={() => setSelectedReq(null)}>{t('cancel')}</button>
-              </div>
-            </form>
+                <div className="row" style={{ marginTop: 16, alignItems: 'center', gap: 10 }}>
+                  <button
+                    type="submit"
+                    className={done ? 'btn-success' : ''}
+                    disabled={busy || done || !dispForm.specialist_name || !dispForm.specialist_phone}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    {busy && <Spinner />}
+                    {done ? t('doneLabel') : busy ? t('loading') : t('generateMagicLinkSendWa')}
+                  </button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => setSelectedReq(null)}>{t('cancel')}</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

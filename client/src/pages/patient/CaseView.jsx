@@ -60,9 +60,12 @@ export default function CaseView() {
 
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>{c.case_number}</h1>
-        <button className="no-print" onClick={reload}>{t('refresh')}</button>
+      <div className="alo-page-head">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h1 dir="ltr" style={{ margin: 0 }}>{c.case_number}</h1>
+          <StatusBadge status={c.status} />
+        </div>
+        <button className="btn no-print" onClick={reload}>{t('refresh')}</button>
       </div>
       <p className="muted">
         {t('serviceType')}: {typeLabel}{subLabel ? ` / ${subLabel}` : ''}
@@ -97,8 +100,9 @@ export default function CaseView() {
             </div>
             {!cancelOpen && (
               <button
+                type="button"
+                className="btn-danger"
                 onClick={() => setCancelOpen(true)}
-                style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#b91c1c', fontWeight: 600 }}
               >
                 {lang === 'ar' ? 'إلغاء الموعد' : 'Cancel Case'}
               </button>
@@ -126,7 +130,7 @@ export default function CaseView() {
               </div>
 
               {isWorsening && (
-                <div style={{ background: '#fef2f2', border: '2px solid #ef4444', color: '#991b1b', padding: '12px 14px', borderRadius: '8px', marginBottom: 12 }}>
+                <div className="alo-info-banner is-danger" style={{ borderWidth: 2, marginBottom: 12 }}>
                   <strong>🚨 {lang === 'ar' ? 'تنبيه طوارئ حاد' : 'URGENT SAFETY ALERT'}:</strong>
                   <p style={{ margin: '4px 0 8px', fontSize: '0.88rem' }}>
                     {lang === 'ar'
@@ -139,7 +143,7 @@ export default function CaseView() {
                       background: '#dc2626',
                       color: '#fff',
                       padding: '6px 14px',
-                      borderRadius: '6px',
+                      borderRadius: '8px',
                       fontWeight: 700,
                       textDecoration: 'none',
                       display: 'inline-block',
@@ -163,9 +167,10 @@ export default function CaseView() {
 
               <div className="row" style={{ gap: 8 }}>
                 <button
+                  type="button"
+                  className="btn-danger"
                   onClick={doCancelCase}
                   disabled={cancelBusy}
-                  style={{ background: '#dc2626', borderColor: '#dc2626', color: '#fff', fontWeight: 600 }}
                 >
                   {cancelBusy ? t('loading') : (lang === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Cancellation')}
                 </button>
@@ -194,11 +199,11 @@ export default function CaseView() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
             <h2 style={{ margin: 0 }}>{t('scheduledFor')}</h2>
             {c.consultation.is_tripartite ? (
-              <span className="badge" style={{ background: '#0284c7', color: '#fff', fontSize: '0.85rem', padding: '4px 8px', borderRadius: '4px' }}>
+              <span className="alo-status-pill is-info">
                 🌐 {lang === 'ar' ? 'استشارة مرئية مشتركة مع مختص دولي' : 'Joint Teleconsultation with Global Specialist'}
               </span>
             ) : c.consultation.consultation_type === 'ONLINE' && (
-              <span className="badge" style={{ background: '#0f766e', color: '#fff', fontSize: '0.85rem', padding: '4px 8px', borderRadius: '4px' }}>
+              <span className="alo-type-pill is-online">
                 💻 ONLINE · {lang === 'ar' ? 'استشارة أونلاين صوت / فيديو' : 'Voice / Video Consultation'}
               </span>
             )}
@@ -209,46 +214,46 @@ export default function CaseView() {
             <p>{c.consultation.clinic_name}{c.consultation.clinic_address ? ` — ${c.consultation.clinic_address}` : ''}</p>
           )}
           {['COMPLETED', 'REPORT_SUBMITTED', 'FOLLOW_UP'].includes(c.status) ? (
-            <div style={{ marginTop: 10, padding: 10, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
-              <strong style={{ color: '#0f172a' }}>
+            <div className="alo-info-banner is-neutral" style={{ marginTop: 10 }}>
+              <strong>
                 ✓ {lang === 'ar' ? 'تم إتمام الاستشارة الطبية — تم إغلاق غرفة الاجتماع.' : 'Consultation Completed — Meeting room is now closed.'}
               </strong>
             </div>
           ) : c.status === 'CANCELLED' ? (
-            <div style={{ marginTop: 10, padding: 10, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
-              <strong style={{ color: '#991b1b' }}>
+            <div className="alo-info-banner is-danger" style={{ marginTop: 10 }}>
+              <strong>
                 {lang === 'ar' ? 'تم إلغاء هذه الاستشارة — رابط الاجتماع غير متاح.' : 'Consultation Cancelled — Meeting access is disabled.'}
               </strong>
             </div>
           ) : c.consultation.meet_url ? (
             c.consultation.joinable ? (
-              <div style={{ marginTop: 12, padding: 12, background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div className="alo-info-banner is-success" style={{ marginTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div>
-                  <strong style={{ color: '#166534', display: 'block' }}>
+                  <strong style={{ display: 'block' }}>
                     🎥 {lang === 'ar' ? 'غرفة الاستشارة المرئية والصوتية (Google Meet)' : 'Live Video & Voice Consultation Room (Google Meet)'}
                   </strong>
-                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>
+                  <span style={{ fontSize: '0.85rem', display: 'block', opacity: 0.9 }}>
                     {lang === 'ar'
                       ? 'الجلسة متاحة الآن. اضغط للانضمام (يمكنك إغلاق الكاميرا للمكالمة الصوتية فقط).'
                       : 'Session is joinable now. Click to join (supports video or voice-only by turning camera off in Google Meet).'}
                   </span>
                 </div>
                 <a
-                  className="btn"
+                  className="btn-success"
                   href={c.consultation.meet_url}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '10px 20px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  style={{ fontWeight: 700, padding: '10px 18px', borderRadius: 8, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   🎥 {lang === 'ar' ? 'انضم للاستشارة الآن' : 'Join Consultation (Video / Voice)'} {dirArrow('next', lang)}
                 </a>
               </div>
             ) : (
-              <div style={{ marginTop: 12, padding: 12, background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8 }}>
-                <strong style={{ color: '#1e3a8a', display: 'block' }}>
+              <div className="alo-info-banner is-info" style={{ marginTop: 12 }}>
+                <strong style={{ display: 'block' }}>
                   🕒 {lang === 'ar' ? 'الاستشارة مجدولة — لم يحن وقت الدخول بعد' : 'Consultation Scheduled — Not Yet Joinable'}
                 </strong>
-                <span className="muted" style={{ fontSize: '0.85rem', display: 'block', marginTop: 4 }}>
+                <span style={{ fontSize: '0.85rem', display: 'block', marginTop: 4, opacity: 0.9 }}>
                   {lang === 'ar'
                     ? 'سيتفعل زر الانضمام إلى Google Meet تلقائياً قبل الموعد بـ 5 دقائق (يدعم الصوت فقط أو الفيديو).'
                     : 'Your Google Meet join button will activate automatically 5 minutes before the scheduled time (supports video or voice-only).'}
@@ -274,16 +279,15 @@ export default function CaseView() {
                   <pre className="report" dir="ltr" style={{ marginTop: 6, background: '#f8fafc' }}>{c.final_report_en || c.report}</pre>
                 </details>
               )}
-              <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                <button className="no-print" onClick={() => window.print()}>{t('print')}</button>
+              <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
                 <a
-                  className="btn no-print"
+                  className="alo-landing-btn-teal no-print"
                   href={`/api/v1/cases/${c.id}/report/pdf`}
                   download={`Medical_Report_${c.case_number}.pdf`}
-                  style={{ textDecoration: 'none', display: 'inline-block' }}
                 >
                   {t('downloadPdfReport')}
                 </a>
+                <button className="btn no-print" onClick={() => window.print()}>{t('print')}</button>
               </div>
             </>
           ) : <p className="muted">{t('reportPending')}</p>}
@@ -308,7 +312,7 @@ export default function CaseView() {
         <section className="box">
           <h2>{t('prescriptions')}</h2>
           <div className="alo-table-wrap">
-            <table>
+            <table className="alo-table">
               <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th></tr></thead>
               <tbody>
                 {c.prescriptions.map(rx => (

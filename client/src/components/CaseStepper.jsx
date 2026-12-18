@@ -64,38 +64,20 @@ export default function CaseStepper({ workflow, status, compact = false }) {
       </div>
 
       {/* Horizontal Stepper Bar */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        position: 'relative',
-        margin: '0 auto',
-        maxWidth: '100%'
-      }}>
+      <div className="alo-stepper-track">
         {stages.map((st, idx) => {
           const isDone = st.isCompleted;
           const isCurrent = st.isCurrent;
           const isBlocked = st.isBlocked;
           const title = lang === 'ar' ? st.titleAr : st.titleEn;
-          const desc = lang === 'ar' ? st.descAr : st.descEn;
 
           return (
-            <div
-              key={st.step}
-              style={{
-                flex: 1,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                position: 'relative',
-                textAlign: 'center'
-              }}
-            >
+            <div key={st.step} className="alo-stepper-item">
               {/* Connecting Line to next step */}
               {idx < stages.length - 1 && (
                 <div style={{
                   position: 'absolute',
-                  top: '16px',
+                  top: '12.5px',
                   insetInlineStart: '50%',
                   width: '100%',
                   height: '3px',
@@ -117,29 +99,24 @@ export default function CaseStepper({ workflow, status, compact = false }) {
                 fontSize: isDone ? '0.84rem' : '0.78rem',
                 zIndex: 2,
                 position: 'relative',
-                background: isDone ? '#059669' : isBlocked ? '#d97706' : isCurrent ? '#0284c7' : '#ffffff',
+                background: isDone ? '#059669' : isBlocked ? '#d97706' : isCurrent ? '#037B7E' : '#ffffff',
                 color: isDone || isCurrent || isBlocked ? '#ffffff' : '#94a3b8',
                 border: isDone || isCurrent || isBlocked ? 'none' : '2px solid #cbd5e1',
-                boxShadow: isCurrent ? '0 0 0 4px #e0f2fe' : isBlocked ? '0 0 0 4px #fef3c7' : 'none',
+                boxShadow: isCurrent ? '0 0 0 4px #CCFBF1' : isBlocked ? '0 0 0 4px #FEF3C7' : 'none',
                 transition: 'all 0.3s ease'
               }}>
                 {isDone ? '✓' : isBlocked ? '!' : st.step}
               </div>
 
-              {/* Node Title & Description */}
+              {/* Node Title */}
               <div style={{ marginTop: '7px', padding: '0 4px' }}>
                 <div style={{
                   fontSize: compact ? '0.76rem' : '0.82rem',
                   fontWeight: isCurrent ? 600 : 500,
-                  color: isCurrent ? '#0f172a' : isDone ? '#047857' : '#64748b'
+                  color: isCurrent ? '#062B62' : isDone ? '#047857' : '#64748b'
                 }}>
                   {title}
                 </div>
-                {!compact && (
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px', display: 'none' }} className="stepper-desc">
-                    {desc}
-                  </div>
-                )}
               </div>
             </div>
           );

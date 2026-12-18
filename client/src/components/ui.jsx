@@ -60,7 +60,7 @@ export function PasswordInput({
         disabled={disabled}
         autoComplete={autoComplete}
         className={className}
-        style={{ width: '100%', paddingRight: dir === 'ltr' ? '38px' : '8px', paddingLeft: dir === 'rtl' ? '38px' : '8px', boxSizing: 'border-box' }}
+        style={{ width: '100%', paddingInlineEnd: '38px', paddingInlineStart: '12px', boxSizing: 'border-box' }}
       />
       <button
         type="button"
@@ -99,9 +99,24 @@ export function PasswordInput({
   );
 }
 
+const STATUS_TONE_MAP = {
+  COMPLETED: 'is-success', completed: 'is-success', done: 'is-success', dispensed: 'is-success',
+  verified: 'is-success', amended: 'is-success', resulted: 'is-success', active: 'is-success',
+  confirmed: 'is-success', approved: 'is-success', coordinated: 'is-success',
+  IN_PROGRESS: 'is-info', APPOINTMENT_SCHEDULED: 'is-info', SPECIALIST_ASSIGNED: 'is-info',
+  UNDER_MEDICAL_REVIEW: 'is-info', in_clinic: 'is-info', arrived: 'is-info', in_consultation: 'is-info',
+  dispatched: 'is-info', collected: 'is-info', scheduled: 'is-info',
+  ADDITIONAL_INFO_REQUIRED: 'is-warning', FOLLOW_UP: 'is-warning', REPORT_SUBMITTED: 'is-warning',
+  pending_lab: 'is-warning', pending_pharmacy: 'is-warning', pending_nurse_followup: 'is-warning',
+  urgent: 'is-warning', proposed: 'is-warning', partial: 'is-warning', partially_fulfilled: 'is-warning',
+  CANCELLED: 'is-danger', cancelled: 'is-danger', declined: 'is-danger', stat: 'is-danger',
+  critical: 'is-danger', no_show: 'is-danger', abnormal: 'is-alert',
+};
+
 export function StatusBadge({ status }) {
   const { lang } = useI18n();
-  return <span className="badge">{translateStatus(status, lang)}</span>;
+  const tone = STATUS_TONE_MAP[status] || STATUS_TONE_MAP[String(status || '').toLowerCase()] || 'is-neutral';
+  return <span className={`alo-status-pill ${tone}`}>{translateStatus(status, lang)}</span>;
 }
 
 export function Timeline({ events, internal = false }) {
@@ -140,22 +155,24 @@ export function DocumentList({ caseId, documents, canDelete = false, onChanged }
       <Msg err={err} />
       {!documents?.length && <p className="muted">{t('noItems')}</p>}
       {!!documents?.length && (
-        <table>
-          <thead><tr><th>{t('name')}</th><th>{t('category')}</th><th>{t('created')}</th><th>{t('actions')}</th></tr></thead>
-          <tbody>
-            {documents.map(d => (
-              <tr key={d.id}>
-                <td>{d.file_name}</td>
-                <td>{translateDocCategory(d.category, lang)}</td>
-                <td>{fmtDate(d.created_at)}</td>
-                <td className="row">
-                  <a className="btn" href={`/api/v1/cases/${caseId}/documents/${d.id}`} target="_blank" rel="noreferrer">{t('open')}</a>
-                  {canDelete && <button onClick={() => del(d.id)}>×</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="alo-table-wrap">
+          <table className="alo-table">
+            <thead><tr><th>{t('name')}</th><th>{t('category')}</th><th>{t('created')}</th><th>{t('actions')}</th></tr></thead>
+            <tbody>
+              {documents.map(d => (
+                <tr key={d.id}>
+                  <td><strong>{d.file_name}</strong></td>
+                  <td>{translateDocCategory(d.category, lang)}</td>
+                  <td dir="ltr">{fmtDate(d.created_at)}</td>
+                  <td className="row">
+                    <a className="btn btn-sm" href={`/api/v1/cases/${caseId}/documents/${d.id}`} target="_blank" rel="noreferrer">{t('open')}</a>
+                    {canDelete && <button className="btn btn-danger btn-sm" aria-label="Remove document" onClick={() => del(d.id)}>×</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -189,17 +206,18 @@ export function FileUploader({ caseId, onUploaded, multiple = true }) {
   return (
     <div className="no-print">
       <Field label={t('files')}>
-        <input id="uploader-files" type="file" multiple={multiple} accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
-          onChange={e => setFiles(Array.from(e.target.files || []))} />
-        <label className="btn" htmlFor="uploader-files">{t('chooseFiles')}</label>
-        <span className="muted"> {files.length ? files.map(f => f.name).join(', ') : t('noFileChosen')}</span>
+        <div className="alo-upload-drop">
+          <input id="uploader-files" type="file" multiple={multiple} accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
+            onChange={e => setFiles(Array.from(e.target.files || []))} />
+          <label className="btn" htmlFor="uploader-files">{t('chooseFiles')}</label>
+          <span className="muted">{files.length ? files.map(f => f.name).join(', ') : t('noFileChosen')}</span>
+        </div>
       </Field>
       <Field label={t('category')}>
         <select data-testid="doc-category" value={category} onChange={e => setCategory(e.target.value)}>
           {DOC_CATEGORIES.map(c => <option key={c} value={c}>{t(CAT_KEYS[c])}</option>)}
         </select>
       </Field>
-      {files.length > 0 && <p className="muted">{files.map(f => f.name).join(', ')}</p>}
       <div className="row" style={{ marginTop: 8 }}>
         <button onClick={doUpload} disabled={busy || !files.length}>{busy ? t('loading') : t('upload')}</button>
       </div>

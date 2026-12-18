@@ -350,19 +350,23 @@ export default function Home() {
             <button
               type="button"
               className="alo-landing-pill"
+              style={{ opacity: 0.72, cursor: 'default' }}
+              title={isAr ? 'قريباً' : 'Coming Soon'}
               onClick={() => {}}
             >
               🏠 {isAr ? 'في المنزل' : 'At Home'}
             </button>
           </div>
-          <span className="alo-landing-search-icon">🔍</span>
-          <input
-            type="text"
-            className="alo-landing-search"
-            placeholder={isAr ? 'ابحث عن خدمة طبية...' : 'Search doctors, tests, clinics, services...'}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+          <div className="alo-landing-search-input-box">
+            <span className="alo-landing-search-icon">🔍</span>
+            <input
+              type="text"
+              className="alo-landing-search"
+              placeholder={isAr ? 'ابحث عن خدمة طبية...' : 'Search doctors, tests, clinics, services...'}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
         </div>
       </header>
 
@@ -387,10 +391,10 @@ export default function Home() {
         )}
 
         {activeWalkin && (
-          <section className="alo-landing-tracker" style={{ borderInlineStart: '4px solid #0284c7' }}>
+          <section className="alo-landing-tracker" style={{ borderInlineStart: '4px solid #037B7E' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#037B7E', textTransform: 'uppercase' }}>
                   {isAr ? 'متابعة الحجز الحضوري بالمستشفى' : 'Active Walk-in Consultation'}
                 </div>
                 <strong style={{ fontSize: 16 }}>
@@ -416,7 +420,8 @@ export default function Home() {
               key={card.id}
               type="button"
               onClick={() => handleCardClick(card)}
-              className="alo-service-card is-active"
+              className={`alo-service-card ${card.active ? 'is-active' : 'is-disabled'}`}
+              disabled={!card.active}
             >
               <div className="alo-service-card-top">
                 <span
@@ -425,6 +430,9 @@ export default function Home() {
                 >
                   {card.icon}
                 </span>
+                {!card.active && (
+                  <span className="alo-coming-soon-badge">{isAr ? 'قريباً' : 'Soon'}</span>
+                )}
               </div>
               <h2 className="alo-service-title">{isAr ? card.titleAr : card.title}</h2>
               <p className="alo-service-desc">{isAr ? card.descAr : card.desc}</p>
@@ -480,7 +488,7 @@ export default function Home() {
               <button
                 type="button"
                 className="alo-service-card is-active"
-                style={{ textAlign: isAr ? 'right' : 'left', padding: 16 }}
+                style={{ textAlign: 'start', padding: 16 }}
                 onClick={() => navigateWithPatientGate('/book?type=WALK_IN')}
               >
                 <div className="alo-service-card-top">
@@ -498,7 +506,7 @@ export default function Home() {
               <button
                 type="button"
                 className="alo-service-card is-active"
-                style={{ textAlign: isAr ? 'right' : 'left', padding: 16 }}
+                style={{ textAlign: 'start', padding: 16 }}
                 onClick={() => navigateWithPatientGate('/book?type=CONSULTATION')}
               >
                 <div className="alo-service-card-top">
@@ -541,14 +549,7 @@ export default function Home() {
                           : (isAr ? 'بانتظار رد الممرضة أو اتصالها…' : 'Waiting for nurse reply or call…')}
                     </div>
                   </div>
-                  <span style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: '3px 10px',
-                    borderRadius: 999,
-                    background: liveChat.status === 'closed' ? '#e2e8f0' : '#eff6ff',
-                    color: liveChat.status === 'closed' ? '#475569' : '#1d4ed8'
-                  }}>
+                  <span className={`alo-status-pill ${liveChat.status === 'closed' ? 'is-neutral' : 'is-info'}`}>
                     {liveChat.status === 'closed' ? (isAr ? 'مغلقة' : 'Closed') : (isAr ? '● مباشر' : '● Live')}
                   </span>
                 </div>
@@ -604,7 +605,7 @@ export default function Home() {
                     </Link>
                   </span>
                   {liveChat.status !== 'closed' && (
-                    <button type="button" onClick={resetNurseChat} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 12, textDecoration: 'underline', padding: 0 }}>
+                    <button type="button" className="alo-link-btn" onClick={resetNurseChat} style={{ fontSize: 12, padding: 0 }}>
                       {isAr ? 'محادثة جديدة' : 'New Chat'}
                     </button>
                   )}
@@ -648,7 +649,11 @@ export default function Home() {
                   >
                     {chatBusy ? t('loading') : (isAr ? '💬 بدء المحادثة المباشرة' : '💬 Start Live Chat')}
                   </button>
-                  <button type="button" onClick={() => setShowNurseModal(false)}>
+                  <button
+                    type="button"
+                    onClick={() => setShowNurseModal(false)}
+                    style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: 8, padding: '8px 16px', fontWeight: 600, cursor: 'pointer' }}
+                  >
                     {isAr ? 'إلغاء' : 'Cancel'}
                   </button>
                 </div>

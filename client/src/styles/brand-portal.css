@@ -247,11 +247,22 @@ body {
 
 .alo-brand-portal header.top,
 .alo-patient-portal header.top {
+  position: sticky;
+  top: 0;
+  z-index: 960;
   background: var(--alo-white, #FFFFFF);
   border-bottom: 1px solid var(--alo-border, #D9E3EF);
   border-top: 4px solid var(--alo-teal-dark, #037B7E);
   padding: 10px 20px;
   box-shadow: 0 2px 10px rgba(6, 43, 98, 0.04);
+}
+
+.alo-brand-user-name {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.86rem;
 }
 
 .alo-brand-portal header.top .brand,
@@ -341,42 +352,189 @@ body {
   font-weight: 700;
 }
 
+.alo-brand-portal h1,
+.alo-patient-portal h1 {
+  font-size: 1.45rem;
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+  padding-bottom: 8px;
+  margin-top: 4px;
+}
+
+.alo-brand-portal .card,
+.alo-patient-portal .card {
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-text, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-md, 12px);
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(6, 43, 98, 0.04);
+}
+
+.alo-brand-portal .card:hover,
+.alo-patient-portal .card:hover {
+  background: var(--alo-white, #FFFFFF);
+  color: var(--alo-text, #062B62);
+}
+
+.alo-brand-portal details,
+.alo-patient-portal details {
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-md, 12px);
+  background: var(--alo-white, #FFFFFF);
+  margin: 10px 0;
+  overflow: hidden;
+}
+
+.alo-brand-portal details summary,
+.alo-patient-portal details summary {
+  padding: 11px 14px;
+  background: #F8FBFF;
+  color: var(--alo-navy, #062B62);
+}
+
+.alo-brand-portal details[open] summary,
+.alo-patient-portal details[open] summary {
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+}
+
+.alo-brand-portal details .inner,
+.alo-patient-portal details .inner {
+  padding: 14px;
+}
+
+.alo-brand-portal .timeline li,
+.alo-patient-portal .timeline li {
+  border-inline-start: 2px solid var(--alo-teal-dark, #037B7E);
+  padding: 6px 14px;
+  margin: 6px 0;
+}
+
+.alo-brand-portal pre.report,
+.alo-patient-portal pre.report {
+  background: #F8FAFC;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-sm, 8px);
+  padding: 14px;
+  line-height: 1.65;
+  color: #0F172A;
+}
+
 .alo-brand-portal main.wrap {
   max-width: 1260px;
 }
 
-.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)),
-.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)),
+.alo-brand-portal :where(main.wrap, .alo-review-wrap, .wrap) :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn):not(.alo-hamburger-btn):not(.alo-case-modal-close):not(.alo-modal-close):not(.alo-sidebar-item):not(.alo-sidebar-subitem):not(.alo-chat-item):not(.alo-chat-chip)),
+.alo-patient-portal :where(main.wrap, .wrap) :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)),
 .alo-brand-portal .btn-primary {
   background: var(--alo-teal-dark, #037B7E);
-  border-color: var(--alo-teal-dark, #037B7E);
+  border: 1px solid var(--alo-teal-dark, #037B7E);
   color: var(--alo-white, #FFFFFF);
   border-radius: var(--alo-radius-sm, 8px);
+  padding: 8px 14px;
   font-family: inherit;
   font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.alo-brand-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)):hover:not(:disabled),
-.alo-patient-portal main.wrap :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)):hover:not(:disabled) {
+.alo-brand-portal :where(main.wrap, .alo-review-wrap, .wrap) :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn):not(.alo-hamburger-btn):not(.alo-case-modal-close):not(.alo-modal-close):not(.alo-sidebar-item):not(.alo-sidebar-subitem):not(.alo-chat-item):not(.alo-chat-chip)):hover:not(:disabled),
+.alo-patient-portal :where(main.wrap, .wrap) :where(button:not(.btn):not(.alo-link-btn):not(.alo-wizard-step):not(.alo-chip-btn)):hover:not(:disabled),
+.alo-brand-portal .btn-primary:hover:not(:disabled) {
   background: var(--alo-deep-blue, #00457B);
   border-color: var(--alo-deep-blue, #00457B);
+  color: var(--alo-white, #FFFFFF);
 }
 
 .alo-brand-portal button.btn,
 .alo-patient-portal button.btn,
-.alo-brand-portal a.btn {
+.alo-brand-portal a.btn,
+.alo-brand-portal label.btn,
+.alo-patient-portal label.btn {
   background: var(--alo-white, #FFFFFF);
   color: var(--alo-navy, #062B62);
   border: 1px solid var(--alo-border, #D9E3EF);
   border-radius: var(--alo-radius-sm, 8px);
+  padding: 8px 14px;
   font-family: inherit;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .alo-brand-portal button.btn:hover:not(:disabled),
-.alo-brand-portal a.btn:hover {
+.alo-brand-portal a.btn:hover,
+.alo-brand-portal label.btn:hover {
   background: var(--alo-ice, #EAF3FF);
   border-color: var(--alo-teal-dark, #037B7E);
+  color: var(--alo-navy, #062B62);
+}
+
+.alo-brand-portal .btn-sm {
+  padding: 5px 10px !important;
+  font-size: 0.8rem !important;
+  border-radius: 7px !important;
+}
+
+.alo-brand-portal .btn-danger,
+.alo-brand-portal button.btn-danger {
+  background: #FEF2F2 !important;
+  color: #B91C1C !important;
+  border: 1px solid #FECACA !important;
+}
+
+.alo-brand-portal .btn-danger:hover:not(:disabled),
+.alo-brand-portal button.btn-danger:hover:not(:disabled) {
+  background: #FEE2E2 !important;
+  border-color: #FCA5A5 !important;
+  color: #991B1B !important;
+}
+
+.alo-brand-portal .btn-success,
+.alo-brand-portal a.btn.btn-success,
+.alo-brand-portal button.btn-success {
+  background: #16A34A !important;
+  color: #FFFFFF !important;
+  border: 1px solid #16A34A !important;
+}
+
+.alo-brand-portal .btn-success:hover:not(:disabled),
+.alo-brand-portal a.btn.btn-success:hover,
+.alo-brand-portal button.btn-success:hover:not(:disabled) {
+  background: #15803D !important;
+  border-color: #15803D !important;
+  color: #FFFFFF !important;
+}
+
+.alo-brand-portal .btn-warning,
+.alo-brand-portal button.btn.btn-warning {
+  background: #FFFBEB !important;
+  color: #92400E !important;
+  border: 1px solid #FDE68A !important;
+}
+
+.alo-brand-portal .btn-warning:hover:not(:disabled),
+.alo-brand-portal button.btn.btn-warning:hover:not(:disabled) {
+  background: #FEF3C7 !important;
+  border-color: #FCD34D !important;
+  color: #78350F !important;
+}
+
+.alo-link-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  color: var(--alo-teal-dark, #037B7E);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.alo-link-btn:hover {
+  color: var(--alo-deep-blue, #00457B);
 }
 
 .alo-brand-portal .tabs,
@@ -429,6 +587,9 @@ body {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: var(--alo-radius-md, 12px);
+  background: var(--alo-white, #FFFFFF);
 }
 
 .alo-brand-portal table,
@@ -436,23 +597,43 @@ body {
   border-collapse: collapse;
   width: 100%;
   font-size: 0.87rem;
+  margin: 0;
+}
+
+.alo-brand-portal .alo-table-wrap table,
+.alo-brand-portal table.alo-table,
+.alo-case-modal table.alo-case-table {
+  display: table;
+  width: 100%;
+  white-space: normal;
 }
 
 .alo-brand-portal th,
 .alo-patient-portal th {
   background: var(--alo-surface, #F4F8FC);
   color: var(--alo-navy, #062B62);
-  border: 1px solid var(--alo-border, #D9E3EF);
+  border: none;
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
   padding: 10px 12px;
-  font-weight: 600;
+  font-size: 0.79rem;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .alo-brand-portal td,
 .alo-patient-portal td {
-  border: 1px solid var(--alo-border, #D9E3EF);
+  border: none;
+  border-bottom: 1px solid #F1F5F9;
   padding: 10px 12px;
   vertical-align: middle;
+}
+
+.alo-brand-portal tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.alo-brand-portal tbody tr:hover td {
+  background: #F8FBFF;
 }
 
 .alo-brand-portal .badge,
@@ -478,7 +659,17 @@ body {
   font-family: inherit;
   border: 1px solid var(--alo-border, #D9E3EF);
   border-radius: var(--alo-radius-sm, 8px);
+  padding: 8px 11px;
   color: var(--alo-navy, #062B62);
+  background: var(--alo-white, #FFFFFF);
+}
+
+.alo-brand-portal label,
+.alo-patient-portal label {
+  color: var(--alo-navy, #062B62);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 10px 0 4px;
 }
 
 .alo-brand-portal input:focus,
@@ -520,13 +711,18 @@ body {
 }
 
 /* Public / Specialist Header */
+.alo-public-shell {
+  min-height: 100vh;
+}
+
 .alo-public-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  border-bottom: 2px solid var(--alo-border, #D9E3EF);
-  padding-bottom: 10px;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+  padding-bottom: 12px;
   margin-bottom: 16px;
 }
 
@@ -700,10 +896,10 @@ body {
 @media (max-width: 860px) {
   .alo-sidebar {
     position: fixed;
-    top: 60px;
+    top: 58px;
     bottom: 0;
     inset-inline-start: 0;
-    z-index: 1100;
+    z-index: 950;
     box-shadow: 4px 0 24px rgba(6, 43, 98, 0.15);
     overflow-y: auto;
   }
@@ -711,9 +907,9 @@ body {
   .alo-sidebar-backdrop {
     display: block;
     position: fixed;
-    inset: 60px 0 0 0;
+    inset: 58px 0 0 0;
     background: rgba(6, 43, 98, 0.35);
-    z-index: 1090;
+    z-index: 940;
   }
 }
 
@@ -764,14 +960,21 @@ body {
    ========================================================= */
 .alo-wizard-steps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 14px 0 18px;
 }
 
+.alo-wizard-steps.is-3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 640px) {
   .alo-wizard-steps {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .alo-wizard-steps.is-3col {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1579,6 +1782,226 @@ body {
   .alo-cf-records-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============================================================
+   Unified Healthcare UI Patterns (Headers, Banners, Confirm Cards, Queues)
+   ============================================================ */
+.alo-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--alo-border, #D9E3EF);
+}
+.alo-page-head h1,
+.alo-page-head h2 {
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.alo-info-banner {
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  font-size: 0.9rem;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  background: #F8FAFC;
+  color: #1E293B;
+}
+.alo-info-banner.is-info {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1E3A8A;
+}
+.alo-info-banner.is-warning {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+.alo-info-banner.is-danger {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+.alo-info-banner.is-success {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+.alo-confirm-card {
+  background: #FFFFFF;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-top: 4px solid #16A34A;
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 8px 24px rgba(6, 43, 98, 0.06);
+  max-width: 760px;
+  margin: 16px auto;
+}
+.alo-confirm-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #F1F5F9;
+}
+.alo-confirm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.alo-confirm-cell {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.alo-confirm-cell-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748B;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+[dir="rtl"] .alo-confirm-cell-label {
+  text-transform: none;
+}
+.alo-confirm-cell-value {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #0F172A;
+  word-break: break-word;
+}
+.alo-confirm-code {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #E6F4F4;
+  border: 1px solid #99E2E2;
+  color: #037B7E;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.alo-upload-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: #F8FAFC;
+  border: 1px dashed #94A3B8;
+  border-radius: 10px;
+}
+
+.alo-type-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-inline-end: 6px;
+}
+.alo-type-pill.is-walkin {
+  background: #E0F2FE;
+  color: #0369A1;
+  border: 1px solid #BAE6FD;
+}
+.alo-type-pill.is-online {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+}
+.alo-type-pill.is-imo {
+  background: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #DDD6FE;
+}
+
+.alo-queue-col {
+  background: #FFFFFF;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 2px 8px rgba(6, 43, 98, 0.04);
+}
+.alo-queue-col.is-highlight {
+  border-top: 3px solid var(--alo-teal-dark, #037B7E);
+  background: #F8FBFF;
+}
+.alo-queue-col-head {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--alo-navy, #062B62);
+  padding-bottom: 8px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid #E2E8F0;
+}
+.alo-queue-item {
+  border-bottom: 1px solid #F1F5F9;
+  padding: 10px 0;
+}
+.alo-queue-item:last-child {
+  border-bottom: none;
+}
+
+.alo-notif-card {
+  background: #FFFFFF;
+  border: 1px solid var(--alo-border, #D9E3EF);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(6, 43, 98, 0.03);
+}
+.alo-notif-card.is-unread {
+  border-inline-start: 4px solid var(--alo-teal-dark, #037B7E);
+  background: #F8FBFF;
+}
+
+.alo-stepper-track {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  position: relative;
+  gap: 4px;
+  max-width: 100%;
+}
+.alo-stepper-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  text-align: center;
+}
+@media (max-width: 520px) {
+  .alo-stepper-track {
+    overflow-x: auto;
+    padding-bottom: 6px;
+    justify-content: flex-start;
+  }
+  .alo-stepper-item {
+    min-width: 84px;
+    flex: 0 0 auto;
+  }
+}
+
+.alo-waiting-kiosk-code {
+  font-size: clamp(2.4rem, 7vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: 3px;
 }
 
 

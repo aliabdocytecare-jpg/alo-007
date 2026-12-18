@@ -75,7 +75,7 @@ function StaffTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th>{t('name')}</th>
@@ -96,29 +96,24 @@ function StaffTab() {
                 <td>{s.specialty ? translateDynamic(s.specialty, lang) : '—'}</td>
                 <td>{s.is_active ? t('active') : t('inactive')}</td>
                 <td>
-                  {s.email_verified ? (
-                    <span style={{ color: '#059669', backgroundColor: '#ecfdf5', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
-                      {t('verified')}
-                    </span>
-                  ) : (
-                    <span style={{ color: '#d97706', backgroundColor: '#fffbeb', padding: '3px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 600 }}>
-                      {t('pendingActivation')}
-                    </span>
-                  )}
+                  <span className={`alo-status-pill ${s.email_verified ? 'is-success' : 'is-warning'}`}>
+                    {s.email_verified ? t('verified') : t('pendingActivation')}
+                  </span>
                 </td>
                 <td>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <button onClick={() => toggle(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => toggle(s)}>
                       {s.is_active ? t('deactivate') : t('activate')}
                     </button>
                     {!s.email_verified && (
-                      <button onClick={() => resendInvite(s)} style={{ padding: '4px 8px', fontSize: '0.85rem' }} title={t('resendInvite')}>
+                      <button type="button" className="btn btn-sm" onClick={() => resendInvite(s)} title={t('resendInvite')}>
                         {t('resendInvite')}
                       </button>
                     )}
                     <button
+                      type="button"
+                      className="btn-danger btn-sm"
                       onClick={() => deleteStaffMember(s)}
-                      style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
                       title={t('deleteStaff')}
                     >
                       {t('deleteStaff')}
@@ -192,7 +187,7 @@ function FormularyTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead><tr><th>{t('genericName')}</th><th>{t('brandName')}</th><th>{t('dosage')}</th><th>{t('route')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr></thead>
           <tbody>
             {(data || []).map(d => (
@@ -201,12 +196,13 @@ function FormularyTab() {
                 <td>{d.is_active ? t('active') : t('inactive')}</td>
                 <td>
                   <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                    <button onClick={() => toggle(d)} style={{ padding: '4px 8px', fontSize: '0.85rem' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => toggle(d)}>
                       {d.is_active ? t('deactivate') : t('activate')}
                     </button>
                     <button
+                      type="button"
+                      className="btn-danger btn-sm"
                       onClick={() => deleteDrug(d)}
-                      style={{ padding: '4px 8px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
                       title={t('deleteStaff')}
                     >
                       {t('deleteStaff')}
@@ -272,17 +268,17 @@ function ServicesTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead><tr><th>{t('codeCol')}</th><th>{t('selectService')}</th><th>{t('on')}/{t('off')}</th><th>{t('catalogCol')}</th><th>{t('actions')}</th></tr></thead>
           <tbody>
             {(data || []).map(s => (
               <tr key={s.id}>
-                <td><code dir="ltr">{s.code}</code></td>
+                <td><code className="alo-code-chip" dir="ltr">{s.code}</code></td>
                 <td>{s.name_en} / {s.name_ar || '—'}</td>
-                <td><button onClick={() => patch(s, { is_active: !s.is_active, coming_soon: !s.is_active ? false : s.coming_soon })}>{s.is_active ? t('on') : t('off')}</button></td>
-                <td><button onClick={() => patch(s, { coming_soon: !s.coming_soon, is_active: !s.coming_soon ? false : s.is_active })}>{s.coming_soon ? t('on') : t('off')}</button></td>
+                <td><button type="button" className={`btn btn-sm ${s.is_active ? 'btn-success' : ''}`} onClick={() => patch(s, { is_active: !s.is_active, coming_soon: !s.is_active ? false : s.coming_soon })}>{s.is_active ? t('on') : t('off')}</button></td>
+                <td><button type="button" className="btn btn-sm" onClick={() => patch(s, { coming_soon: !s.coming_soon, is_active: !s.coming_soon ? false : s.is_active })}>{s.coming_soon ? t('on') : t('off')}</button></td>
                 <td>
-                  <ActionButton okText={t('deletedOk')} onClick={() => deleteSvc(s)} style={{ color: '#b91c1c', borderColor: '#fca5a5' }}>
+                  <ActionButton className="btn-danger btn-sm" okText={t('deletedOk')} onClick={() => deleteSvc(s)}>
                     {t('deleteStaff')}
                   </ActionButton>
                 </td>
@@ -329,7 +325,7 @@ function SlaTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead><tr><th>{t('status')}</th><th>{t('targetMinutes')}</th><th>{t('actions')}</th></tr></thead>
           <tbody>
             {(data || []).map(s => (
@@ -363,18 +359,18 @@ function AuditTab() {
   return (
     <div>
       <Msg err={err} />
-      <div className="row">
+      <div className="row" style={{ marginBottom: 12, gap: 8 }}>
         <input style={{ maxWidth: 200 }} placeholder={t('action')} value={filters.action} onChange={e => setFilters({ ...filters, action: e.target.value })} />
         <select style={{ maxWidth: 160 }} value={filters.actor_role} onChange={e => setFilters({ ...filters, actor_role: e.target.value })}>
           <option value="">{t('role')}</option>
           {['patient', 'nurse', 'coordinator', 'doctor', 'admin', 'international', 'system', 'anonymous'].map(r => <option key={r} value={r}>{translateRole(r, lang)}</option>)}
         </select>
-        <input style={{ maxWidth: 180 }} type="datetime-local" value={filters.from} onChange={e => setFilters({ ...filters, from: e.target.value })} />
-        <input style={{ maxWidth: 180 }} type="datetime-local" value={filters.to} onChange={e => setFilters({ ...filters, to: e.target.value })} />
-        <button onClick={apply}>{t('apply')}</button>
+        <input style={{ maxWidth: 190 }} type="datetime-local" dir="ltr" value={filters.from} onChange={e => setFilters({ ...filters, from: e.target.value })} />
+        <input style={{ maxWidth: 190 }} type="datetime-local" dir="ltr" value={filters.to} onChange={e => setFilters({ ...filters, to: e.target.value })} />
+        <button type="button" onClick={apply}>{t('apply')}</button>
       </div>
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead><tr><th>{t('time')}</th><th>{t('actor')}</th><th>{t('action')}</th><th>{t('resource')}</th><th>{t('ip')}</th></tr></thead>
           <tbody>
             {(data || []).map(a => (
@@ -502,9 +498,9 @@ function WhatsAppTab() {
       </div>
 
       <h2>{t('waTest')}</h2>
-      <div className="row">
-        <input dir="ltr" placeholder="+9665XXXXXXXX" value={testTo} onChange={e => setTestTo(e.target.value)} />
-        <button onClick={sendTest}>{t('waTest')}</button>
+      <div className="row" style={{ gap: 8 }}>
+        <input dir="ltr" style={{ flex: 1, minWidth: 180, maxWidth: 320 }} placeholder="+9665XXXXXXXX" value={testTo} onChange={e => setTestTo(e.target.value)} />
+        <button type="button" onClick={sendTest}>{t('waTest')}</button>
       </div>
       <p className="muted">{t('waTestHint')}</p>
 
@@ -626,7 +622,7 @@ function HospitalsTab() {
     <div>
       <Msg err={hospErr || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th>{t('hospitalName')}</th>
@@ -655,7 +651,8 @@ function HospitalsTab() {
                           <div key={a.id} style={{ marginBottom: 4 }}>
                             <strong>{a.full_name}</strong> (<span dir="ltr">{a.phone_e164 || a.phone}</span>){' '}
                             <button
-                              style={{ padding: '1px 6px', fontSize: 11 }}
+                              type="button"
+                              className="btn btn-sm"
                               onClick={() => toggleStaff(a)}
                             >
                               {a.is_active ? t('deactivate') : t('activate')}
@@ -668,7 +665,8 @@ function HospitalsTab() {
                   <td>
                     <div className="row" style={{ gap: 6 }}>
                       <button
-                        style={{ fontSize: 12, padding: '3px 8px' }}
+                        type="button"
+                        className="btn btn-sm"
                         onClick={() => {
                           setAdminModalHosp(h);
                           setAdminState({ err: '', ok: '' });
@@ -677,13 +675,15 @@ function HospitalsTab() {
                         + {t('addHospitalAdmin')}
                       </button>
                       <button
-                        style={{ fontSize: 12, padding: '3px 8px' }}
+                        type="button"
+                        className="btn btn-sm"
                         onClick={() => toggleHosp(h)}
                       >
                         {h.is_active ? t('deactivate') : t('activate')}
                       </button>
                       <button
-                        style={{ fontSize: 12, padding: '3px 8px', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
+                        type="button"
+                        className="btn-danger btn-sm"
                         onClick={() => deleteHosp(h)}
                       >
                         {t('deleteStaff')}
@@ -698,45 +698,50 @@ function HospitalsTab() {
       </div>
 
       {adminModalHosp && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200 }}>
-          <div className="box" style={{ background: '#fff', maxWidth: 500, width: '90%', padding: 24 }}>
-            <h3>{t('addHospitalAdmin')}</h3>
-            <p className="muted" style={{ marginTop: 0 }}>
-              {t('hospitalLabel')}: <strong>{adminModalHosp.name}</strong> (<span dir="ltr">{adminModalHosp.short_name}</span>)
-            </p>
-            <Msg err={adminState.err} ok={adminState.ok} />
-            <form onSubmit={createAdmin}>
-              <Field label={t('fullName')}>
-                <input
-                  required
-                  placeholder={t('staffNamePlaceholder')}
-                  value={adminForm.full_name}
-                  onChange={e => setAdminForm({ ...adminForm, full_name: e.target.value })}
-                />
-              </Field>
-              <Field label={t('phoneWhatsappMobile')}>
-                <input
-                  required
-                  dir="ltr"
-                  placeholder="+966501112233"
-                  value={adminForm.phone}
-                  onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })}
-                />
-              </Field>
-              <Field label={t('preferredLanguageLabel')}>
-                <select
-                  value={adminForm.preferred_lang}
-                  onChange={e => setAdminForm({ ...adminForm, preferred_lang: e.target.value })}
-                >
-                  <option value="en">English (en)</option>
-                  <option value="ar">العربية (ar)</option>
-                </select>
-              </Field>
-              <div className="row" style={{ marginTop: 16 }}>
-                <button type="submit">{t('addHospitalAdmin')}</button>
-                <button type="button" onClick={() => setAdminModalHosp(null)}>{t('cancel')}</button>
-              </div>
-            </form>
+        <div className="alo-case-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setAdminModalHosp(null)}>
+          <div className="alo-case-modal" style={{ maxWidth: 500 }} onClick={e => e.stopPropagation()}>
+            <header className="alo-case-modal-header">
+              <h3 className="alo-case-modal-title" style={{ margin: 0 }}>{t('addHospitalAdmin')}</h3>
+              <button type="button" className="btn alo-case-modal-close" onClick={() => setAdminModalHosp(null)} aria-label={t('close')}>✕</button>
+            </header>
+            <div className="alo-case-modal-body">
+              <p className="muted" style={{ marginTop: 0 }}>
+                {t('hospitalLabel')}: <strong>{adminModalHosp.name}</strong> (<span dir="ltr">{adminModalHosp.short_name}</span>)
+              </p>
+              <Msg err={adminState.err} ok={adminState.ok} />
+              <form onSubmit={createAdmin}>
+                <Field label={t('fullName')}>
+                  <input
+                    required
+                    placeholder={t('staffNamePlaceholder')}
+                    value={adminForm.full_name}
+                    onChange={e => setAdminForm({ ...adminForm, full_name: e.target.value })}
+                  />
+                </Field>
+                <Field label={t('phoneWhatsappMobile')}>
+                  <input
+                    required
+                    dir="ltr"
+                    placeholder="+966501112233"
+                    value={adminForm.phone}
+                    onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })}
+                  />
+                </Field>
+                <Field label={t('preferredLanguageLabel')}>
+                  <select
+                    value={adminForm.preferred_lang}
+                    onChange={e => setAdminForm({ ...adminForm, preferred_lang: e.target.value })}
+                  >
+                    <option value="en">English (en)</option>
+                    <option value="ar">العربية (ar)</option>
+                  </select>
+                </Field>
+                <div className="row" style={{ marginTop: 16, gap: 10 }}>
+                  <button type="submit">{t('addHospitalAdmin')}</button>
+                  <button type="button" className="btn" onClick={() => setAdminModalHosp(null)}>{t('cancel')}</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -819,7 +824,7 @@ function SpecialtiesTab() {
     <div>
       <Msg err={err || state.err} ok={state.ok} />
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th>{t('specialtyNameEn')}</th>
@@ -833,10 +838,11 @@ function SpecialtiesTab() {
               <tr key={s.id}>
                 <td><strong>{s.name_en}</strong></td>
                 <td dir="rtl">{s.name_ar}</td>
-                <td><span className="badge">{s.is_active ? t('active') : t('inactive')}</span></td>
+                <td><span className={`alo-status-pill ${s.is_active ? 'is-success' : 'is-neutral'}`}>{s.is_active ? t('active') : t('inactive')}</span></td>
                 <td>
                   <button
-                    style={{ fontSize: 11, padding: '2px 8px' }}
+                    type="button"
+                    className="btn btn-sm"
                     onClick={() => toggleSpecialty(s)}
                   >
                     {s.is_active ? t('deactivate') : t('activate')}
@@ -929,7 +935,7 @@ function ConsultantsTab() {
         {t('intlConsultantsDesc')}
       </p>
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th>{t('name')}</th>
@@ -948,8 +954,9 @@ function ConsultantsTab() {
                 <td dir="ltr">{c.phone_e164 || '—'}</td>
                 <td>
                   <button
+                    type="button"
+                    className="btn-danger btn-sm"
                     onClick={() => removeConsultant(c)}
-                    style={{ padding: '4px 10px', fontSize: '0.85rem', color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2' }}
                   >
                     {t('deleteStaff')}
                   </button>
@@ -1113,7 +1120,7 @@ function CasesTab() {
       <Msg err={err || state.err} ok={state.ok} />
       {loading && !data && <p className="muted">{t('loadingCases')}</p>}
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
@@ -1272,7 +1279,7 @@ function PatientsTab() {
       <Msg err={err || state.err} ok={state.ok} />
       {loading && !data && <p className="muted">{t('loadingPatients')}</p>}
       <div className="alo-table-wrap">
-        <table>
+        <table className="alo-table">
           <thead>
             <tr>
               <th><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
@@ -1339,7 +1346,9 @@ export default function Admin() {
 
   return (
     <div>
-      <h1>{t('admin')}</h1>
+      <div className="alo-page-head">
+        <h1>{t('admin')}</h1>
+      </div>
       {tab === 'staff' && <StaffTab />}
       {tab === 'patients' && <PatientsTab />}
       {tab === 'cases' && <CasesTab />}

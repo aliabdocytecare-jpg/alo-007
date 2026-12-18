@@ -524,7 +524,7 @@ function NurseDesk({ c, reload }) {
 
       {/* TAB 3: Payment, Assignment & Magic Link */}
       {deskTab === 3 && (
-        <div>
+        <div className="alo-cf-tab-panel">
       {/* Case Progression & Actions */}
       <div style={{ background: '#f8f8f8', borderInlineStart: '4px solid #0284c7', padding: '10px 14px', marginBottom: 12, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
@@ -623,7 +623,7 @@ function NurseDesk({ c, reload }) {
                           if (found) setTriSpecialist({ id: found.id, name: found.full_name, phone: found.phone_e164 || '' });
                           else setTriSpecialist({ id: '', name: '', phone: '' });
                         }}
-                        style={{ flex: 1, minWidth: 260 }}
+                        style={{ flex: '1 1 200px', minWidth: 0, width: '100%' }}
                       >
                         <option value="">{t('selectIntlConsultantOption')}</option>
                         {sortedConsultants.map(ic => {
@@ -717,7 +717,7 @@ function NurseDesk({ c, reload }) {
                     if (found) setSpec({ ...spec, id: found.id, name: found.full_name, phone: found.phone_e164 || '' });
                     else setSpec({ ...spec, id: '', name: '', phone: '' });
                   }}
-                  style={{ minWidth: 260, flex: 1 }}
+                  style={{ minWidth: 0, width: '100%', flex: '1 1 200px' }}
                 >
                   <option value="">{t('selectIntlConsultantOption')}</option>
                   {sortedConsultants.map(ic => {
@@ -820,7 +820,7 @@ function NurseDesk({ c, reload }) {
                   readOnly
                   dir="ltr"
                   value={generatedLink}
-                  style={{ flex: 1, minWidth: 260, fontFamily: 'monospace', fontSize: '0.82rem', padding: '6px 10px', background: '#f8fafc' }}
+                  style={{ flex: '1 1 200px', minWidth: 0, fontFamily: 'monospace', fontSize: '0.82rem', padding: '6px 10px', background: '#f8fafc' }}
                   onClick={e => e.target.select()}
                 />
                 <button
@@ -920,7 +920,7 @@ function NurseDesk({ c, reload }) {
 
       {/* TAB 4: Report Preview & Final Release to Patient */}
       {deskTab === 4 && (
-        <div>
+        <div className="alo-cf-tab-panel">
       {/* Report Preview & Final Release to Patient */}
       {(c.status === 'REPORT_SUBMITTED' || (reportText && !['COMPLETED', 'CANCELLED', 'FOLLOW_UP'].includes(c.status))) && (
         <div style={{ marginTop: 14, border: '2px solid #16a34a', borderRadius: '8px', padding: 14, background: '#f0fdf4' }}>
@@ -1268,7 +1268,7 @@ function DoctorPanel({ c, reload }) {
                     placeholder={lang === 'ar' ? 'تفاصيل أو أولوية الفحص' : 'Clinical indication or urgency'}
                   />
                   {testRows.length > 1 && (
-                    <button type="button" className="btn" onClick={() => setTestRows(prev => prev.filter((_, i) => i !== idx))}>×</button>
+                    <button type="button" className="btn-danger btn-sm" onClick={() => setTestRows(prev => prev.filter((_, i) => i !== idx))}>×</button>
                   )}
                 </div>
               </Field>
@@ -1337,8 +1337,7 @@ function DoctorPanel({ c, reload }) {
                 {rxRows.length > 1 && (
                   <button
                     type="button"
-                    className="btn"
-                    style={{ fontSize: '0.78rem', padding: '2px 8px', lineHeight: 1.2, color: '#dc2626', borderColor: '#fca5a5' }}
+                    className="btn-danger btn-sm"
                     onClick={() => setRxRows(prev => prev.filter((_, i) => i !== idx))}
                   >
                     ×
@@ -1381,7 +1380,7 @@ function DoctorPanel({ c, reload }) {
 
       {!!c.prescriptions?.length && (
         <div className="alo-table-wrap">
-          <table>
+          <table className="alo-table">
             <thead><tr><th>{t('drugName')}</th><th>{t('dosage')}</th><th>{t('frequency')}</th><th>{t('duration')}</th><th>{t('route')}</th><th>{t('type')}</th></tr></thead>
             <tbody>
               {c.prescriptions.map(x => (
@@ -1581,8 +1580,8 @@ export default function CaseOps() {
 
       {/* Structured Two-Column Case Records Grid */}
       <div className="alo-cf-records-grid">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="alo-cf-card">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
+          <section className="alo-cf-card" style={{ minWidth: 0 }}>
             <div className="alo-cf-card-head">
               <h2>{t('documents')}</h2>
               <span className="alo-cf-meta-pill">{(c.documents || []).length}</span>
@@ -1606,8 +1605,8 @@ export default function CaseOps() {
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="alo-cf-card">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, maxWidth: '100%' }}>
+          <section className="alo-cf-card" style={{ minWidth: 0 }}>
             <div className="alo-cf-card-head">
               <h2>{t('assignments')}</h2>
               <span className="alo-cf-meta-pill">{(c.assignments || []).length}</span>

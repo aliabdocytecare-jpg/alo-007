@@ -146,20 +146,14 @@ export default function HospitalQrManagement({ session }) {
         </div>
         <div className="row" style={{ gap: 8 }}>
           {isExplicitMockQrEnabled() && qrData?.mock_mode && (
-            <span className="badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
+            <span className="alo-status-pill is-warning">
               {t('qrMockModeNotice')}
             </span>
           )}
           {qrData && qrData.feature_enabled !== false && (
             <span
-              className="badge"
+              className={`alo-status-pill ${qrData.is_active ? 'is-success' : 'is-danger'}`}
               data-testid="qr-status-badge"
-              style={{
-                background: qrData.is_active ? '#dcfce7' : '#fee2e2',
-                color: qrData.is_active ? '#166534' : '#991b1b',
-                border: `1px solid ${qrData.is_active ? '#86efac' : '#fca5a5'}`,
-                fontWeight: 600
-              }}
             >
               {qrData.is_active ? t('activeLabel') : t('inactiveLabel')}
             </span>
@@ -199,7 +193,8 @@ export default function HospitalQrManagement({ session }) {
                   data-testid="hospital-qr-image"
                   style={{
                     width: 220,
-                    height: 220,
+                    height: 'auto',
+                    aspectRatio: '1 / 1',
                     maxWidth: '100%',
                     display: 'block',
                     opacity: qrData.is_active ? 1 : 0.4

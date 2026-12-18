@@ -46,9 +46,9 @@ export default function MyCases() {
 
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="alo-page-head">
         <h1>{heading}</h1>
-        <button onClick={reload}>{t('refresh')}</button>
+        <button className="btn" onClick={reload}>{t('refresh')}</button>
       </div>
       <div className="tabs">
         <button className={activeTab === 'upcoming' ? 'active' : ''} onClick={() => setParams({ tab: 'upcoming' })}>
@@ -65,9 +65,10 @@ export default function MyCases() {
       {loading && <p>{t('loading')}</p>}
       {data && !hasAny && <p className="muted">{t('noItems')}</p>}
       {!!filteredWalkins.length && (
-        <div className="alo-table-wrap" style={{ marginBottom: 16 }}>
+        <>
           <h2 style={{ marginBottom: 8 }}>{isAr ? 'الاستشارات الحضورية (المستشفيات)' : 'Walk-in Hospital Consultations'}</h2>
-          <table>
+          <div className="alo-table-wrap" style={{ marginBottom: 16 }}>
+            <table className="alo-table">
             <thead>
               <tr>
                 <th>{t('caseId')}</th>
@@ -84,24 +85,24 @@ export default function MyCases() {
                 const isDone = b.status === 'completed' || b.arrival_status === 'done';
                 const reqStatus = b.appointment_request?.status;
                 const confirmationBadge = b.status === 'cancelled' || reqStatus === 'declined'
-                  ? { text: isAr ? 'مرفوض / ملغى' : 'Declined', bg: '#fef2f2', color: '#991b1b' }
+                  ? { text: isAr ? 'مرفوض / ملغى' : 'Declined', tone: 'is-danger' }
                   : reqStatus === 'pending'
-                    ? { text: isAr ? 'بانتظار تأكيد المستشفى' : 'Pending Confirmation', bg: '#fffbeb', color: '#92400e' }
+                    ? { text: isAr ? 'بانتظار تأكيد المستشفى' : 'Pending Confirmation', tone: 'is-warning' }
                     : reqStatus === 'proposed'
-                      ? { text: `${isAr ? 'موعد مقترح' : 'Proposed'}: ${b.appointment_request.proposed_date || ''} ${b.appointment_request.proposed_time || ''}`.trim(), bg: '#eff6ff', color: '#1d4ed8' }
-                      : { text: isAr ? 'مؤكد' : 'Confirmed', bg: '#ecfdf5', color: '#047857' };
+                      ? { text: `${isAr ? 'موعد مقترح' : 'Proposed'}: ${b.appointment_request.proposed_date || ''} ${b.appointment_request.proposed_time || ''}`.trim(), tone: 'is-info' }
+                      : { text: isAr ? 'مؤكد' : 'Confirmed', tone: 'is-success' };
                 return (
                   <tr key={b.id}>
                     <td>
                       <strong dir="ltr">{b.case_number}</strong>
                       <div className="muted" style={{ fontSize: 12 }} dir="ltr">{b.checkin_code}</div>
                     </td>
-                    <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                    <td><span className="alo-type-pill is-walkin">WALK-IN</span></td>
                     <td>
                       {hospName}
                       <div className="muted" style={{ fontSize: 12 }}>
                         {b.doctor?.full_name || (isAr ? 'تعيين بواسطة الاستقبال' : 'Assigned by Reception')}
-                        {b.requested_specialty ? ` · ${b.requested_specialty}` : ''}
+                        {b.requested_specialty ? ` · ${translateDynamic(b.requested_specialty, lang)}` : ''}
                       </div>
                       {isDone && b.doctor_opinion && (
                         <div style={{ fontSize: 12, marginTop: 4, color: '#0f172a' }}>
@@ -114,16 +115,16 @@ export default function MyCases() {
                     <td>
                       <StatusBadge status={isDone ? 'completed' : b.status === 'cancelled' ? 'cancelled' : b.arrival_status} />
                       <div style={{ marginTop: 4 }}>
-                        <span className="badge" style={{ background: confirmationBadge.bg, color: confirmationBadge.color, fontSize: 11 }}>
+                        <span className={`alo-status-pill ${confirmationBadge.tone}`}>
                           {confirmationBadge.text}
                         </span>
                       </div>
                     </td>
                     <td>
                       <div className="row" style={{ gap: 6 }}>
-                        <Link className="btn" to={`/p/${b.checkin_code}`}>{isAr ? 'تتبع' : 'Track'}</Link>
+                        <Link className="btn btn-sm" to={`/p/${b.checkin_code}`}>{isAr ? 'تتبع' : 'Track'}</Link>
                         {isDone && (
-                          <a className="btn" href={`/api/v1/public/case/${b.checkin_code}/report/pdf`} download={`Clinic_Visit_${b.case_number}.pdf`}>
+                          <a className="btn btn-sm" href={`/api/v1/public/case/${b.checkin_code}/report/pdf`} download={`Clinic_Visit_${b.case_number}.pdf`}>
                             📄 PDF
                           </a>
                         )}
@@ -133,13 +134,15 @@ export default function MyCases() {
                 );
               })}
             </tbody>
-          </table>
-        </div>
+            </table>
+          </div>
+        </>
       )}
       {!!filteredRemote.length && (
-        <div className="alo-table-wrap">
+        <>
           {!!filteredWalkins.length && <h2 style={{ marginBottom: 8 }}>{isAr ? 'الاستشارات الأونلاين والآراء الدولية' : 'Online Consultations & International Opinions'}</h2>}
-          <table>
+          <div className="alo-table-wrap">
+            <table className="alo-table">
             <thead>
               <tr>
                 <th>{t('caseId')}</th>
@@ -178,7 +181,7 @@ export default function MyCases() {
                       <StatusBadge status={c.status} />
                       {canJoinMeet && (
                         <div style={{ marginTop: 4 }}>
-                          <span className="badge" style={{ background: '#16a34a', color: '#fff', fontSize: 11 }}>
+                          <span className="alo-status-pill is-success">
                             {isAr ? 'جاهز للدخول الآن' : 'Joinable Now'}
                           </span>
                         </div>
@@ -192,19 +195,20 @@ export default function MyCases() {
                     <td>
                       <div className="row" style={{ gap: 6 }}>
                         {canJoinMeet && (
-                          <a className="btn" href={c.consultation.meet_url} target="_blank" rel="noreferrer" style={{ background: '#16a34a', color: '#fff' }}>
+                          <a className="btn-success btn-sm" href={c.consultation.meet_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>
                             🎥 {isAr ? 'انضمام' : 'Join'}
                           </a>
                         )}
-                        <Link className="btn" to={`/cases/${c.id}`}>{t('view')}</Link>
+                        <Link className="btn btn-sm" to={`/cases/${c.id}`}>{t('view')}</Link>
                       </div>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
-        </div>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

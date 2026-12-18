@@ -326,7 +326,7 @@ export default function Review() {
             <div id="alo-request-info-panel" className="alo-review-info-drawer">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <strong style={{ color: '#92400e', fontSize: '0.95rem' }}>{t('requestInfoTitle')}</strong>
-                <button type="button" className="btn" style={{ padding: '2px 10px', fontSize: '0.8rem' }} onClick={() => setShowInfo(false)}>
+                <button type="button" className="btn btn-sm" onClick={() => setShowInfo(false)}>
                   ×
                 </button>
               </div>
@@ -415,8 +415,8 @@ export default function Review() {
                 href={data.consultation.meet_url}
                 target="_blank"
                 rel="noreferrer"
-                className="btn-primary"
-                style={{ background: '#15803d', borderColor: '#15803d', color: '#fff', textDecoration: 'none', padding: '10px 20px', borderRadius: 8, fontWeight: 700 }}
+                className="btn-success"
+                style={{ textDecoration: 'none', padding: '10px 20px', borderRadius: 8, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
                 {t('joinLiveMeetNow')} {dirArrow('next', lang)}
               </a>
@@ -682,12 +682,11 @@ export default function Review() {
 
               {/* Bottom Actions Bar */}
               <div className="alo-review-actions">
-                <div className="row" style={{ gap: 8 }}>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <button type="button" className="btn" onClick={saveDraft}>{t('saveDraft')}</button>
                   <button
                     type="button"
-                    className="btn"
-                    style={{ borderColor: '#f59e0b', background: '#fffbeb', color: '#92400e', fontWeight: 600 }}
+                    className="btn btn-warning"
                     onClick={() => setShowInfo(prev => !prev)}
                   >
                     {t('requestInfo')}

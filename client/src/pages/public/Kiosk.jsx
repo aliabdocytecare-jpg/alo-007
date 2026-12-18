@@ -80,30 +80,34 @@ export default function Kiosk() {
   };
 
   const header = (
-    <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 8, marginBottom: 16 }}>
-      <strong style={{ letterSpacing: 2, fontSize: 18 }}>{hospital?.name || t('kiosk')}</strong>
-      <button onClick={toggle}>{t('language')}</button>
+    <div className="alo-public-header">
+      <div className="row" style={{ alignItems: 'center', gap: 10 }}>
+        <img src="/brand/alo-doctor-new-logo.svg" alt="ALO DOCTOR" style={{ height: 36, width: 'auto', display: 'block' }} />
+        <span className="alo-brand-tenant-pill">
+          {(lang === 'ar' && hospital?.name_ar ? hospital.name_ar : hospital?.name) || t('kiosk')}
+        </span>
+      </div>
+      <button type="button" className="btn" onClick={toggle}>{t('language')}</button>
     </div>
   );
 
   if (!paired) {
     return (
-      <div className="wrap" style={{ maxWidth: 520, marginTop: 40 }}>
+      <div className="wrap" style={{ maxWidth: 560, marginTop: 20 }}>
         {header}
         {/* DEC-073: Dropping Physical Tablet Kiosks -> Streamlined Hospital Reception Web Desk */}
-        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '16px', marginBottom: 16 }}>
-          <h3 style={{ margin: '0 0 6px', color: '#1e40af' }}>
+        <div className="alo-info-banner is-info" style={{ padding: 16, marginBottom: 16 }}>
+          <h3 style={{ margin: '0 0 6px', color: '#062B62' }}>
             ℹ️ {lang === 'ar' ? 'مكتب الاستقبال السحابي للمستشفى' : 'Hospital Reception Web Desk'}
           </h3>
-          <p style={{ margin: '0 0 12px', fontSize: '0.9rem', color: '#1e3a8a' }}>
+          <p style={{ margin: '0 0 12px', fontSize: '0.9rem' }}>
             {lang === 'ar'
               ? 'تم استبدال أجهزة الكشك اللوحية بمكتب الاستقبال السحابي المباشر. يقوم موظفو الاستقبال بتسجيل وصول المرضى مباشرة عبر المتصفح.'
               : 'Physical tablet kiosk pairing has been retired. Clinic check-ins and queue management are conducted directly through the Hospital Reception Web Desk.'}
           </p>
           <a
             href="/hospital"
-            className="btn"
-            style={{ background: '#2563eb', color: '#fff', textDecoration: 'none', display: 'inline-block', fontWeight: 600 }}
+            className="alo-landing-btn-teal"
           >
             {lang === 'ar' ? 'الانتقال إلى مكتب الاستقبال' : 'Open Hospital Reception Desk →'}
           </a>

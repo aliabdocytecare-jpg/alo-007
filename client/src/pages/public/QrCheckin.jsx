@@ -307,11 +307,11 @@ export default function QrCheckin() {
           </div>
 
           <div className="row" style={{ gap: 6 }}>
-            <span className="badge" style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', fontWeight: 600 }}>
+            <span className="alo-status-pill is-success">
               {t('activeLabel')}
             </span>
             {data.mock_mode && (
-              <span className="badge" data-testid="qr-public-mock-badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
+              <span className="alo-status-pill is-warning" data-testid="qr-public-mock-badge">
                 {t('qrPublicMockTag')}
               </span>
             )}
@@ -410,6 +410,7 @@ export default function QrCheckin() {
                     id="qr-dob-input"
                     data-testid="qr-dob-input"
                     type="date"
+                    dir="ltr"
                     max={todayIso}
                     min="1900-01-01"
                     value={dob}
@@ -505,7 +506,7 @@ export default function QrCheckin() {
                 type="submit"
                 data-testid="qr-submit-checkin-btn"
                 disabled={submitBusy}
-                style={{ background: accent, borderColor: accent, padding: '10px 22px', fontSize: '1rem' }}
+                style={{ background: accent, borderColor: accent, color: '#fff', padding: '10px 22px', fontSize: '1rem', fontWeight: 600, borderRadius: 8 }}
               >
                 {submitBusy ? t('qrSubmittingCheckinBtn') : t('qrSubmitCheckinBtn')} {dirArrow('next', lang)}
               </button>
@@ -523,21 +524,12 @@ export default function QrCheckin() {
               paddingTop: 18
             }}
           >
-            <div
-              style={{
-                background: '#ecfdf5',
-                border: '1px solid #a7f3d0',
-                borderRadius: 12,
-                padding: '16px 18px',
-                color: '#065f46'
-              }}
-            >
+            <div className="alo-info-banner is-success">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0, fontSize: '1.15rem' }}>✓ {t('qrSubmittedHeading')}</h2>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', border: 'none' }}>✓ {t('qrSubmittedHeading')}</h2>
                 <span
-                  className="badge"
+                  className="alo-status-pill is-warning"
                   data-testid="qr-submission-status"
-                  style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', fontWeight: 600 }}
                 >
                   {t('qrSubmittedStatusLabel')}
                 </span>

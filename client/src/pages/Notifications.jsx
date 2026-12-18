@@ -9,9 +9,16 @@ export default function Notifications() {
   const markRead = async id => { await api.post(`/notifications/${id}/read`); reload(); };
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>{t('notifications')}{data ? ` [${data.unread} ${t('unread')}]` : ''}</h1>
-        <button onClick={reload}>{t('refresh')}</button>
+      <div className="alo-page-head">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h1 style={{ margin: 0 }}>{t('notifications')}</h1>
+          {data && (
+            <span className={`alo-status-pill ${data.unread > 0 ? 'is-info' : 'is-neutral'}`}>
+              {data.unread} {t('unread')}
+            </span>
+          )}
+        </div>
+        <button className="btn" onClick={reload}>{t('refresh')}</button>
       </div>
       <Msg err={err} />
       {loading && <p>{t('loading')}</p>}
@@ -19,13 +26,17 @@ export default function Notifications() {
       {data?.items.map(n => {
         const loc = translateNotification(n, lang);
         return (
-          <section className="box" key={n.id} style={{ fontWeight: n.is_read ? 400 : 700 }}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span>{loc.title}</span>
-              <span className="muted">{fmtDate(n.created_at)}</span>
+          <section className={`alo-notif-card ${n.is_read ? '' : 'is-unread'}`} key={n.id}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ color: '#062B62' }}>{loc.title}</strong>
+              <span className="muted" style={{ fontSize: '0.82rem' }}>{fmtDate(n.created_at)}</span>
             </div>
-            <p style={{ fontWeight: 400 }}>{loc.body}</p>
-            {!n.is_read && <button onClick={() => markRead(n.id)}>{t('markRead')}</button>}
+            <p style={{ margin: '6px 0 0', fontWeight: 400 }}>{loc.body}</p>
+            {!n.is_read && (
+              <div style={{ marginTop: 10 }}>
+                <button className="btn btn-sm" onClick={() => markRead(n.id)}>{t('markRead')}</button>
+              </div>
+            )}
           </section>
         );
       })}

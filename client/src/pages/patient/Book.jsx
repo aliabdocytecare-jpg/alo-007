@@ -195,25 +195,66 @@ export default function Book() {
   if (done?.isWalkIn) {
     const isArDone = lang === 'ar';
     return (
-      <div>
-        <h1>{isArDone ? 'تم تسجيل حجز الاستشارة الحضورية' : 'Walk-in Consultation Booked'}</h1>
-        <section className="box">
-          <p><strong>{t('caseId')}: <span dir="ltr">{done.case_number}</span></strong></p>
-          <p><strong>{isArDone ? 'رمز تسجيل الحضور:' : 'Check-in Code:'}</strong> <span className="badge" dir="ltr" style={{ fontSize: '1rem' }}>{done.checkin_code}</span></p>
-          <p><strong>{isArDone ? 'المستشفى:' : 'Hospital:'}</strong> {isArDone && done.hospital?.name_ar ? done.hospital.name_ar : done.hospital?.name}</p>
-          {done.requested_specialty && <p><strong>{t('specialty')}:</strong> {translateDynamic(done.requested_specialty, lang)}</p>}
-          <p><strong>{t('doctor')}:</strong> {done.doctor?.full_name || (isArDone ? 'سيتم التعيين بواسطة استقبال المستشفى' : 'To be assigned by Hospital Reception')}</p>
-          <p><strong>{isArDone ? 'الموعد:' : 'Appointment:'}</strong> <span dir="ltr">{done.appointment_date} {done.appointment_time}</span></p>
-          <p className="muted">
+      <div style={{ maxWidth: 820, margin: '0 auto' }}>
+        <div className="alo-confirm-card">
+          <div className="alo-confirm-hero">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <span className="alo-type-pill is-walkin">{isArDone ? 'حضوري (مستشفى)' : 'WALK-IN'}</span>
+                  <span className={`alo-status-pill ${done.requires_confirmation ? 'is-warning' : 'is-success'}`}>
+                    {done.requires_confirmation
+                      ? (isArDone ? 'بانتظار تأكيد المستشفى' : 'Pending Hospital Confirmation')
+                      : (isArDone ? 'تم الحجز' : 'Slot Reserved')}
+                  </span>
+                </div>
+                <h1 style={{ margin: 0, fontSize: '1.35rem' }}>
+                  ✓ {isArDone ? 'تم تسجيل حجز الاستشارة الحضورية' : 'Walk-in Consultation Booked'}
+                </h1>
+              </div>
+              <div style={{ textAlign: 'end' }}>
+                <div className="alo-confirm-cell-label">{isArDone ? 'رمز تسجيل الحضور' : 'Check-in Code'}</div>
+                <div className="alo-confirm-code" dir="ltr">{done.checkin_code}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="alo-confirm-grid">
+            <div className="alo-confirm-cell">
+              <div className="alo-confirm-cell-label">{t('caseId')}</div>
+              <div className="alo-confirm-cell-value" dir="ltr">{done.case_number}</div>
+            </div>
+            <div className="alo-confirm-cell">
+              <div className="alo-confirm-cell-label">{isArDone ? 'المستشفى' : 'Hospital'}</div>
+              <div className="alo-confirm-cell-value">{(isArDone && done.hospital?.name_ar ? done.hospital.name_ar : done.hospital?.name) || '—'}</div>
+            </div>
+            {done.requested_specialty && (
+              <div className="alo-confirm-cell">
+                <div className="alo-confirm-cell-label">{t('specialty')}</div>
+                <div className="alo-confirm-cell-value">{translateDynamic(done.requested_specialty, lang)}</div>
+              </div>
+            )}
+            <div className="alo-confirm-cell">
+              <div className="alo-confirm-cell-label">{t('doctor')}</div>
+              <div className="alo-confirm-cell-value">{done.doctor?.full_name || (isArDone ? 'سيتم التعيين بواسطة استقبال المستشفى' : 'To be assigned by Hospital Reception')}</div>
+            </div>
+            <div className="alo-confirm-cell">
+              <div className="alo-confirm-cell-label">{isArDone ? 'الموعد' : 'Appointment'}</div>
+              <div className="alo-confirm-cell-value" dir="ltr">{done.appointment_date} {done.appointment_time}</div>
+            </div>
+          </div>
+
+          <div className={`alo-info-banner ${done.requires_confirmation ? 'is-warning' : 'is-success'}`} style={{ marginBottom: 16 }}>
             {done.requires_confirmation
               ? (isArDone ? 'هذا الطلب بانتظار تأكيد استقبال المستشفى للموعد المفضل.' : 'Your preferred date & time has been sent to hospital reception for confirmation.')
               : (isArDone ? 'تم حجز الموعد بنجاح. يرجى إبراز رمز تسجيل الحضور عند الوصول للمستشفى.' : 'Your slot is reserved. Present your check-in code at reception or the clinic kiosk upon arrival.')}
-          </p>
+          </div>
+
           <div className="row" style={{ gap: 10 }}>
-            <Link className="btn" to={`/p/${done.checkin_code}`}>{isArDone ? 'متابعة حالة الدور' : 'Track Live Queue'} {dirArrow('next', lang)}</Link>
+            <Link className="alo-landing-btn-teal" to={`/p/${done.checkin_code}`}>{isArDone ? 'متابعة حالة الدور' : 'Track Live Queue'} {dirArrow('next', lang)}</Link>
             <Link className="btn" to="/cases">{t('myCases')}</Link>
           </div>
-        </section>
+        </div>
       </div>
     );
   }
@@ -221,24 +262,44 @@ export default function Book() {
   if (done) {
     const isArDone = lang === 'ar';
     return (
-      <div>
-        <h1>{t('caseCreated')}</h1>
-        <section className="box">
-          <p><strong>{t('caseId')}: <span dir="ltr">{done.case_number}</span></strong></p>
+      <div style={{ maxWidth: 820, margin: '0 auto' }}>
+        <div className="alo-confirm-card">
+          <div className="alo-confirm-hero">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  {type === 'CONSULTATION' && <span className="alo-type-pill is-online">{isArDone ? 'أونلاين' : 'ONLINE'}</span>}
+                  {type === 'GMO' && <span className="alo-type-pill is-imo">{isArDone ? 'رأي طبي دولي' : 'IMO'}</span>}
+                </div>
+                <h1 style={{ margin: 0, fontSize: '1.35rem' }}>✓ {t('caseCreated')}</h1>
+              </div>
+              <div style={{ textAlign: 'end' }}>
+                <div className="alo-confirm-cell-label">{t('caseId')}</div>
+                <div className="alo-confirm-code" dir="ltr">{done.case_number}</div>
+              </div>
+            </div>
+          </div>
+
           {type === 'CONSULTATION' && (
-            <p className="muted">
+            <div className="alo-info-banner is-info" style={{ marginBottom: 14 }}>
               {isArDone
                 ? 'الحالة: قيد مراجعة وتنسيق فريق التمريض — تم تسجيل الطبيب والوقت المفضلين وسيتم تأكيد رابط Google Meet قبل الموعد.'
                 : 'Status: Under Nurse / Coordinator Review — your doctor preference and preferred time have been recorded.'}
-            </p>
+            </div>
           )}
-          <h2>{t('paymentTitle')}</h2>
-          <p>{catalog?.settings?.[`payment_instructions_${lang}`] || catalog?.settings?.payment_instructions_en}</p>
-          <div className="row">
-            <Link className="btn" to={`/cases/${done.id}`}>{t('view')} {dirArrow('next', lang)}</Link>
+
+          <div className="alo-confirm-cell" style={{ marginBottom: 16 }}>
+            <div className="alo-confirm-cell-label" style={{ marginBottom: 6 }}>{t('paymentTitle')}</div>
+            <div style={{ fontSize: '0.94rem', color: '#062B62', lineHeight: 1.5 }}>
+              {catalog?.settings?.[`payment_instructions_${lang}`] || catalog?.settings?.payment_instructions_en}
+            </div>
+          </div>
+
+          <div className="row" style={{ gap: 10 }}>
+            <Link className="alo-landing-btn-teal" to={`/cases/${done.id}`}>{t('view')} {dirArrow('next', lang)}</Link>
             <Link className="btn" to="/cases">{t('myCases')}</Link>
           </div>
-        </section>
+        </div>
       </div>
     );
   }
@@ -332,12 +393,12 @@ export default function Book() {
   };
 
   const renderStepFooter = () => (
-    <div className="row" style={{ marginTop: 14, justifyContent: 'space-between' }}>
+    <div className="row" style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid #E2ECF5', justifyContent: 'space-between' }}>
       {step === 1
         ? <Link className="btn" to="/">{t('cancel')}</Link>
-        : <button type="button" className="btn" onClick={() => { setErr(''); setStep(s => Math.max(1, s - 1)); }}>{isAr ? '→ السابق' : '← Back'}</button>}
+        : <button type="button" className="btn" onClick={() => { setErr(''); setStep(s => Math.max(1, s - 1)); }}>{dirArrow('back', lang)} {isAr ? 'السابق' : 'Back'}</button>}
       {step < maxStep ? (
-        <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
+        <button type="button" onClick={goNext}>{isAr ? 'التالي' : 'Next'} {dirArrow('next', lang)}</button>
       ) : (
         <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
           {busy ? t('loading') : `✓ ${t('submit')}`}
@@ -368,11 +429,13 @@ export default function Book() {
   );
 
   return (
-    <div>
-      <h1>{title}{parent ? ` — ${t('parentCase')}: ${parent.case_number}` : ''}</h1>
+    <div style={{ maxWidth: 820, margin: '0 auto' }}>
+      <div className="alo-page-head">
+        <h1>{title}{parent ? ` — ${t('parentCase')}: ${parent.case_number}` : ''}</h1>
+      </div>
       <Msg err={err} />
 
-      <div className="alo-wizard-steps">
+      <div className={`alo-wizard-steps ${isWalkIn ? 'is-3col' : ''}`}>
         {wizardSteps.map(ws => (
           <button
             key={ws.num}
@@ -470,8 +533,8 @@ export default function Book() {
                   </select>
                 </Field>
               ) : (
-                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12, marginTop: 10 }}>
-                  <p style={{ margin: '0 0 8px', fontSize: '0.86rem', color: '#92400e', fontWeight: 600 }}>
+                <div className="alo-info-banner is-warning" style={{ marginTop: 12 }}>
+                  <p style={{ margin: '0 0 10px', fontSize: '0.88rem', fontWeight: 600 }}>
                     {isAr
                       ? 'لا توجد مواعيد مجدولة مسبقاً — اختر التاريخ والوقت المفضلين وسيقوم المستشفى بالتأكيد.'
                       : 'No pre-configured slots found — choose your preferred date & time (requires hospital confirmation).'}
@@ -480,6 +543,7 @@ export default function Book() {
                     <Field label={`${isAr ? 'التاريخ المفضل' : 'Preferred Date'} *`}>
                       <input
                         type="date"
+                        dir="ltr"
                         min={new Date().toISOString().split('T')[0]}
                         value={walkinDate}
                         onChange={e => setWalkinDate(e.target.value)}
@@ -488,6 +552,7 @@ export default function Book() {
                     <Field label={`${isAr ? 'الوقت المفضل' : 'Preferred Time'} *`}>
                       <input
                         type="time"
+                        dir="ltr"
                         value={walkinTime}
                         onChange={e => setWalkinTime(e.target.value)}
                       />
@@ -569,6 +634,7 @@ export default function Book() {
               <Field label={t('appointmentTime')}>
                 <input
                   type="datetime-local"
+                  dir="ltr"
                   min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
                   value={preferred}
                   onChange={e => { setErr(''); setPreferred(e.target.value); }}
@@ -582,9 +648,9 @@ export default function Book() {
           {type === 'SERVICE' && (
             <>
               {!liveServices.length && (
-                <p style={{ color: '#b45309', background: '#fffbeb', border: '1px solid #fde68a', padding: '8px 12px', borderRadius: 6 }}>
+                <div className="alo-info-banner is-warning" style={{ marginBottom: 10 }}>
                   {isAr ? 'لا توجد خدمات متاحة حاليًا.' : 'No additional services are currently active for booking.'}
-                </p>
+                </div>
               )}
               <Field label={t('selectService')}>
                 <select value={serviceCode} onChange={e => setServiceCode(e.target.value)}>
@@ -610,19 +676,23 @@ export default function Book() {
           <p className="muted" style={{ fontSize: '0.86rem' }}>
             {isAr ? 'ارفع التقارير الطبية أو التحاليل أو الأشعة (PDF, JPG, PNG, DOCX).' : 'Attach your medical reports, lab results, or scans (PDF, JPG, PNG, DOCX).'}
           </p>
-          <input id="book-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
-            onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files || [])])} />
-          <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
-          <span className="muted"> {files.length ? t('filesCount', { count: files.length }) : t('noFileChosen')}</span>
+          <div className="alo-upload-drop">
+            <input id="book-files" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }}
+              onChange={e => setFiles(prev => [...prev, ...Array.from(e.target.files || [])])} />
+            <label className="btn" htmlFor="book-files">{t('chooseFiles')}</label>
+            <span className="muted" style={{ marginInlineStart: 10 }}>{files.length ? t('filesCount', { count: files.length }) : t('noFileChosen')}</span>
+          </div>
           {files.length > 0 && (
-            <div className="alo-table-wrap">
-              <table style={{ marginTop: 10 }}>
+            <div className="alo-table-wrap" style={{ marginTop: 12 }}>
+              <table className="alo-table">
                 <tbody>
                   {files.map((f, i) => (
                     <tr key={i}>
                       <td>{f.name}</td>
-                      <td>{Math.round(f.size / 1024)} KB</td>
-                      <td><button type="button" className="btn" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button></td>
+                      <td style={{ whiteSpace: 'nowrap', width: 90 }} dir="ltr">{Math.round(f.size / 1024)} KB</td>
+                      <td style={{ width: 60, textAlign: 'end' }}>
+                        <button type="button" className="btn btn-sm btn-danger" onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -637,8 +707,8 @@ export default function Book() {
       {activeKey === 'review' && (
         <section className="box">
           <h2>{step}. {t('reviewAndSubmit')}</h2>
-          <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: '0.9rem' }}>
-            <div><strong>{t('patientInfo')}:</strong> {p.full_name} · {p.phone}</div>
+          <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 10, padding: 14, marginBottom: 14, fontSize: '0.92rem' }}>
+            <div><strong>{t('patientInfo')}:</strong> {p.full_name} · <span dir="ltr">{p.phone}</span></div>
             {isWalkIn && (
               <>
                 <div style={{ marginTop: 4 }}><strong>{isAr ? 'نوع الاستشارة:' : 'Consultation Mode:'}</strong> WALK-IN</div>
@@ -693,20 +763,21 @@ export default function Book() {
           </div>
 
           {type === 'GMO' && (
-            <label style={{ fontWeight: 400, marginBottom: 12 }}>
-              <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {t('consent')}
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontWeight: 500, marginBottom: 12, cursor: 'pointer' }}>
+              <input type="checkbox" style={{ width: 'auto', marginTop: 3 }} checked={consent} onChange={e => setConsent(e.target.checked)} />
+              <span>{t('consent')}</span>
             </label>
           )}
 
           {/* WP4: Emergency 997 Safety Gate */}
-          <div style={{ background: emergencyFlagged ? '#fef2f2' : '#f8fafc', border: `2px solid ${emergencyFlagged ? '#ef4444' : '#e2e8f0'}`, borderRadius: '8px', padding: '14px', marginTop: 12 }}>
+          <div className={`alo-info-banner ${emergencyFlagged ? 'is-danger' : 'is-neutral'}`} style={{ borderWidth: emergencyFlagged ? 2 : 1, padding: 14, marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <span style={{ fontSize: '1.6rem' }}>🚨</span>
+              <span style={{ fontSize: '1.5rem', lineHeight: 1.1 }}>🚨</span>
               <div style={{ flex: 1 }}>
-                <strong style={{ color: '#991b1b', display: 'block', fontSize: '0.98rem' }}>
+                <strong style={{ color: '#991b1b', display: 'block', fontSize: '0.96rem' }}>
                   {isAr ? 'تنبيه السلامة الطبي — خدمات غير طارئة' : 'Clinical Safety Notice — Non-Emergent Services Only'}
                 </strong>
-                <p style={{ margin: '4px 0 8px', fontSize: '0.88rem', color: '#475569' }}>
+                <p style={{ margin: '4px 0 10px', fontSize: '0.88rem', color: '#475569' }}>
                   {isAr
                     ? 'منصة ألو دكتور مخصصة للاستشارات المجدولة والآراء الطبية الثانية. إذا كنت أنت أو المريض تعاني من ألم حاد في الصدر، ضيق تنفس حاد، أعراض سكتة، أو نزيف شديد:'
                     : 'AloDoc provides scheduled outpatient consultations and expert written opinions. If you or the patient are experiencing acute chest pain, severe shortness of breath, sudden stroke symptoms, or heavy bleeding:'}
@@ -718,10 +789,10 @@ export default function Book() {
                       background: '#dc2626',
                       color: '#fff',
                       padding: '6px 14px',
-                      borderRadius: '6px',
+                      borderRadius: '8px',
                       fontWeight: 700,
                       textDecoration: 'none',
-                      fontSize: '0.9rem'
+                      fontSize: '0.88rem'
                     }}
                   >
                     📞 {isAr ? 'اتصل بـ 997 (الهلال الأحمر)' : 'Call 997 Immediately'}
@@ -732,6 +803,7 @@ export default function Book() {
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: '0.88rem', fontWeight: 600, color: '#991b1b', cursor: 'pointer' }}>
               <input
                 type="checkbox"
+                style={{ width: 'auto' }}
                 checked={emergencyFlagged}
                 onChange={e => setEmergencyFlagged(e.target.checked)}
               />

@@ -22,7 +22,7 @@ function CaseTable({ rows }) {
 
   return (
     <div className="alo-table-wrap">
-      <table>
+      <table className="alo-table">
         <thead>
           <tr>
             <th>{t('caseId')}</th>
@@ -43,30 +43,16 @@ function CaseTable({ rows }) {
               <td style={{ minWidth: 110 }}>{c.patients?.full_name || '—'}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <span
-                  className="badge"
-                  style={{
-                    marginInlineEnd: 6,
-                    background: c.service_type === 'CONSULTATION' ? '#dcfce7' : c.service_type === 'GMO' ? '#dbeafe' : '#f1f5f9',
-                    color: c.service_type === 'CONSULTATION' ? '#166534' : c.service_type === 'GMO' ? '#1d4ed8' : '#334155',
-                    fontSize: '0.72rem'
-                  }}
+                  className={`alo-type-pill ${c.service_type === 'CONSULTATION' ? 'is-online' : c.service_type === 'GMO' ? 'is-imo' : 'is-walkin'}`}
+                  style={{ marginInlineEnd: 6 }}
                 >
-                  {c.service_type === 'CONSULTATION' ? 'ONLINE' : c.service_type === 'GMO' ? 'IMO' : translateStatus(c.service_type, lang)}
+                  {c.service_type === 'CONSULTATION' ? (lang === 'ar' ? 'أونلاين' : 'ONLINE') : c.service_type === 'GMO' ? (lang === 'ar' ? 'رأي دولي' : 'IMO') : translateStatus(c.service_type, lang)}
                 </span>
                 {c.service_type !== 'CONSULTATION' ? '' : (c.service_subtype === 'FOLLOW_UP' ? t('followUp') : '')}
               </td>
               <td style={{ minWidth: 165 }}><StatusBadge status={c.status} /></td>
               <td style={{ whiteSpace: 'nowrap' }}>
-                <span style={{
-                  padding: '3px 8px',
-                  borderRadius: '12px',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  display: 'inline-block',
-                  whiteSpace: 'nowrap',
-                  background: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#ecfdf5' : c.workflow?.custodian === 'DOCTOR' ? '#e0f2fe' : '#fef3c7',
-                  color: ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? '#047857' : c.workflow?.custodian === 'DOCTOR' ? '#0369a1' : '#b45309'
-                }}>
+                <span className={`alo-status-pill ${['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'is-success' : c.workflow?.custodian === 'DOCTOR' ? 'is-info' : 'is-warning'}`}>
                   {translateRole(!c.workflow?.custodian || ['COORDINATOR', 'NURSE', 'ALO_NURSE'].includes(c.workflow?.custodian) ? 'ALO_NURSE' : c.workflow.custodian, lang)}
                 </span>
               </td>
@@ -75,9 +61,9 @@ function CaseTable({ rows }) {
                   {translateWorkflowNextAction(c.workflow, c.status, lang)}
                 </span>
               </td>
-              <td style={{ whiteSpace: 'nowrap' }}>{c.consultations?.scheduled_at ? fmtDate(c.consultations.scheduled_at) : '—'}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{formatOverdue(Math.round((Date.now() - new Date(c.sla_due_at).getTime()) / 60_000), lang)}]</strong> : (c.sla_due_at ? fmtDate(c.sla_due_at) : '—')}</td>
-              <td style={{ whiteSpace: 'nowrap' }}><Link className="btn" to={`/staff/cases/${c.id}`}>{t('open')}</Link></td>
+              <td style={{ whiteSpace: 'nowrap' }} dir="ltr">{c.consultations?.scheduled_at ? fmtDate(c.consultations.scheduled_at) : '—'}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{isOverdue(c) ? <strong style={{ color: '#dc2626' }}>[{t('overdue')} +{formatOverdue(Math.round((Date.now() - new Date(c.sla_due_at).getTime()) / 60_000), lang)}]</strong> : (c.sla_due_at ? <span dir="ltr">{fmtDate(c.sla_due_at)}</span> : '—')}</td>
+              <td style={{ whiteSpace: 'nowrap' }}><Link className="btn btn-sm" to={`/staff/cases/${c.id}`}>{t('open')}</Link></td>
             </tr>
           ))}
         </tbody>
@@ -129,9 +115,9 @@ export default function StaffDashboard() {
 
   return (
     <div>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+      <div className="alo-page-head">
         <h1>{t('dashboard')} — {t(role)}</h1>
-        <button onClick={reload}>{t('refresh')}</button>
+        <button type="button" className="btn" onClick={reload}>{t('refresh')}</button>
       </div>
       <Msg err={err} />
       {loading && <p>{t('loading')}</p>}

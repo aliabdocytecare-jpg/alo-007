@@ -435,7 +435,7 @@ export default function HospitalDashboard() {
       <p className="muted" style={{ marginTop: -4 }}>{t('labCatalogueDesc')}</p>
       {testCatalogue.length > 0 && (
         <div className="alo-table-wrap" style={{ marginBottom: 14 }}>
-          <table>
+          <table className="alo-table">
             <thead><tr><th>{t('testNameCol')}</th><th>{t('categoryCol')}</th><th>{t('specimenCol')}</th></tr></thead>
             <tbody>
               {testCatalogue.map(item => (
@@ -471,8 +471,8 @@ export default function HospitalDashboard() {
   );
 
   return (
-    <div className="wrap">
-      <div className="row" style={{ justifyContent: 'space-between', borderBottom: '2px solid #000', paddingBottom: 10 }}>
+    <div>
+      <div className="alo-page-head">
         <div>
           <h1 style={{ margin: 0, border: 'none', padding: 0 }}>
             {tenantDisplayName} · {t('dayClinicOps')}
@@ -481,7 +481,7 @@ export default function HospitalDashboard() {
             {t('loggedInAs')} <strong>{session?.staff?.full_name || session?.email}</strong> ({translateRole(userRole, lang)})
           </p>
         </div>
-        <button onClick={reloadData}>{t('refresh')}</button>
+        <button className="btn" onClick={reloadData}>{t('refresh')}</button>
       </div>
 
       {/* Role Navigation moved to Left Sidebar */}
@@ -503,17 +503,17 @@ export default function HospitalDashboard() {
                 style={{ maxWidth: 300 }}
               />
               <ActionButton onClick={doCheckin} disabled={!checkinCode.trim()} okText={t('checkedInOk')}>{t('checkinBtn')}</ActionButton>
-              <button onClick={() => setShowNewPatient(!showNewPatient)}>+ {t('newWalkInPatient')}</button>
+              <button type="button" className="btn" onClick={() => setShowNewPatient(!showNewPatient)}>+ {t('newWalkInPatient')}</button>
             </div>
 
             {showNewPatient && (
-              <form onSubmit={createPatient} style={{ marginTop: 16, borderTop: '1px solid #ccc', paddingTop: 12 }}>
+              <form onSubmit={createPatient} style={{ marginTop: 16, borderTop: '1px solid #D9E3EF', paddingTop: 12 }}>
                 <h3>{t('registerWalkInPatient')}</h3>
                 <div className="grid2">
                   <Field label={t('mrnLabel')}><input required dir="ltr" value={newPatient.mrn} onChange={e => setNewPatient({ ...newPatient, mrn: e.target.value })} /></Field>
                   <Field label={t('fullName')}><input required value={newPatient.full_name} onChange={e => setNewPatient({ ...newPatient, full_name: e.target.value })} /></Field>
                   <Field label={t('phoneWithCode')}><input required dir="ltr" value={newPatient.phone} onChange={e => setNewPatient({ ...newPatient, phone: e.target.value })} /></Field>
-                  <Field label={t('dob')}><input type="date" value={newPatient.dob} onChange={e => setNewPatient({ ...newPatient, dob: e.target.value })} /></Field>
+                  <Field label={t('dob')}><input type="date" dir="ltr" value={newPatient.dob} onChange={e => setNewPatient({ ...newPatient, dob: e.target.value })} /></Field>
                   <Field label={t('doctor')}>
                     <select value={newPatient.assigned_doctor_id} onChange={e => setNewPatient({ ...newPatient, assigned_doctor_id: e.target.value })}>
                       <option value="">{lang === 'ar' ? '— غير معين (قائمة الاستقبال) —' : '— Unassigned (Reception Queue) —'}</option>
@@ -532,7 +532,7 @@ export default function HospitalDashboard() {
             <section className="box" style={{ borderInlineStart: '4px solid #f59e0b' }}>
               <h2>{lang === 'ar' ? `طلبات تأكيد المواعيد (${apptRequests.length})` : `Pending Walk-in Confirmations (${apptRequests.length})`}</h2>
               <div className="alo-table-wrap">
-                <table>
+                <table className="alo-table">
                   <thead>
                     <tr>
                       <th>{t('patient')}</th>
@@ -558,12 +558,14 @@ export default function HospitalDashboard() {
                             <div className="row" style={{ gap: 6 }}>
                               <input
                                 type="date"
+                                dir="ltr"
                                 value={curDate}
                                 onChange={e => setConfirmDrafts(prev => ({ ...prev, [reqItem.id]: { ...prev[reqItem.id], date: e.target.value } }))}
                                 style={{ maxWidth: 140 }}
                               />
                               <input
                                 type="time"
+                                dir="ltr"
                                 value={curTime}
                                 onChange={e => setConfirmDrafts(prev => ({ ...prev, [reqItem.id]: { ...prev[reqItem.id], time: e.target.value } }))}
                                 style={{ maxWidth: 110 }}
@@ -584,10 +586,10 @@ export default function HospitalDashboard() {
                           </td>
                           <td>
                             <div className="row" style={{ gap: 6 }}>
-                              <button type="button" onClick={() => decideAppointmentRequest(reqItem, 'confirm')}>
+                              <button type="button" className="btn-success btn-sm" onClick={() => decideAppointmentRequest(reqItem, 'confirm')}>
                                 {lang === 'ar' ? 'تأكيد' : 'Confirm'}
                               </button>
-                              <button type="button" onClick={() => decideAppointmentRequest(reqItem, 'decline')}>
+                              <button type="button" className="btn-danger btn-sm" onClick={() => decideAppointmentRequest(reqItem, 'decline')}>
                                 {lang === 'ar' ? 'رفض' : 'Decline'}
                               </button>
                             </div>
@@ -603,7 +605,7 @@ export default function HospitalDashboard() {
 
           <section className="box">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>{t('liveQueueBoard')}</h2>
+              <h2 style={{ margin: 0 }}>{t('liveQueueBoard')}</h2>
               <input
                 type="text"
                 placeholder={t('searchReceptionPlaceholder')}
@@ -612,20 +614,23 @@ export default function HospitalDashboard() {
                 style={{ maxWidth: 300 }}
               />
             </div>
-            <div className="cards alo-queue-board" style={{ marginTop: 12 }}>
-              <div className="card">
-                <h3>{t('queueScheduled')} ({(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+            <div className="cards alo-queue-board" style={{ marginTop: 14 }}>
+              <div className="alo-queue-col">
+                <div className="alo-queue-col-head">
+                  <span>{t('queueScheduled')}</span>
+                  <span className="alo-status-pill is-neutral" dir="ltr">{(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).length}</span>
+                </div>
                 {(queue.scheduled || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
-                  <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
+                  <div key={c.id} className="alo-queue-item">
                     <div className="row" style={{ alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <strong>{c.patient?.full_name}</strong>
                       {(c.is_qr_mock || c.source === 'qr_mock' || c.source === 'qr') && (
-                        <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: 10 }}>{t('qrSourceBadge')}</span>
+                        <span className="alo-status-pill is-info">{t('qrSourceBadge')}</span>
                       )}
                     </div>
-                    <div className="muted">{c.appointment_time || t('noTime')} · {t('codeLabel')}: <span dir="ltr">{c.checkin_code}</span></div>
+                    <div className="muted" style={{ fontSize: '0.82rem', marginTop: 2 }}>{c.appointment_time || t('noTime')} · {t('codeLabel')}: <code className="alo-code-chip" dir="ltr">{c.checkin_code}</code></div>
                     {c.patient?.phone && (
-                      <div className="muted" style={{ fontSize: 12 }}>{t('qrScheduledPhoneLabel')}: <span dir="ltr">{c.patient.phone}</span></div>
+                      <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{t('qrScheduledPhoneLabel')}: <span dir="ltr">{c.patient.phone}</span></div>
                     )}
                     {c.requested_specialty && (
                       <div className="muted" style={{ fontSize: 12 }}>
@@ -637,11 +642,11 @@ export default function HospitalDashboard() {
                       <div className="muted" style={{ fontSize: 12 }}>{t('qrScheduledReasonLabel')}: {c.reason_for_visit || c.case_summary}</div>
                     )}
                     {!c.assigned_doctor_id && !c.is_qr_mock && (
-                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                      <div className="row" style={{ gap: 6, marginTop: 6 }}>
                         <select
                           value={assignDrafts[c.id] || ''}
                           onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
-                          style={{ fontSize: 11, padding: '2px 4px', maxWidth: 150 }}
+                          style={{ fontSize: '0.8rem', padding: '4px 8px', maxWidth: 160 }}
                         >
                           <option value="">{lang === 'ar' ? 'تعيين طبيب...' : 'Assign doctor...'}</option>
                           {hospitalDoctors.map(d => (
@@ -650,32 +655,37 @@ export default function HospitalDashboard() {
                         </select>
                         <button
                           type="button"
+                          className="btn-sm"
                           disabled={!assignDrafts[c.id]}
-                          style={{ padding: '2px 6px', fontSize: 11 }}
                           onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}
                         >
                           {t('assign')}
                         </button>
                       </div>
                     )}
-                    <button style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }} onClick={() => doCheckin(null, c.checkin_code)}>{t('checkInAction')}</button>
+                    <div style={{ marginTop: 8 }}>
+                      <button type="button" className="btn-sm" onClick={() => doCheckin(null, c.checkin_code)}>{t('checkInAction')}</button>
+                    </div>
                   </div>
                 ))}
               </div>
 
-              <div className="card" style={{ background: '#f9f9f9' }}>
-                <h3>{t('queueArrivedWaiting')} ({(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+              <div className="alo-queue-col">
+                <div className="alo-queue-col-head">
+                  <span>{t('queueArrivedWaiting')}</span>
+                  <span className="alo-status-pill is-warning" dir="ltr">{(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).length}</span>
+                </div>
                 {(queue.arrived || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
-                  <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <span className="badge" style={{ fontSize: 16 }} dir="ltr">{c.queue_number}</span>
-                    <div><strong>{c.patient?.full_name}</strong></div>
-                    <div className="muted">{translateDynamic(c.requested_specialty, lang)}</div>
+                  <div key={c.id} className="alo-queue-item">
+                    <span className="alo-code-chip" style={{ fontSize: '0.92rem' }} dir="ltr">{c.queue_number}</span>
+                    <div style={{ marginTop: 4 }}><strong>{c.patient?.full_name}</strong></div>
+                    <div className="muted" style={{ fontSize: '0.82rem' }}>{translateDynamic(c.requested_specialty, lang)}</div>
                     {!c.assigned_doctor_id && !c.is_qr_mock && (
-                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                      <div className="row" style={{ gap: 6, marginTop: 6 }}>
                         <select
                           value={assignDrafts[c.id] || ''}
                           onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
-                          style={{ fontSize: 11, padding: '2px 4px', maxWidth: 150 }}
+                          style={{ fontSize: '0.8rem', padding: '4px 8px', maxWidth: 160 }}
                         >
                           <option value="">{lang === 'ar' ? 'تعيين طبيب...' : 'Assign doctor...'}</option>
                           {hospitalDoctors.map(d => (
@@ -684,8 +694,8 @@ export default function HospitalDashboard() {
                         </select>
                         <button
                           type="button"
+                          className="btn-sm"
                           disabled={!assignDrafts[c.id]}
-                          style={{ padding: '2px 6px', fontSize: 11 }}
                           onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}
                         >
                           {t('assign')}
@@ -696,25 +706,31 @@ export default function HospitalDashboard() {
                 ))}
               </div>
 
-              <div className="card" style={{ border: '2px solid #000' }}>
-                <h3>{t('queueInClinic')} ({(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+              <div className="alo-queue-col is-highlight">
+                <div className="alo-queue-col-head">
+                  <span>{t('queueInClinic')}</span>
+                  <span className="alo-status-pill is-info" dir="ltr">{(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).length}</span>
+                </div>
                 {(queue.in_clinic || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
-                  <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
-                    <span className="badge" style={{ background: '#000', color: '#fff' }} dir="ltr">{c.queue_number}</span>
-                    <div><strong>{c.patient?.full_name}</strong></div>
-                    <div className="muted">{t('withDoctorLabel')} {c.doctor?.full_name || t('doctor')}</div>
+                  <div key={c.id} className="alo-queue-item">
+                    <span className="alo-status-pill is-info" dir="ltr">{c.queue_number}</span>
+                    <div style={{ marginTop: 4 }}><strong>{c.patient?.full_name}</strong></div>
+                    <div className="muted" style={{ fontSize: '0.82rem' }}>{t('withDoctorLabel')} {c.doctor?.full_name || t('doctor')}</div>
                   </div>
                 ))}
               </div>
 
-              <div className="card">
-                <h3>{t('queueDoneCompleted')} ({(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).length})</h3>
+              <div className="alo-queue-col">
+                <div className="alo-queue-col-head">
+                  <span>{t('queueDoneCompleted')}</span>
+                  <span className="alo-status-pill is-success" dir="ltr">{(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).length}</span>
+                </div>
                 {(queue.done || []).filter(c => matchesFilter(c, receptionSearch)).map(c => (
-                  <div key={c.id} style={{ borderBottom: '1px solid #ddd', padding: '6px 0' }}>
+                  <div key={c.id} className="alo-queue-item">
                     <div><strong dir="ltr">{c.queue_number}</strong> · {c.patient?.full_name}</div>
-                    <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                      <button style={{ padding: '2px 8px', fontSize: 11 }} onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
-                      <a className="btn" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`} style={{ padding: '2px 8px', fontSize: 11, textDecoration: 'none' }}>📄 {t('pdfLabel')}</a>
+                    <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                      <button type="button" className="btn btn-sm" onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
+                      <a className="btn btn-sm" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`}>📄 {t('pdfLabel')}</a>
                     </div>
                   </div>
                 ))}
@@ -723,12 +739,12 @@ export default function HospitalDashboard() {
           </section>
 
           <section className="box" style={{ marginTop: 14 }}>
-            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2 style={{ margin: 0 }}>{t('clinicCaseHistory')} ({receptionCases.filter(c => matchesFilter(c, receptionSearch)).length})</h2>
-              <button onClick={reloadData}>{t('refresh')}</button>
+              <button type="button" className="btn" onClick={reloadData}>{t('refresh')}</button>
             </div>
             <div className="alo-table-wrap">
-              <table>
+              <table className="alo-table">
                 <thead>
                   <tr>
                     <th>{t('caseNumber')}</th>
@@ -744,7 +760,7 @@ export default function HospitalDashboard() {
                   {receptionCases.filter(c => matchesFilter(c, receptionSearch)).map(c => (
                     <tr key={c.id}>
                       <td><strong dir="ltr">{c.case_number}</strong></td>
-                      <td><span dir="ltr">{c.queue_number || '—'}</span> · <span className="muted" dir="ltr">{c.checkin_code}</span></td>
+                      <td><span dir="ltr">{c.queue_number || '—'}</span> · <code className="alo-code-chip" dir="ltr">{c.checkin_code}</code></td>
                       <td>{c.patient?.full_name || '—'}<br /><span className="muted" dir="ltr">{c.patient?.mrn || ''}</span></td>
                       <td>
                         {c.doctor?.full_name || (
@@ -753,7 +769,7 @@ export default function HospitalDashboard() {
                               <select
                                 value={assignDrafts[c.id] || ''}
                                 onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
-                                style={{ fontSize: 11, padding: '2px 4px', maxWidth: 140 }}
+                                style={{ fontSize: '0.8rem', padding: '4px 8px', maxWidth: 150 }}
                               >
                                 <option value="">{t('unassigned')}</option>
                                 {hospitalDoctors.map(d => (
@@ -761,7 +777,7 @@ export default function HospitalDashboard() {
                                 ))}
                               </select>
                               {assignDrafts[c.id] && (
-                                <button type="button" style={{ padding: '2px 6px', fontSize: 11 }} onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}>
+                                <button type="button" className="btn-sm" onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}>
                                   {t('assign')}
                                 </button>
                               )}
@@ -770,15 +786,14 @@ export default function HospitalDashboard() {
                         )}
                       </td>
                       <td><span className="muted">{c.source === 'hospital' ? t('walkIn') : translateStatus(c.source, lang)}</span></td>
-                      <td><span className="badge">{translateStatus(c.status, lang)}</span></td>
+                      <td><StatusBadge status={c.status} /></td>
                       <td>
                         <div className="row" style={{ gap: 6 }}>
-                          <button style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => openReceptionCase(c.id)}>{t('viewDetails')}</button>
+                          <button type="button" className="btn btn-sm" onClick={() => openReceptionCase(c.id)}>{t('viewDetails')}</button>
                           <a
-                            className="btn"
+                            className="btn btn-sm"
                             href={`/api/v1/hospital/cases/${c.id}/report/pdf`}
                             download={`Clinic_Visit_${c.case_number}.pdf`}
-                            style={{ padding: '3px 8px', fontSize: 12, textDecoration: 'none' }}
                           >
                             📄 {t('pdfLabel')}
                           </a>
@@ -837,8 +852,8 @@ export default function HospitalDashboard() {
                 </div>
                 {!currentDoctorRows.length && <p className="muted" style={{ marginTop: 12 }}>{t('noPatientsWaiting')}</p>}
                 {!!currentDoctorRows.length && (
-                  <div className="alo-table-wrap">
-                    <table style={{ marginTop: 12 }}>
+                  <div className="alo-table-wrap" style={{ marginTop: 12 }}>
+                    <table className="alo-table">
                       <thead>
                         <tr><th>{t('queueCol')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('mrnShort')}</th><th>{t('specialty')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
                       </thead>
@@ -846,13 +861,13 @@ export default function HospitalDashboard() {
                         {currentDoctorRows.map(c => (
                           <tr key={c.id}>
                             <td><strong dir="ltr">{c.queue_number || c.case_number}</strong></td>
-                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td><span className="alo-type-pill is-walkin">{lang === 'ar' ? 'حضوري' : 'WALK-IN'}</span></td>
                             <td>{c.patient?.full_name}</td>
                             <td dir="ltr">{c.patient?.mrn}</td>
                             <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
                             <td><StatusBadge status={c.status} /></td>
                             <td>
-                              <button onClick={() => callPatient(c.id)}>
+                              <button className="btn-sm" onClick={() => callPatient(c.id)}>
                                 {c.arrival_status === 'in_clinic' || ['in_consultation', 'pending_lab', 'pending_pharmacy'].includes(c.status) ? t('openCase') : t('callIntoClinic')}
                               </button>
                             </td>
@@ -870,7 +885,7 @@ export default function HospitalDashboard() {
                   <p className="muted">{t('noItems')}</p>
                 ) : (
                   <div className="alo-table-wrap">
-                    <table>
+                    <table className="alo-table">
                       <thead>
                         <tr><th>{t('caseNumber')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('specialty')}</th><th>{lang === 'ar' ? 'الموعد' : 'Scheduled'}</th><th>{t('actions')}</th></tr>
                       </thead>
@@ -878,12 +893,12 @@ export default function HospitalDashboard() {
                         {upcomingDoctorRows.map(c => (
                           <tr key={c.id}>
                             <td dir="ltr"><strong>{c.case_number}</strong> · <span className="muted">{c.checkin_code}</span></td>
-                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td><span className="alo-type-pill is-walkin">{lang === 'ar' ? 'حضوري' : 'WALK-IN'}</span></td>
                             <td>{c.patient?.full_name}</td>
                             <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
                             <td dir="ltr">{c.appointment_date || '—'}{c.appointment_time ? ` ${c.appointment_time}` : ''}</td>
                             <td>
-                              <button type="button" onClick={() => openReceptionCase(c.id)}>
+                              <button type="button" className="btn btn-sm" onClick={() => openReceptionCase(c.id)}>
                                 {t('viewDetails')}
                               </button>
                             </td>
@@ -901,7 +916,7 @@ export default function HospitalDashboard() {
                   <p className="muted">{t('noItems')}</p>
                 ) : (
                   <div className="alo-table-wrap">
-                    <table>
+                    <table className="alo-table">
                       <thead>
                         <tr><th>{t('caseNumber')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('specialty')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
                       </thead>
@@ -909,14 +924,14 @@ export default function HospitalDashboard() {
                         {pastDoctorRows.map(c => (
                           <tr key={c.id}>
                             <td dir="ltr"><strong>{c.case_number}</strong></td>
-                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td><span className="alo-type-pill is-walkin">{lang === 'ar' ? 'حضوري' : 'WALK-IN'}</span></td>
                             <td>{c.patient?.full_name}</td>
                             <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
                             <td><StatusBadge status={c.status} /></td>
                             <td>
                               <div className="row" style={{ gap: 6 }}>
-                                <button type="button" onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
-                                <a className="btn" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`} style={{ textDecoration: 'none' }}>
+                                <button type="button" className="btn btn-sm" onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
+                                <a className="btn btn-sm" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`}>
                                   📄 {t('pdfLabel')}
                                 </a>
                               </div>
@@ -937,12 +952,12 @@ export default function HospitalDashboard() {
           ) : (
             <div>
               <section className="box">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <h2>
-                    <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', marginInlineEnd: 8 }}>WALK-IN</span>
-                    {t('consultingHeading')}: {activeCase.patient?.full_name} (<span dir="ltr">{activeCase.queue_number || activeCase.case_number}</span>)
+                <div className="alo-page-head" style={{ marginBottom: 10 }}>
+                  <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="alo-type-pill is-walkin">{lang === 'ar' ? 'حضوري' : 'WALK-IN'}</span>
+                    <span>{t('consultingHeading')}: {activeCase.patient?.full_name} (<span dir="ltr">{activeCase.queue_number || activeCase.case_number}</span>)</span>
                   </h2>
-                  <button onClick={() => setActiveCase(null)}>{dirArrow('back', lang)} {t('backToQueue')}</button>
+                  <button type="button" className="btn" onClick={() => setActiveCase(null)}>{dirArrow('back', lang)} {t('backToQueue')}</button>
                 </div>
                 <p className="muted">
                   {t('mrnShort')}: <span dir="ltr">{activeCase.patient?.mrn || '—'}</span>
@@ -975,12 +990,11 @@ export default function HospitalDashboard() {
                   >
                     {t('completeConsultSave')}
                   </ActionButton>
-                  <button onClick={() => setShowIntlModal(true)}>{t('reqGlobalSecondOpinionBtn')}</button>
+                  <button type="button" className="btn" onClick={() => setShowIntlModal(true)}>{t('reqGlobalSecondOpinionBtn')}</button>
                   <a
                     className="btn"
                     href={`/api/v1/hospital/cases/${activeCase.id}/report/pdf`}
                     download={`Clinic_Visit_${activeCase.case_number}.pdf`}
-                    style={{ textDecoration: 'none' }}
                   >
                     {t('downloadVisitSummaryPdf')}
                   </a>
@@ -1033,7 +1047,7 @@ export default function HospitalDashboard() {
                       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                         <strong style={{ fontSize: '0.84rem' }}>{lang === 'ar' ? `فحص ${idx + 1}` : `Test #${idx + 1}`}</strong>
                         {labRows.length > 1 && (
-                          <button type="button" className="btn" style={{ padding: '2px 8px', color: '#dc2626', borderColor: '#fca5a5' }} onClick={() => setLabRows(labRows.filter((_, j) => j !== idx))}>
+                          <button type="button" className="btn-danger btn-sm" onClick={() => setLabRows(labRows.filter((_, j) => j !== idx))}>
                             ×
                           </button>
                         )}
@@ -1060,11 +1074,10 @@ export default function HospitalDashboard() {
                               <button
                                 key={pr}
                                 type="button"
-                                className={row.priority === pr ? '' : 'btn'}
-                                style={{ padding: '4px 8px', fontSize: '0.76rem', textTransform: 'capitalize' }}
+                                className={row.priority === pr ? 'btn-sm' : 'btn btn-sm'}
                                 onClick={() => updateLabRow(idx, 'priority', pr)}
                               >
-                                {pr}
+                                {translateStatus(pr, lang)}
                               </button>
                             ))}
                           </div>
@@ -1090,7 +1103,7 @@ export default function HospitalDashboard() {
                         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                           <strong style={{ fontSize: '0.84rem' }}>{lang === 'ar' ? `دواء ${idx + 1}` : `Medicine #${idx + 1}`}</strong>
                           {medRows.length > 1 && (
-                            <button type="button" className="btn" style={{ padding: '2px 8px', color: '#dc2626', borderColor: '#fca5a5' }} onClick={() => setMedRows(medRows.filter((_, j) => j !== idx))}>
+                            <button type="button" className="btn-danger btn-sm" onClick={() => setMedRows(medRows.filter((_, j) => j !== idx))}>
                               ×
                             </button>
                           )}
@@ -1127,31 +1140,36 @@ export default function HospitalDashboard() {
 
           {/* Bridge 2 Modal */}
           {showIntlModal && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-              <div className="box" style={{ background: '#fff', maxWidth: 600, width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
-                <h2>{t('reqIntlOpinionModalTitle')}</h2>
-                <p className="muted">{t('reqIntlOpinionModalDesc')}</p>
-                <form onSubmit={requestBridge2Opinion}>
-                  <Field label={t('reqGlobalSpecialty')}>
-                    <input required value={intlOpinionForm.specialty} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, specialty: e.target.value })} placeholder={t('reqGlobalSpecialtyPlaceholder')} />
-                  </Field>
-                  <Field label={t('specificClinicalQuestion')}>
-                    <textarea required value={intlOpinionForm.clinical_question} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, clinical_question: e.target.value })} placeholder={t('specificClinicalQuestionPlaceholder')} />
-                  </Field>
-                  <Field label={t('consentingPersonName')}>
-                    <input required value={intlOpinionForm.consented_by_name} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, consented_by_name: e.target.value })} placeholder={t('consentingPersonPlaceholder')} />
-                  </Field>
-                  <div style={{ margin: '12px 0' }}>
-                    <label>
-                      <input type="checkbox" checked={intlOpinionForm.patient_consent} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, patient_consent: e.target.checked })} />
-                      {' '}<strong>{t('patientExplicitConsentPrefix')}</strong> {t('patientExplicitConsentText')}
-                    </label>
-                  </div>
-                  <div className="row" style={{ marginTop: 16 }}>
-                    <button type="submit" disabled={!intlOpinionForm.patient_consent}>{t('submitOpinionRequest')}</button>
-                    <button type="button" onClick={() => setShowIntlModal(false)}>{t('cancel')}</button>
-                  </div>
-                </form>
+            <div className="alo-case-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setShowIntlModal(false)}>
+              <div className="alo-case-modal" style={{ maxWidth: 600 }} onClick={e => e.stopPropagation()}>
+                <header className="alo-case-modal-header">
+                  <h2 className="alo-case-modal-title" style={{ margin: 0 }}>{t('reqIntlOpinionModalTitle')}</h2>
+                  <button type="button" className="btn alo-case-modal-close" onClick={() => setShowIntlModal(false)} aria-label={t('close')}>✕</button>
+                </header>
+                <div className="alo-case-modal-body">
+                  <p className="muted" style={{ marginTop: 0 }}>{t('reqIntlOpinionModalDesc')}</p>
+                  <form onSubmit={requestBridge2Opinion}>
+                    <Field label={t('reqGlobalSpecialty')}>
+                      <input required value={intlOpinionForm.specialty} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, specialty: e.target.value })} placeholder={t('reqGlobalSpecialtyPlaceholder')} />
+                    </Field>
+                    <Field label={t('specificClinicalQuestion')}>
+                      <textarea required value={intlOpinionForm.clinical_question} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, clinical_question: e.target.value })} placeholder={t('specificClinicalQuestionPlaceholder')} />
+                    </Field>
+                    <Field label={t('consentingPersonName')}>
+                      <input required value={intlOpinionForm.consented_by_name} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, consented_by_name: e.target.value })} placeholder={t('consentingPersonPlaceholder')} />
+                    </Field>
+                    <div style={{ margin: '12px 0' }}>
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontWeight: 500, cursor: 'pointer' }}>
+                        <input type="checkbox" style={{ width: 'auto', marginTop: 3 }} checked={intlOpinionForm.patient_consent} onChange={e => setIntlOpinionForm({ ...intlOpinionForm, patient_consent: e.target.checked })} />
+                        <span><strong>{t('patientExplicitConsentPrefix')}</strong> {t('patientExplicitConsentText')}</span>
+                      </label>
+                    </div>
+                    <div className="row" style={{ marginTop: 16, gap: 10 }}>
+                      <button type="submit" disabled={!intlOpinionForm.patient_consent}>{t('submitOpinionRequest')}</button>
+                      <button type="button" className="btn" onClick={() => setShowIntlModal(false)}>{t('cancel')}</button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           )}
@@ -1163,43 +1181,67 @@ export default function HospitalDashboard() {
       {tab === 'lab' && allowedTabs.includes('lab') && (
         <div>
           <section className="box">
-            <h2>{t('labOrderQueue')}</h2>
-            {!labTests.length && <p className="muted">{t('noLabTestsPending')}</p>}
-            <div className="alo-table-wrap">
-              <table>
-                <thead>
-                  <tr><th>{t('specimenId')}</th><th>{t('testNameCol')}</th><th>{t('priorityCol')}</th><th>{t('status')}</th><th>{t('resultsCol')}</th><th>{t('actions')}</th></tr>
-                </thead>
-                <tbody>
-                  {labTests.map(lt => (
-                    <tr key={lt.id}>
-                      <td><code dir="ltr">{lt.specimen_id}</code></td>
-                      <td><strong>{lt.test_name}</strong> ({translateDynamic(lt.specimen_type, lang)})</td>
-                      <td><span className="badge">{translateStatus(lt.priority, lang)}</span></td>
-                      <td>{translateStatus(lt.status, lang)}</td>
-                      <td>
-                        {lt.has_abnormal && <span className="badge" style={{ background: '#000', color: '#fff' }}>{t('abnormalBadge')}</span>}
-                        {lt.critical_result && <span className="badge" style={{ border: '2px solid red' }}>{t('criticalBadge')}</span>}
-                      </td>
-                      <td>
-                        <div className="row" style={{ gap: 6 }}>
-                          <button onClick={() => { setSelectedLabTest(lt); setLabResultData(JSON.stringify(lt.results || {}, null, 2)); }}>
-                            {lt.status === 'resulted' ? t('amendResult') : t('enterResult')}
-                          </button>
-                          <button onClick={() => setTubeLabelTest(lt)}>
-                            {t('tubeLabelBtn')}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 style={{ margin: 0 }}>{t('labOrderQueue')}</h2>
+              <span className="alo-status-pill is-info" dir="ltr">{labTests.length}</span>
             </div>
+            {!labTests.length && <p className="muted">{t('noLabTestsPending')}</p>}
+            {labTests.length > 0 && (
+              <div className="alo-table-wrap">
+                <table className="alo-table">
+                  <thead>
+                    <tr><th>{t('specimenId')}</th><th>{t('testNameCol')}</th><th>{t('priorityCol')}</th><th>{t('status')}</th><th>{t('resultsCol')}</th><th>{t('actions')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {labTests.map(lt => {
+                      const priorityTone = lt.priority === 'stat' ? 'is-danger' : lt.priority === 'urgent' ? 'is-warning' : 'is-neutral';
+                      const isDoneResult = ['resulted', 'verified', 'amended'].includes(lt.status);
+                      return (
+                        <tr key={lt.id}>
+                          <td><code className="alo-code-chip" dir="ltr">{lt.specimen_id}</code></td>
+                          <td>
+                            <div style={{ fontWeight: 600, color: '#062B62' }}>{lt.test_name}</div>
+                            <div className="muted" style={{ fontSize: '0.78rem' }}>{translateDynamic(lt.specimen_type, lang)}</div>
+                          </td>
+                          <td><span className={`alo-status-pill ${priorityTone}`}>{translateStatus(lt.priority, lang)}</span></td>
+                          <td><StatusBadge status={lt.status} /></td>
+                          <td>
+                            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                              {lt.critical_result && <span className="alo-status-pill is-danger">{t('criticalBadge')}</span>}
+                              {lt.has_abnormal && <span className="alo-status-pill is-alert">{t('abnormalBadge')}</span>}
+                              {!lt.critical_result && !lt.has_abnormal && isDoneResult && (
+                                <span className="alo-status-pill is-success">{translateStatus(lt.status, lang)}</span>
+                              )}
+                              {!lt.critical_result && !lt.has_abnormal && !isDoneResult && (
+                                <span className="alo-status-pill is-neutral">{t('pendingLabel')}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="row" style={{ gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn-sm"
+                                onClick={() => { setSelectedLabTest(lt); setLabResultData(JSON.stringify(lt.results || {}, null, 2)); }}
+                              >
+                                {isDoneResult ? t('amendResult') : t('enterResult')}
+                              </button>
+                              <button type="button" className="btn btn-sm" onClick={() => setTubeLabelTest(lt)}>
+                                {t('tubeLabelBtn')}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           {selectedLabTest && (
-            <section className="box">
+            <section className="box" style={{ borderInlineStart: '4px solid #037B7E' }}>
               <h3>{t('enterAmendResultTitle')}: {selectedLabTest.test_name} (<span dir="ltr">{selectedLabTest.specimen_id}</span>)</h3>
               <Field label={t('resultDataLabel')}>
                 <textarea
@@ -1211,17 +1253,17 @@ export default function HospitalDashboard() {
                 />
               </Field>
               <div className="row" style={{ margin: '10px 0', gap: 16 }}>
-                <label><input type="checkbox" checked={isAbnormal} onChange={e => setIsAbnormal(e.target.checked)} /> {t('abnormalFlag')}</label>
-                <label><input type="checkbox" checked={isCritical} onChange={e => setIsCritical(e.target.checked)} /> {t('criticalFlag')}</label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto' }} checked={isAbnormal} onChange={e => setIsAbnormal(e.target.checked)} /> {t('abnormalFlag')}</label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto' }} checked={isCritical} onChange={e => setIsCritical(e.target.checked)} /> {t('criticalFlag')}</label>
               </div>
               {['resulted', 'verified', 'amended'].includes(selectedLabTest.status) && (
                 <Field label={t('amendmentReasonLabel')}>
                   <input value={amendReason} onChange={e => setAmendReason(e.target.value)} placeholder={t('amendmentReasonPlaceholder')} />
                 </Field>
               )}
-              <div className="row" style={{ marginTop: 12 }}>
+              <div className="row" style={{ marginTop: 12, gap: 10 }}>
                 <ActionButton onClick={submitResult} okText={t('verifiedOk')}>{t('saveVerifyResult')}</ActionButton>
-                <button onClick={() => setSelectedLabTest(null)}>{t('cancel')}</button>
+                <button type="button" className="btn" onClick={() => setSelectedLabTest(null)}>{t('cancel')}</button>
               </div>
             </section>
           )}
@@ -1234,27 +1276,29 @@ export default function HospitalDashboard() {
         <section className="box">
           <h2>{t('pharmacyDeskTitle')}</h2>
           {!rxQueue.length && <p className="muted">{t('noRxPending')}</p>}
-          <div className="alo-table-wrap">
-            <table>
-              <thead>
-                <tr><th>{t('caseNumber')}</th><th>{t('patient')}</th><th>{t('mrnShort')}</th><th>{t('prescriptionCol')}</th><th>{t('dosageInstructionsCol')}</th><th>{t('actions')}</th></tr>
-              </thead>
-              <tbody>
-                {rxQueue.map(m => (
-                  <tr key={m.id}>
-                    <td><strong dir="ltr">{m.case_number}</strong></td>
-                    <td>{m.patient_name}</td>
-                    <td dir="ltr">{m.patient_mrn}</td>
-                    <td><strong>{m.drug_name}</strong></td>
-                    <td>{m.dosage} · {translateDynamic(m.frequency, lang)} · {t('forDaysText', { days: m.duration_days })}</td>
-                    <td>
-                      <ActionButton onClick={() => dispenseMedication(m.id)} okText={t('dispensedOk')}>{t('dispenseMed')}</ActionButton>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {rxQueue.length > 0 && (
+            <div className="alo-table-wrap">
+              <table className="alo-table">
+                <thead>
+                  <tr><th>{t('caseNumber')}</th><th>{t('patient')}</th><th>{t('mrnShort')}</th><th>{t('prescriptionCol')}</th><th>{t('dosageInstructionsCol')}</th><th>{t('actions')}</th></tr>
+                </thead>
+                <tbody>
+                  {rxQueue.map(m => (
+                    <tr key={m.id}>
+                      <td><strong dir="ltr">{m.case_number}</strong></td>
+                      <td>{m.patient_name}</td>
+                      <td dir="ltr">{m.patient_mrn}</td>
+                      <td><strong>{m.drug_name}</strong></td>
+                      <td>{m.dosage} · {translateDynamic(m.frequency, lang)} · {t('forDaysText', { days: m.duration_days })}</td>
+                      <td>
+                        <ActionButton onClick={() => dispenseMedication(m.id)} okText={t('dispensedOk')}>{t('dispenseMed')}</ActionButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
 
@@ -1270,7 +1314,7 @@ export default function HospitalDashboard() {
               </button>
             </div>
             <div className="alo-table-wrap">
-              <table>
+              <table className="alo-table">
                 <thead>
                   <tr>
                     <th>{t('fullName')}</th>
@@ -1288,11 +1332,16 @@ export default function HospitalDashboard() {
                       <td>{translateRole(s.role, lang)}</td>
                       <td dir="ltr">{s.phone_e164 || s.phone}</td>
                       <td>{s.specialty ? translateDynamic(s.specialty, lang) : '—'}</td>
-                      <td><span className="badge">{s.is_active ? t('activeLabel') : t('inactiveLabel')}</span></td>
+                      <td>
+                        <span className={`alo-status-pill ${s.is_active ? 'is-success' : 'is-neutral'}`}>
+                          {s.is_active ? t('activeLabel') : t('inactiveLabel')}
+                        </span>
+                      </td>
                       <td>
                         {s.id !== session?.staff?.id ? (
                           <button
-                            style={{ fontSize: 11, padding: '2px 8px' }}
+                            type="button"
+                            className={`btn-sm ${s.is_active ? 'btn-danger' : 'btn-success'}`}
                             onClick={() => toggleStaffActive(s)}
                           >
                             {s.is_active ? t('deactivateBtn') : t('activateBtn')}
@@ -1310,67 +1359,72 @@ export default function HospitalDashboard() {
 
           {/* Add Staff Modal */}
           {showAddStaff && (
-            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200 }}>
-              <div className="box" style={{ background: '#fff', maxWidth: 480, width: '90%', padding: 24 }}>
-                <h3 style={{ marginTop: 0 }}>{t('addStaffMember')}</h3>
-                <form onSubmit={createStaff}>
-                  <Field label={t('fullName')}>
-                    <input
-                      required
-                      placeholder={t('staffNamePlaceholder')}
-                      value={newStaff.full_name}
-                      onChange={e => setNewStaff({ ...newStaff, full_name: e.target.value })}
-                    />
-                  </Field>
-                  <Field label={t('staffRoleLabel')}>
-                    <select
-                      value={newStaff.role}
-                      onChange={e => setNewStaff({ ...newStaff, role: e.target.value })}
-                    >
-                      <option value="doctor">{t('roleDoctor')}</option>
-                      <option value="reception">{t('roleReception')}</option>
-                      <option value="lab">{t('roleLab')}</option>
-                      <option value="pharmacy">{t('rolePharmacy')}</option>
-                    </select>
-                  </Field>
-                  {newStaff.role === 'doctor' && (
-                    <Field label={t('clinicalSpecialtyLabel')}>
-                      <select
+            <div className="alo-case-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setShowAddStaff(false)}>
+              <div className="alo-case-modal" style={{ maxWidth: 480 }} onClick={e => e.stopPropagation()}>
+                <header className="alo-case-modal-header">
+                  <h3 className="alo-case-modal-title" style={{ margin: 0 }}>{t('addStaffMember')}</h3>
+                  <button type="button" className="btn alo-case-modal-close" onClick={() => setShowAddStaff(false)} aria-label={t('close')}>✕</button>
+                </header>
+                <div className="alo-case-modal-body">
+                  <form onSubmit={createStaff}>
+                    <Field label={t('fullName')}>
+                      <input
                         required
-                        value={newStaff.specialty || (specialtiesList[0]?.name_en || '')}
-                        onChange={e => setNewStaff({ ...newStaff, specialty: e.target.value })}
+                        placeholder={t('staffNamePlaceholder')}
+                        value={newStaff.full_name}
+                        onChange={e => setNewStaff({ ...newStaff, full_name: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('staffRoleLabel')}>
+                      <select
+                        value={newStaff.role}
+                        onChange={e => setNewStaff({ ...newStaff, role: e.target.value })}
                       >
-                        {specialtiesList.map(s => (
-                          <option key={s.id} value={s.name_en}>
-                            {lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : `${s.name_en}${s.name_ar ? ` (${s.name_ar})` : ''}`}
-                          </option>
-                        ))}
+                        <option value="doctor">{t('roleDoctor')}</option>
+                        <option value="reception">{t('roleReception')}</option>
+                        <option value="lab">{t('roleLab')}</option>
+                        <option value="pharmacy">{t('rolePharmacy')}</option>
                       </select>
                     </Field>
-                  )}
-                  <Field label={t('whatsappMobileLabel')}>
-                    <input
-                      required
-                      dir="ltr"
-                      placeholder="+966501112244"
-                      value={newStaff.phone}
-                      onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })}
-                    />
-                  </Field>
-                  <Field label={t('preferredLanguageLabel')}>
-                    <select
-                      value={newStaff.preferred_lang}
-                      onChange={e => setNewStaff({ ...newStaff, preferred_lang: e.target.value })}
-                    >
-                      <option value="en">English (en)</option>
-                      <option value="ar">العربية (ar)</option>
-                    </select>
-                  </Field>
-                  <div className="row" style={{ marginTop: 16 }}>
-                    <button type="submit" className="btn">{t('addStaffMember')}</button>
-                    <button type="button" onClick={() => setShowAddStaff(false)}>{t('cancel')}</button>
-                  </div>
-                </form>
+                    {newStaff.role === 'doctor' && (
+                      <Field label={t('clinicalSpecialtyLabel')}>
+                        <select
+                          required
+                          value={newStaff.specialty || (specialtiesList[0]?.name_en || '')}
+                          onChange={e => setNewStaff({ ...newStaff, specialty: e.target.value })}
+                        >
+                          {specialtiesList.map(s => (
+                            <option key={s.id} value={s.name_en}>
+                              {lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : `${s.name_en}${s.name_ar ? ` (${s.name_ar})` : ''}`}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    )}
+                    <Field label={t('whatsappMobileLabel')}>
+                      <input
+                        required
+                        dir="ltr"
+                        placeholder="+966501112244"
+                        value={newStaff.phone}
+                        onChange={e => setNewStaff({ ...newStaff, phone: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('preferredLanguageLabel')}>
+                      <select
+                        value={newStaff.preferred_lang}
+                        onChange={e => setNewStaff({ ...newStaff, preferred_lang: e.target.value })}
+                      >
+                        <option value="en">English (en)</option>
+                        <option value="ar">العربية (ar)</option>
+                      </select>
+                    </Field>
+                    <div className="row" style={{ marginTop: 16, gap: 10 }}>
+                      <button type="submit">{t('addStaffMember')}</button>
+                      <button type="button" className="btn" onClick={() => setShowAddStaff(false)}>{t('cancel')}</button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           )}
@@ -1378,7 +1432,7 @@ export default function HospitalDashboard() {
           <section className="box">
             <h2>{t('doctorSlotTemplates')} ({slotTemplates.length})</h2>
             <div className="alo-table-wrap">
-              <table>
+              <table className="alo-table">
                 <thead>
                   <tr><th>{t('doctor')}</th><th>{t('weekdaysCol')}</th><th>{t('timesCol')}</th><th>{t('durationCol')}</th><th>{t('activeCol')}</th></tr>
                 </thead>
@@ -1389,7 +1443,11 @@ export default function HospitalDashboard() {
                       <td>{translateDynamic(slot.weekdays?.join(', '), lang)}</td>
                       <td dir="ltr">{slot.times?.join(', ')}</td>
                       <td>{slot.duration_min} {t('minUnit')}</td>
-                      <td>{slot.active ? t('activeLabel') : t('inactiveLabel')}</td>
+                      <td>
+                        <span className={`alo-status-pill ${slot.active ? 'is-success' : 'is-neutral'}`}>
+                          {slot.active ? t('activeLabel') : t('inactiveLabel')}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1403,30 +1461,35 @@ export default function HospitalDashboard() {
 
       {/* Tube Barcode Label Printable Modal (DEC-063) */}
       {tubeLabelTest && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
-          <div className="box" style={{ background: '#fff', maxWidth: 420, width: '90%', textAlign: 'center', padding: 24 }}>
-            <h3>{t('tubeLabelTitle')}</h3>
-            <p className="muted" style={{ fontSize: 13 }}>{t('tubeLabelSubtitle')}</p>
-            
-            <div style={{ border: '2px dashed #000', padding: 16, margin: '16px auto', maxWidth: 300, background: '#fff' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>{tenantDisplayName}</div>
-              <div style={{ fontSize: 13, fontWeight: 800, margin: '4px 0' }}>{tubeLabelTest.test_name}</div>
-              {tubeLabelTest.barcode_svg ? (
-                <div dangerouslySetInnerHTML={{ __html: tubeLabelTest.barcode_svg }} style={{ margin: '8px 0', display: 'flex', justifyContent: 'center' }} />
-              ) : (
-                <div style={{ fontFamily: 'monospace', fontSize: 18, fontWeight: 900, letterSpacing: 2, margin: '8px 0' }}>
-                  {tubeLabelTest.specimen_id}
-                </div>
-              )}
-              <div style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }} dir="ltr">{tubeLabelTest.specimen_id}</div>
-              <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
-                {translateDynamic(tubeLabelTest.specimen_type || 'Blood', lang)} · {new Date(tubeLabelTest.created_at || Date.now()).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB')}
-              </div>
-            </div>
+        <div className="alo-case-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setTubeLabelTest(null)}>
+          <div className="alo-case-modal" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
+            <header className="alo-case-modal-header">
+              <h3 className="alo-case-modal-title" style={{ margin: 0 }}>{t('tubeLabelTitle')}</h3>
+              <button type="button" className="btn alo-case-modal-close" onClick={() => setTubeLabelTest(null)} aria-label={t('close')}>✕</button>
+            </header>
+            <div className="alo-case-modal-body" style={{ textAlign: 'center' }}>
+              <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>{t('tubeLabelSubtitle')}</p>
 
-            <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 16 }}>
-              <button className="btn" onClick={() => window.print()}>{t('printLabel')}</button>
-              <button onClick={() => setTubeLabelTest(null)}>{t('close')}</button>
+              <div style={{ border: '2px dashed #062B62', borderRadius: 10, padding: 16, margin: '14px auto', maxWidth: 320, background: '#FFFFFF' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: '#037B7E' }}>{tenantDisplayName}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, margin: '4px 0', color: '#062B62' }}>{tubeLabelTest.test_name}</div>
+                {tubeLabelTest.barcode_svg ? (
+                  <div dangerouslySetInnerHTML={{ __html: tubeLabelTest.barcode_svg }} style={{ margin: '8px 0', display: 'flex', justifyContent: 'center' }} />
+                ) : (
+                  <div style={{ fontFamily: 'monospace', fontSize: 18, fontWeight: 900, letterSpacing: 2, margin: '8px 0', color: '#062B62' }} dir="ltr">
+                    {tubeLabelTest.specimen_id}
+                  </div>
+                )}
+                <div style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }} dir="ltr">{tubeLabelTest.specimen_id}</div>
+                <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
+                  {translateDynamic(tubeLabelTest.specimen_type || 'Blood', lang)} · {new Date(tubeLabelTest.created_at || Date.now()).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB')}
+                </div>
+              </div>
+
+              <div className="row" style={{ justifyContent: 'center', gap: 10, marginTop: 16 }}>
+                <button type="button" onClick={() => window.print()}>{t('printLabel')}</button>
+                <button type="button" className="btn" onClick={() => setTubeLabelTest(null)}>{t('close')}</button>
+              </div>
             </div>
           </div>
         </div>

@@ -53,6 +53,15 @@ function Layout({ children }) {
   const sidebarCtx = useSidebarMenu();
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      setSidebarOpen(window.innerWidth > 860);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
     if (!session) return;
     try { sessionStorage.setItem(LOGIN_PATH_KEY, loginPathForSession(session)); } catch {}
     let live = true;
@@ -120,7 +129,7 @@ function Layout({ children }) {
           </nav>
           <span className="spacer" />
           <button onClick={toggle}>{t('language')}</button>
-          {session && <span className="muted">{session.profile?.full_name || session.email}</span>}
+          {session && <span className="muted alo-brand-user-name">{session.profile?.full_name || session.email}</span>}
           {session && <button onClick={doLogout}>{t('logout')}</button>}
         </header>
         <main className="wrap">{children}</main>
@@ -180,7 +189,7 @@ function Layout({ children }) {
         </Link>
         <span className="spacer" />
         <button onClick={toggle}>{t('language')}</button>
-        {session && <span className="muted">{session.profile?.full_name || session.staff?.full_name || session.email}</span>}
+        {session && <span className="muted alo-brand-user-name">{session.profile?.full_name || session.staff?.full_name || session.email}</span>}
         {session && <button onClick={doLogout}>{t('logout')}</button>}
       </header>
 
@@ -275,6 +284,10 @@ function PublicOrPatientHome() {
   return <Home />;
 }
 
+function PublicShell({ children }) {
+  return <div className="alo-brand-portal alo-public-shell">{children}</div>;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -286,14 +299,14 @@ export default function App() {
         <Route path="/hospital-login" element={<Login forcedPortal="hospital" />} />
         <Route path="/activate-account" element={<ActivateAccount />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/kiosk" element={<Kiosk />} />
-        <Route path="/checkin/:qrToken" element={<QrCheckin />} />
-        <Route path="/screen" element={<WaitingScreen />} />
-        <Route path="/screen/:pin" element={<WaitingScreen />} />
-        <Route path="/p/:code" element={<PatientTracker />} />
-        <Route path="/upload-reports/:token" element={<ReportsUpload />} />
+        <Route path="/kiosk" element={<PublicShell><Kiosk /></PublicShell>} />
+        <Route path="/checkin/:qrToken" element={<PublicShell><QrCheckin /></PublicShell>} />
+        <Route path="/screen" element={<PublicShell><WaitingScreen /></PublicShell>} />
+        <Route path="/screen/:pin" element={<PublicShell><WaitingScreen /></PublicShell>} />
+        <Route path="/p/:code" element={<PublicShell><PatientTracker /></PublicShell>} />
+        <Route path="/upload-reports/:token" element={<PublicShell><ReportsUpload /></PublicShell>} />
         <Route path="/review/:token" element={<Review />} />
-        <Route path="/review/intl/:token" element={<IntlReview />} />
+        <Route path="/review/intl/:token" element={<PublicShell><IntlReview /></PublicShell>} />
 
         {/* Public Landing & Patient Portal */}
         <Route path="/" element={<PublicOrPatientHome />} />
