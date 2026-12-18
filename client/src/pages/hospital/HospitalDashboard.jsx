@@ -944,7 +944,19 @@ export default function HospitalDashboard() {
                   </h2>
                   <button onClick={() => setActiveCase(null)}>{dirArrow('back', lang)} {t('backToQueue')}</button>
                 </div>
-                <p className="muted">{t('mrnShort')}: <span dir="ltr">{activeCase.patient?.mrn}</span> · {t('caseLabel')}: <span dir="ltr">{activeCase.case_number}</span> · {t('complaintLabel')}: {activeCase.case_summary}</p>
+                <p className="muted">
+                  {t('mrnShort')}: <span dir="ltr">{activeCase.patient?.mrn || '—'}</span>
+                  {' · '}{t('caseLabel')}: <span dir="ltr">{activeCase.case_number}</span>
+                  {activeCase.appointment_date ? ` · ${activeCase.appointment_date}${activeCase.appointment_time ? ` ${activeCase.appointment_time}` : ''}` : ''}
+                  {activeCase.patient?.gender ? ` · ${translateStatus(activeCase.patient.gender, lang)}` : ''}
+                  {activeCase.patient?.dob ? ` · ${t('dob')}: ${activeCase.patient.dob}` : ''}
+                </p>
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: '0.9rem' }}>
+                  <div><strong>{t('complaintLabel')}:</strong> {activeCase.case_summary || '—'}</div>
+                  {activeCase.patient_question && (
+                    <div style={{ marginTop: 4 }}><strong>{t('symptoms')}:</strong> {activeCase.patient_question}</div>
+                  )}
+                </div>
 
                 <Field label={t('doctorNotesDiagnosis')}>
                   <textarea

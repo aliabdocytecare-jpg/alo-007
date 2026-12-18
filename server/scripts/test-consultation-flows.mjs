@@ -247,6 +247,8 @@ const IDS = {
   hospReception: '44444444-4444-4444-8444-444444444443',
   hospLab: '44444444-4444-4444-8444-444444444444',
   hospPharmacy: '44444444-4444-4444-8444-444444444445',
+  hospAdmin: '44444444-4444-4444-8444-444444444446',
+  hospBDoc: '44444444-4444-4444-8444-444444444447',
   aloNurse: '55555555-5555-4555-8555-555555555551',
   aloOnlineDoc: '55555555-5555-4555-8555-555555555552',
   aloOnlineDocOther: '55555555-5555-4555-8555-555555555553',
@@ -271,6 +273,8 @@ const mem = createMemoryDb({
     { id: IDS.hospReception, hospital_id: IDS.hospA, role: 'reception', full_name: 'Reception A', is_active: true, email: 'rec@hospa.sa', phone_e164: '+966500000003' },
     { id: IDS.hospLab, hospital_id: IDS.hospA, role: 'lab', full_name: 'Lab Tech A', is_active: true, email: 'lab@hospa.sa', phone_e164: '+966500000004' },
     { id: IDS.hospPharmacy, hospital_id: IDS.hospA, role: 'pharmacy', full_name: 'Pharmacist A', is_active: true, email: 'rx@hospa.sa', phone_e164: '+966500000005' },
+    { id: IDS.hospAdmin, hospital_id: IDS.hospA, role: 'hospital_admin', full_name: 'Admin Hospital A', is_active: true, email: 'admin@hospa.sa', phone_e164: '+966500000009' },
+    { id: IDS.hospBDoc, hospital_id: IDS.hospB, role: 'doctor', full_name: 'Dr. Clinic B', specialty: 'Cardiology', is_active: true, email: 'doc@hospb.sa', phone_e164: '+966500000010' },
     { id: IDS.aloNurse, hospital_id: null, role: 'nurse', full_name: 'ALO Nurse Nadia', is_active: true, email: 'nurse@alodoc.online', phone_e164: '+966500000006' },
     { id: IDS.aloOnlineDoc, hospital_id: null, role: 'doctor', full_name: 'Dr. Online Telehealth', specialty: 'Internal Medicine', is_active: true, email: 'online@alodoc.online', phone_e164: '+966500000007' },
     { id: IDS.aloOnlineDocOther, hospital_id: null, role: 'doctor', full_name: 'Dr. Other Online', specialty: 'Cardiology', is_active: true, email: 'other@alodoc.online', phone_e164: '+966500000008' }
@@ -322,7 +326,9 @@ const TOKENS = {
   hospDoc2: tokenFor({ sub: IDS.hospDoc2, role: 'doctor', kind: 'staff', hospital_id: IDS.hospA }),
   hospReception: tokenFor({ sub: IDS.hospReception, role: 'reception', kind: 'staff', hospital_id: IDS.hospA }),
   hospLab: tokenFor({ sub: IDS.hospLab, role: 'lab', kind: 'staff', hospital_id: IDS.hospA }),
-  hospPharmacy: tokenFor({ sub: IDS.hospPharmacy, role: 'pharmacy', kind: 'staff', hospital_id: IDS.hospA })
+  hospPharmacy: tokenFor({ sub: IDS.hospPharmacy, role: 'pharmacy', kind: 'staff', hospital_id: IDS.hospA }),
+  hospAdmin: tokenFor({ sub: IDS.hospAdmin, role: 'hospital_admin', kind: 'staff', hospital_id: IDS.hospA }),
+  hospBDoc: tokenFor({ sub: IDS.hospBDoc, role: 'doctor', kind: 'staff', hospital_id: IDS.hospB })
 };
 
 let server;
@@ -342,14 +348,14 @@ test.after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
 });
 
-async function apiReq(method, path, { token, body } = {}) {
+async function apiReq(method, path, { token, body, formData } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(`${baseUrl}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined
+    body: formData !== undefined ? formData : (body !== undefined ? JSON.stringify(body) : undefined)
   });
   const data = await res.json().catch(() => null);
   return { status: res.status, data };
@@ -762,4 +768,310 @@ test('4. International Medical Opinion & RBAC boundaries preserved', async () =>
   assert.equal((await apiReq('GET', '/hospital/cases', { token: TOKENS.aloNurse })).status, 403);
   assert.equal((await apiReq('GET', '/staff/intl-opinions', { token: TOKENS.hospDoc1 })).status, 403);
   assert.equal((await apiReq('POST', '/walkin-bookings', { token: TOKENS.aloNurse, body: {} })).status, 403);
+});
+
+test('5. Finding 1: Remote cases API authorization rejects hospital-tenant accounts', async () => {
+  const existingOnlineCase = (mem.tables.get('cases') || []).find(c => c.service_subtype === 'ONLINE');
+  assert.ok(existingOnlineCase, 'Expected an existing remote online case from Test 3');
+
+  // Platform patient and authorized platform doctor can access remote cases
+  assert.equal((await apiReq('GET', '/cases', { token: TOKENS.patient })).status, 200);
+  assert.equal((await apiReq('GET', `/cases/${existingOnlineCase.id}`, { token: TOKENS.patient })).status, 200);
+  const docCases = await apiReq('GET', '/cases', { token: TOKENS.aloDoctor });
+  assert.equal(docCases.status, 200);
+  assert.ok(docCases.data.some(c => c.id === existingOnlineCase.id));
+  assert.equal((await apiReq('GET', `/cases/${existingOnlineCase.id}`, { token: TOKENS.aloDoctor })).status, 200);
+  assert.equal((await apiReq('GET', `/cases/${existingOnlineCase.id}`, { token: TOKENS.aloDoctorOther })).status, 403);
+
+  // All hospital-tenant roles (including hospital doctor, hospital_admin, reception, lab, pharmacy) get 403 on list & detail
+  for (const [label, tok] of [
+    ['hospDoc1', TOKENS.hospDoc1],
+    ['hospAdmin', TOKENS.hospAdmin],
+    ['hospReception', TOKENS.hospReception],
+    ['hospLab', TOKENS.hospLab],
+    ['hospPharmacy', TOKENS.hospPharmacy]
+  ]) {
+    const listRes = await apiReq('GET', '/cases', { token: tok });
+    assert.equal(listRes.status, 403, `${label} must get 403 on GET /cases`);
+    assert.equal(listRes.data?.code, 'HOSPITAL_TENANT_FORBIDDEN');
+
+    const detailRes = await apiReq('GET', `/cases/${existingOnlineCase.id}`, { token: tok });
+    assert.equal(detailRes.status, 403, `${label} must get 403 on GET /cases/:id`);
+    assert.equal(detailRes.data?.code, 'HOSPITAL_TENANT_FORBIDDEN');
+  }
+});
+
+test('6. Finding 2: Hospital doctor single-case authorization & cross-tenant isolation', async () => {
+  // Create a fresh assigned case for hospDoc1 and an unassigned case in hospA via reception
+  const patRes = await db.from('hospital_patients').insert({
+    hospital_id: IDS.hospA,
+    full_name: 'F2 Walkin Patient',
+    phone: '+966522222222',
+    gender: 'MALE'
+  }).select().single();
+  assert.ok(patRes.data?.id);
+
+  const assignedCreate = await apiReq('POST', '/hospital/cases', {
+    token: TOKENS.hospReception,
+    body: {
+      hospital_patient_id: patRes.data.id,
+      assigned_doctor_id: IDS.hospDoc1,
+      requested_specialty: 'Cardiology',
+      case_summary: 'Palpitations for 3 days',
+      patient_question: 'Chest fluttering after exercise'
+    }
+  });
+  assert.equal(assignedCreate.status, 201);
+  const assignedCaseId = assignedCreate.data.case.id;
+
+  const unassignedCreate = await apiReq('POST', '/hospital/cases', {
+    token: TOKENS.hospReception,
+    body: {
+      hospital_patient_id: patRes.data.id,
+      requested_specialty: 'Cardiology',
+      case_summary: 'Unassigned walk-in complaint'
+    }
+  });
+  assert.equal(unassignedCreate.status, 201);
+  const unassignedCaseId = unassignedCreate.data.case.id;
+
+  // Assigned doctor (hospDoc1) succeeds on GET, opinion, lab, medication
+  assert.equal((await apiReq('GET', `/hospital/cases/${assignedCaseId}`, { token: TOKENS.hospDoc1 })).status, 200);
+  assert.equal((await apiReq('POST', `/hospital/cases/${assignedCaseId}/opinion`, {
+    token: TOKENS.hospDoc1,
+    body: { doctor_opinion: 'Order ECG and Troponin.' }
+  })).status, 200);
+  assert.equal((await apiReq('POST', '/hospital/lab/tests', {
+    token: TOKENS.hospDoc1,
+    body: { hospital_case_id: assignedCaseId, test_name: 'Troponin I', specimen_type: 'Blood', priority: 'urgent' }
+  })).status, 201);
+  assert.equal((await apiReq('POST', `/hospital/cases/${assignedCaseId}/medications`, {
+    token: TOKENS.hospDoc1,
+    body: { medications: [{ drug_name: 'Bisoprolol', dosage: '2.5mg', frequency: 'Once daily', duration_days: 14 }] }
+  })).status, 201);
+
+  // Another doctor in SAME hospital (hospDoc2) gets 403 on all 4 endpoints for hospDoc1's case
+  assert.equal((await apiReq('GET', `/hospital/cases/${assignedCaseId}`, { token: TOKENS.hospDoc2 })).status, 403);
+  assert.equal((await apiReq('POST', `/hospital/cases/${assignedCaseId}/opinion`, {
+    token: TOKENS.hospDoc2,
+    body: { doctor_opinion: 'Unauthorized edit' }
+  })).status, 403);
+  assert.equal((await apiReq('POST', '/hospital/lab/tests', {
+    token: TOKENS.hospDoc2,
+    body: { hospital_case_id: assignedCaseId, test_name: 'CBC', specimen_type: 'Blood' }
+  })).status, 403);
+  assert.equal((await apiReq('POST', `/hospital/cases/${assignedCaseId}/medications`, {
+    token: TOKENS.hospDoc2,
+    body: { medications: [{ drug_name: 'Aspirin', dosage: '81mg', frequency: 'Daily', duration_days: 7 }] }
+  })).status, 403);
+
+  // Any doctor gets 403 on UNASSIGNED case
+  assert.equal((await apiReq('GET', `/hospital/cases/${unassignedCaseId}`, { token: TOKENS.hospDoc1 })).status, 403);
+  assert.equal((await apiReq('POST', `/hospital/cases/${unassignedCaseId}/opinion`, {
+    token: TOKENS.hospDoc1,
+    body: { doctor_opinion: 'Should fail on unassigned' }
+  })).status, 403);
+  assert.equal((await apiReq('POST', '/hospital/lab/tests', {
+    token: TOKENS.hospDoc1,
+    body: { hospital_case_id: unassignedCaseId, test_name: 'CBC' }
+  })).status, 403);
+  assert.equal((await apiReq('POST', `/hospital/cases/${unassignedCaseId}/medications`, {
+    token: TOKENS.hospDoc1,
+    body: { medications: [{ drug_name: 'Aspirin', dosage: '81mg', frequency: 'Daily', duration_days: 7 }] }
+  })).status, 403);
+
+  // Reception and hospital_admin retain tenant-level access to both assigned & unassigned cases
+  assert.equal((await apiReq('GET', `/hospital/cases/${assignedCaseId}`, { token: TOKENS.hospReception })).status, 200);
+  assert.equal((await apiReq('GET', `/hospital/cases/${unassignedCaseId}`, { token: TOKENS.hospReception })).status, 200);
+  assert.equal((await apiReq('GET', `/hospital/cases/${assignedCaseId}`, { token: TOKENS.hospAdmin })).status, 200);
+  assert.equal((await apiReq('GET', `/hospital/cases/${unassignedCaseId}`, { token: TOKENS.hospAdmin })).status, 200);
+
+  // Cross-hospital access remains blocked (404)
+  assert.equal((await apiReq('GET', `/hospital/cases/${assignedCaseId}`, { token: TOKENS.hospBDoc })).status, 404);
+
+  // Hospital document upload authorization
+  const uploadDoc = (caseId, token) => {
+    const fd = new FormData();
+    fd.append('category', 'clinical_note');
+    fd.append('file', new Blob(['%PDF-1.4\n%auth-test'], { type: 'application/pdf' }), 'clinic-note.pdf');
+    return apiReq('POST', `/hospital/cases/${caseId}/documents`, { token, formData: fd });
+  };
+  assert.equal((await uploadDoc(assignedCaseId, TOKENS.hospDoc1)).status, 201, 'Assigned doctor upload must succeed');
+  assert.equal((await uploadDoc(assignedCaseId, TOKENS.hospDoc2)).status, 403, 'Other same-hospital doctor upload must be rejected (403)');
+  assert.equal((await uploadDoc(unassignedCaseId, TOKENS.hospDoc1)).status, 403, 'Unassigned case upload by doctor must be rejected (403)');
+  assert.equal((await uploadDoc(assignedCaseId, TOKENS.hospBDoc)).status, 404, 'Cross-hospital doctor upload must be rejected (404)');
+});
+
+test('7. Finding 3: Terminal-state clinical write guards & Meet URL visibility for doctors', async () => {
+  // Fresh online consultation case assigned to aloOnlineDoc
+  const patRes = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: {
+      service_type: 'CONSULTATION',
+      service_subtype: 'ONLINE',
+      specialty: 'Internal Medicine',
+      doctor_id: IDS.aloOnlineDoc,
+      preferred_date: tomorrowStr,
+      preferred_time: '16:00',
+      reason: 'Finding 3 terminal protection test'
+    }
+  });
+  assert.equal(patRes.status, 201);
+  const f3CaseId = patRes.data.id;
+
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/confirm-payment`, { token: TOKENS.aloNurse, body: { note: 'paid' } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/assign`, { token: TOKENS.aloNurse, body: { staff_id: IDS.aloOnlineDoc } })).status, 200);
+
+  const nowSoon = new Date(Date.now() + 3 * 60_000).toISOString();
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/schedule`, {
+    token: TOKENS.aloNurse,
+    body: { scheduled_at: nowSoon, meet_url: 'https://meet.google.com/xyz-abcd-efg' }
+  })).status, 200);
+
+  // Active IN_PROGRESS state: doctor sees Meet URL, joinable=true, and clinical writes succeed
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/start`, { token: TOKENS.aloDoctor })).status, 200);
+  const activeDocView = await apiReq('GET', `/cases/${f3CaseId}`, { token: TOKENS.aloDoctor });
+  assert.equal(activeDocView.status, 200);
+  assert.equal(activeDocView.data.consultation.meet_url, 'https://meet.google.com/xyz-abcd-efg');
+  assert.equal(activeDocView.data.consultation.joinable, true);
+
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/notes`, {
+    token: TOKENS.aloDoctor,
+    body: { diagnosis: 'Mild dehydration', plan: 'Oral hydration' }
+  })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/recommend-tests`, {
+    token: TOKENS.aloDoctor,
+    body: { tests: [{ test_name: 'Electrolytes', notes: 'Baseline check' }] }
+  })).status, 201);
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/prescriptions`, {
+    token: TOKENS.aloDoctor,
+    body: { prescriptions: [{ drug_name: 'ORS Sachets', dosage: '1 packet', frequency: 'PRN', duration: '5 days' }] }
+  })).status, 201);
+
+  // REPORT_SUBMITTED state: doctor loses live Meet URL & joinable=false
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/report`, {
+    token: TOKENS.aloDoctor,
+    body: { report: 'Maintain hydration and monitor electrolytes.' }
+  })).status, 200);
+  const repDocView = await apiReq('GET', `/cases/${f3CaseId}`, { token: TOKENS.aloDoctor });
+  assert.equal(repDocView.status, 200);
+  assert.equal(repDocView.data.status, 'REPORT_SUBMITTED');
+  assert.equal(repDocView.data.consultation.meet_url, null);
+  assert.equal(repDocView.data.consultation.joinable, false);
+
+  // COMPLETED state: doctor loses Meet URL and clinical writes are rejected with 409 CASE_TERMINAL
+  assert.equal((await apiReq('POST', `/cases/${f3CaseId}/release`, {
+    token: TOKENS.aloNurse,
+    body: { final_report_ar: 'حافظ على الترطيب.' }
+  })).status, 200);
+  const compDocView = await apiReq('GET', `/cases/${f3CaseId}`, { token: TOKENS.aloDoctor });
+  assert.equal(compDocView.data.status, 'COMPLETED');
+  assert.equal(compDocView.data.consultation.meet_url, null);
+  assert.equal(compDocView.data.consultation.joinable, false);
+
+  for (const [ep, body] of [
+    [`/cases/${f3CaseId}/notes`, { diagnosis: 'Late note' }],
+    [`/cases/${f3CaseId}/prescriptions`, { prescriptions: [{ drug_name: 'Late Drug', dosage: '1mg' }] }],
+    [`/cases/${f3CaseId}/recommend-tests`, { tests: [{ test_name: 'Late Test' }] }]
+  ]) {
+    const res = await apiReq('POST', ep, { token: TOKENS.aloDoctor, body });
+    assert.equal(res.status, 409, `${ep} must reject COMPLETED case with 409`);
+    assert.equal(res.data?.code, 'CASE_TERMINAL');
+  }
+
+  // CANCELLED state: create & cancel via DB status check, confirm doctor meet_url stripped and writes return 409
+  const cancelCaseRes = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: {
+      service_type: 'CONSULTATION',
+      service_subtype: 'ONLINE',
+      specialty: 'Cardiology',
+      doctor_id: IDS.aloOnlineDoc,
+      preferred_date: tomorrowStr,
+      preferred_time: '17:00',
+      reason: 'Cancelled case terminal test'
+    }
+  });
+  assert.equal(cancelCaseRes.status, 201);
+  const cancelId = cancelCaseRes.data.id;
+  assert.equal((await apiReq('POST', `/cases/${cancelId}/confirm-payment`, { token: TOKENS.aloNurse, body: { note: 'ok' } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${cancelId}/assign`, { token: TOKENS.aloNurse, body: { staff_id: IDS.aloOnlineDoc } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${cancelId}/schedule`, {
+    token: TOKENS.aloNurse,
+    body: { scheduled_at: nowSoon, meet_url: 'https://meet.google.com/can-cell-edf' }
+  })).status, 200);
+  await db.from('cases').update({ status: 'CANCELLED' }).eq('id', cancelId);
+
+  const cancDocView = await apiReq('GET', `/cases/${cancelId}`, { token: TOKENS.aloDoctor });
+  assert.equal(cancDocView.status, 200);
+  assert.equal(cancDocView.data.consultation.meet_url, null);
+  assert.equal(cancDocView.data.consultation.joinable, false);
+
+  const cancPatView = await apiReq('GET', `/cases/${cancelId}`, { token: TOKENS.patient });
+  assert.equal(cancPatView.status, 200);
+  assert.equal(cancPatView.data.consultation.meet_url, null);
+  assert.equal(cancPatView.data.consultation.joinable, false);
+
+  for (const [ep, body] of [
+    [`/cases/${cancelId}/notes`, { diagnosis: 'Cancelled note' }],
+    [`/cases/${cancelId}/prescriptions`, { prescriptions: [{ drug_name: 'Cancelled Drug', dosage: '1mg' }] }],
+    [`/cases/${cancelId}/recommend-tests`, { tests: [{ test_name: 'Cancelled Test' }] }]
+  ]) {
+    const res = await apiReq('POST', ep, { token: TOKENS.aloDoctor, body });
+    assert.equal(res.status, 409, `${ep} must reject CANCELLED case with 409`);
+    assert.equal(res.data?.code, 'CASE_TERMINAL');
+  }
+
+  // FOLLOW_UP terminal state (REPORT_SUBMITTED -> COMPLETED -> FOLLOW_UP via submitReport follow_up_recommended: true)
+  const fuRes = await apiReq('POST', '/cases', {
+    token: TOKENS.patient,
+    body: {
+      service_type: 'CONSULTATION',
+      service_subtype: 'ONLINE',
+      specialty: 'Internal Medicine',
+      doctor_id: IDS.aloOnlineDoc,
+      preferred_date: tomorrowStr,
+      preferred_time: '18:00',
+      reason: 'FOLLOW_UP terminal protection test'
+    }
+  });
+  assert.equal(fuRes.status, 201);
+  const fuId = fuRes.data.id;
+  assert.equal((await apiReq('POST', `/cases/${fuId}/confirm-payment`, { token: TOKENS.aloNurse, body: { note: 'ok' } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${fuId}/assign`, { token: TOKENS.aloNurse, body: { staff_id: IDS.aloOnlineDoc } })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${fuId}/schedule`, {
+    token: TOKENS.aloNurse,
+    body: { scheduled_at: nowSoon, meet_url: 'https://meet.google.com/fol-lowu-pab' }
+  })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${fuId}/start`, { token: TOKENS.aloDoctor })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${fuId}/report`, {
+    token: TOKENS.aloDoctor,
+    body: {
+      report: 'Needs follow-up lab review in 2 weeks.',
+      follow_up_recommended: true,
+      follow_up_timeframe: '2 weeks',
+      follow_up_type: 'ONLINE',
+      follow_up_reason: 'Review lab trend'
+    }
+  })).status, 200);
+  assert.equal((await apiReq('POST', `/cases/${fuId}/release`, {
+    token: TOKENS.aloNurse,
+    body: { final_report_ar: 'يوصى بمتابعة النتائج بعد أسبوعين.' }
+  })).status, 200);
+
+  const fuDocView = await apiReq('GET', `/cases/${fuId}`, { token: TOKENS.aloDoctor });
+  assert.equal(fuDocView.status, 200);
+  assert.equal(fuDocView.data.status, 'FOLLOW_UP');
+  assert.equal(fuDocView.data.consultation.meet_url, null);
+  assert.equal(fuDocView.data.consultation.joinable, false);
+
+  for (const [ep, body] of [
+    [`/cases/${fuId}/notes`, { diagnosis: 'Follow-up terminal note' }],
+    [`/cases/${fuId}/prescriptions`, { prescriptions: [{ drug_name: 'Closed-state Drug', dosage: '1mg' }] }],
+    [`/cases/${fuId}/recommend-tests`, { tests: [{ test_name: 'Closed-state Test' }] }]
+  ]) {
+    const res = await apiReq('POST', ep, { token: TOKENS.aloDoctor, body });
+    assert.equal(res.status, 409, `${ep} must reject FOLLOW_UP closed case with 409`);
+    assert.equal(res.data?.code, 'CASE_TERMINAL');
+  }
 });

@@ -1,6 +1,7 @@
 // DEC-056: Hospital Lab Workflow Controller (Catalogue, Orders, Specimen Barcodes & Results)
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
+import { assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 import { generateBarcode128Svg, encodeCode128B } from '../lib/barcode128.js';
 
 function generateSpecimenId(shortName) {
@@ -100,12 +101,13 @@ export const requestLabTest = ah(async (req, res) => {
 
   const { data: c, error: caseErr } = await db
     .from('hospital_cases')
-    .select('id, hospital_patient_id, status')
+    .select('id, hospital_patient_id, status, assigned_doctor_id')
     .eq('id', hospital_case_id)
     .eq('hospital_id', req.tenant.id)
     .maybeSingle();
 
   if (caseErr || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   const rawItems = Array.isArray(tests) ? tests : [req.body];
   const catIds = [...new Set(rawItems.map(i => i?.test_catalogue_id).filter(Boolean))];

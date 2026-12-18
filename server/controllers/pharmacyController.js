@@ -1,6 +1,7 @@
 // DEC-056: Hospital Pharmacy Dispensing Controller
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
+import { assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 
 /**
  * GET /api/v1/hospital/pharmacy/queue
@@ -60,12 +61,13 @@ export const prescribeMedication = ah(async (req, res) => {
 
   const { data: c, error: caseErr } = await db
     .from('hospital_cases')
-    .select('id, status')
+    .select('id, status, assigned_doctor_id')
     .eq('id', caseId)
     .eq('hospital_id', req.tenant.id)
     .maybeSingle();
 
   if (caseErr || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   const payloads = rawItems
     .map(item => {

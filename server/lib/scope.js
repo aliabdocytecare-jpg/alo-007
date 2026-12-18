@@ -13,6 +13,13 @@ export function scoped(req, table) {
   return db.from(table).select().eq('hospital_id', req.tenant.id);
 }
 
+export function assertHospitalDoctorCaseAccess(caseRecord, staff) {
+  if (!caseRecord || !staff) return;
+  if (staff.role === 'doctor' && String(caseRecord.assigned_doctor_id || '') !== String(staff.id)) {
+    throw httpError(403, 'Forbidden: this case is not assigned to you.', 'CASE_ACCESS_DENIED');
+  }
+}
+
 /**
  * Middleware that loads a hospital case by ID and asserts it belongs to the current tenant.
  * Mismatch returns 404 (Not Found) rather than 403 to prevent cross-tenant existence probing.
@@ -41,6 +48,10 @@ export async function loadHospitalCase(req, res, next) {
 
     if (!c) {
       return res.status(404).json({ error: 'Case not found' });
+    }
+
+    if (req.staff?.role === 'doctor' && String(c.assigned_doctor_id || '') !== String(req.staff.id)) {
+      return res.status(403).json({ error: 'Forbidden: this case is not assigned to you.', code: 'CASE_ACCESS_DENIED' });
     }
 
     req.hospitalCase = c;

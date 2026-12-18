@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import multer from 'multer';
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
-import { sanitizeHospitalCaseForRole } from '../lib/scope.js';
+import { sanitizeHospitalCaseForRole, assertHospitalDoctorCaseAccess } from '../lib/scope.js';
 import { buildHospitalClinicVisitPdf } from '../services/pdfReportService.js';
 import { notify } from '../services/notificationService.js';
 import {
@@ -273,6 +273,7 @@ export const getHospitalCaseDetail = ah(async (req, res) => {
   if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-req-')) {
     const mockCase = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, id);
     if (!mockCase) throw httpError(404, 'Case not found');
+    assertHospitalDoctorCaseAccess(mockCase, req.staff);
     const sanitized = sanitizeHospitalCaseForRole(mockCase, req.staff.role);
     return res.json({ ok: true, mock_mode: true, case: sanitized });
   }
@@ -285,6 +286,7 @@ export const getHospitalCaseDetail = ah(async (req, res) => {
     .maybeSingle();
 
   if (error || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   // Related data
   const [patientRes, doctorRes, timelineRes, docsRes, labRes, medsRes] = await Promise.all([
@@ -319,6 +321,9 @@ export const saveDoctorOpinion = ah(async (req, res) => {
   const { doctor_opinion, case_summary, follow_up, completed } = req.body;
 
   if (isLocalMockQrReceptionEnabled() && String(id).startsWith('qr-req-')) {
+    const existingMock = await getQrCheckinRequestRepository().findByIdAndHospital(req.tenant.id, id);
+    if (!existingMock) throw httpError(404, 'Case not found');
+    assertHospitalDoctorCaseAccess(existingMock, req.staff);
     const isComplete = Boolean(completed || req.body.status === 'completed');
     const updatedMock = await getQrCheckinRequestRepository().saveDoctorOpinion({
       hospitalId: req.tenant.id,
@@ -338,6 +343,7 @@ export const saveDoctorOpinion = ah(async (req, res) => {
     .maybeSingle();
 
   if (findErr || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   const updates = {};
   if (doctor_opinion !== undefined) updates.doctor_opinion = doctor_opinion;
@@ -412,12 +418,13 @@ export const uploadHospitalDocument = ah(async (req, res) => {
 
   const { data: c, error: findErr } = await db
     .from('hospital_cases')
-    .select('id, hospital_id')
+    .select('id, hospital_id, assigned_doctor_id')
     .eq('id', id)
     .eq('hospital_id', req.tenant.id)
     .maybeSingle();
 
   if (findErr || !c) throw httpError(404, 'Case not found');
+  assertHospitalDoctorCaseAccess(c, req.staff);
 
   const ext = (req.file.originalname.split('.').pop() || '').toLowerCase();
   const mimeType = ALLOWED_MIME[ext];

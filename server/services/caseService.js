@@ -135,6 +135,10 @@ export async function completeService(caseId, { actorId, actorRole, note = null 
 }
 
 export async function listCasesForRole(session) {
+  if (!session) throw httpError(401, 'Not authenticated');
+  if (session.hospital_id) {
+    throw httpError(403, 'Forbidden: hospital tenant accounts cannot access platform remote cases', 'HOSPITAL_TENANT_FORBIDDEN');
+  }
   if (session.role === 'patient') {
     const { data } = await db.from('cases').select()
       .eq('patient_id', session.sub).order('updated_at', { ascending: false });
@@ -205,9 +209,12 @@ export async function listCasesForRole(session) {
     const { data } = await db.from('cases').select().in('id', ids).order('updated_at', { ascending: false });
     return attachListExtras(data || []);
   }
-  // ALO Nurse, Coordinator, and Admin see ALL clinic cases
-  const { data } = await db.from('cases').select().order('updated_at', { ascending: false }).limit(500);
-  return attachListExtras(data || []);
+  if (['nurse', 'coordinator', 'admin'].includes(session.role)) {
+    // ALO Nurse, Coordinator, and Admin see ALL platform remote cases
+    const { data } = await db.from('cases').select().order('updated_at', { ascending: false }).limit(500);
+    return attachListExtras(data || []);
+  }
+  throw httpError(403, 'Forbidden', 'FORBIDDEN');
 }
 
 async function caseBundle(c) {
@@ -251,6 +258,13 @@ async function caseBundle(c) {
 
 // BR-016: patient never sees internal terminology. BR-014/015: draft/release gating.
 export async function getCaseForRole(c, session, lang = 'en') {
+  if (!session) throw httpError(401, 'Not authenticated');
+  if (session.hospital_id) {
+    throw httpError(403, 'Forbidden: hospital tenant accounts cannot access platform remote cases', 'HOSPITAL_TENANT_FORBIDDEN');
+  }
+  if (!['patient', 'doctor', 'nurse', 'coordinator', 'admin'].includes(session.role)) {
+    throw httpError(403, 'Forbidden', 'FORBIDDEN');
+  }
   const b = await caseBundle(c);
   const base = {
     id: c.id, case_number: c.case_number, service_type: c.service_type, service_subtype: c.service_subtype,
@@ -321,6 +335,12 @@ export async function getCaseForRole(c, session, lang = 'en') {
 
   // Staff view (nurse / doctor / coordinator / admin)
   // Unified ALO Nurse Desk: Nurse has full visibility to clinical reviews to release final reports
+  const doctorClosedStates = ['COMPLETED', 'CANCELLED', 'FOLLOW_UP', 'REPORT_SUBMITTED'];
+  const isDoctorClosed = session.role === 'doctor' && doctorClosedStates.includes(c.status);
+  const doctorJoinable = b.consultation?.meet_url && !isDoctorClosed && (
+    c.status === 'IN_PROGRESS' ||
+    (b.consultation.scheduled_at && Date.now() >= new Date(b.consultation.scheduled_at).getTime() - 15 * 60_000)
+  );
   const out = {
     ...base, patient: b.patient, documents: b.documents, timeline: b.timeline,
     assignments: b.assignments, vitals: b.vitals, prescriptions: b.prescriptions,
@@ -334,6 +354,9 @@ export async function getCaseForRole(c, session, lang = 'en') {
     case_reviews: b.case_reviews,
     consultation: b.consultation ? {
       ...b.consultation,
+      meet_url: isDoctorClosed ? null : b.consultation.meet_url,
+      has_meet_url: Boolean(b.consultation.meet_url),
+      joinable: session.role === 'doctor' ? Boolean(doctorJoinable) : undefined,
       notes_draft: ['doctor', 'coordinator', 'nurse', 'admin'].includes(session.role) ? b.consultation.notes_draft : undefined
     } : null
   };

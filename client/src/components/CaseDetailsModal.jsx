@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useI18n, translateStatus, translateDynamic } from '../lib/i18n';
+import { useI18n, translateStatus, translateDynamic, translateRole } from '../lib/i18n';
+import { fmtDate } from '../lib/api';
 
 function getStatusTone(status) {
   const s = String(status || '').toLowerCase();
@@ -34,6 +35,10 @@ export default function CaseDetailsModal({ caseData, onClose }) {
 
   const labTests = caseData.lab_tests || [];
   const medications = caseData.medications || [];
+  const timeline = Array.isArray(caseData.timeline) ? caseData.timeline : [];
+  const apptDisplay = caseData.appointment_date
+    ? `${caseData.appointment_date}${caseData.appointment_time ? ` ${caseData.appointment_time}` : ''}`
+    : (caseData.appointment_time || '—');
   const pdfHref = `/api/v1/hospital/cases/${caseData.id}/report/pdf`;
   const pdfFilename = `Clinic_Visit_${caseData.case_number}.pdf`;
   const caseTone = getStatusTone(caseData.status);
@@ -88,6 +93,22 @@ export default function CaseDetailsModal({ caseData, onClose }) {
                   {translateStatus(caseData.status, lang)}
                 </span>
               </div>
+            </div>
+            <div className="alo-case-summary-item">
+              <span className="alo-case-summary-label">{t('appointmentTime')}</span>
+              <strong className="alo-case-summary-value" dir="ltr">{apptDisplay}</strong>
+            </div>
+          </section>
+
+          <section className="alo-case-section">
+            <div className="alo-case-section-header">
+              <h4>{t('complaintLabel')} &amp; {t('symptoms')}</h4>
+            </div>
+            <div className="alo-case-notes-panel">
+              <div><strong>{t('complaintLabel')}:</strong> {caseData.case_summary || '—'}</div>
+              {caseData.patient_question && (
+                <div style={{ marginTop: 6 }}><strong>{t('symptoms')}:</strong> {caseData.patient_question}</div>
+              )}
             </div>
           </section>
 
@@ -176,6 +197,28 @@ export default function CaseDetailsModal({ caseData, onClose }) {
                   </tbody>
                 </table>
               </div>
+            )}
+          </section>
+
+          <section className="alo-case-section">
+            <div className="alo-case-section-header">
+              <h4>{t('timeline')}</h4>
+              <span className="alo-case-count-pill" dir="ltr">{timeline.length}</span>
+            </div>
+            {timeline.length === 0 ? (
+              <div className="alo-case-empty">{t('noItems')}</div>
+            ) : (
+              <ul style={{ margin: 0, paddingInlineStart: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {timeline.map((ev, idx) => (
+                  <li key={ev.id || idx} style={{ fontSize: '0.88rem' }}>
+                    <span className="muted" dir="ltr">{ev.created_at ? fmtDate(ev.created_at) : '—'}</span>
+                    {' · '}
+                    <strong>{translateStatus(ev.to_status || ev.arrival_status, lang)}</strong>
+                    {ev.actor_role ? ` (${translateRole(ev.actor_role, lang)})` : ''}
+                    {ev.note ? ` — ${ev.note}` : ''}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>

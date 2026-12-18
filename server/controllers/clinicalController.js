@@ -2,10 +2,17 @@
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { transition } from '../services/caseService.js';
+import { TERMINAL } from '../services/stateMachine.js';
 import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { issueLink } from '../services/magicLinkService.js';
 
 const MEET_RE = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/i;
+
+function assertCaseOpenForClinicalWrite(c) {
+  if (TERMINAL.includes(c?.status)) {
+    throw httpError(409, 'This consultation is closed; clinical updates are no longer permitted.', 'CASE_TERMINAL');
+  }
+}
 
 // US-NUR-003: vitals saved with nurse + timestamp. US-NUR-004 AC3: read-only after routing.
 export const saveVitals = ah(async (req, res) => {
@@ -175,6 +182,7 @@ export const startConsultation = ah(async (req, res) => {
 
 // US-DOC-004: structured draft notes; visible to doctor + coordinator only (BR-014).
 export const saveNotes = ah(async (req, res) => {
+  assertCaseOpenForClinicalWrite(req.case);
   let { data: cons } = await db.from('consultations').select().eq('case_id', req.case.id).maybeSingle();
   if (!cons) {
     const type = req.case.service_subtype === 'IN_PERSON' ? 'IN_PERSON' : 'ONLINE';
@@ -294,6 +302,7 @@ export const listFormulary = ah(async (req, res) => {
 
 // F-RX-02 / BR-021: prescriptions attach to the case; single or batch supported.
 export const addPrescription = ah(async (req, res) => {
+  assertCaseOpenForClinicalWrite(req.case);
   const items = Array.isArray(req.body.prescriptions) ? req.body.prescriptions : [req.body];
   const rows = items
     .map(item => {
@@ -350,6 +359,7 @@ export const parentContext = ah(async (req, res) => {
 // Online Consultation Test Recommendations -> routed strictly to ALO Nursing team (never hospital technicians/pharmacy).
 export const recommendOnlineTests = ah(async (req, res) => {
   const c = req.case;
+  assertCaseOpenForClinicalWrite(c);
   if (c.service_type !== 'CONSULTATION') {
     throw httpError(409, 'Online test recommendations are only available for consultation cases.');
   }

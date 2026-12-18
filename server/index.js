@@ -140,39 +140,64 @@ api.post('/auth/staff/claim-phone', authLimiter, hospAuth.claimPhone);
 api.get('/catalog', requireAuth, cases.catalog);
 api.get('/settings/public', admin.publicSettings);
 
+// Guard for platform-only remote case endpoints (/cases*): allows patients and ALO platform staff (hospital_id must be null).
+async function requirePlatformCaseUser(req, res, next) {
+  try {
+    if (!req.session) return res.status(401).json({ error: 'Not authenticated', code: 'UNAUTHORIZED' });
+    if (req.session.hospital_id) {
+      return res.status(403).json({ error: 'Forbidden: hospital tenant accounts cannot access platform remote cases', code: 'HOSPITAL_TENANT_FORBIDDEN' });
+    }
+    if (req.session.kind === 'patient' && req.session.role === 'patient') {
+      return next();
+    }
+    const aloRoles = ['nurse', 'coordinator', 'doctor', 'admin'];
+    if (req.session.kind === 'staff' && aloRoles.includes(req.session.role)) {
+      const { data: s } = await db.from('staff_users').select('id, role, is_active, hospital_id').eq('id', req.session.sub).maybeSingle();
+      if (!s || !s.is_active) return res.status(401).json({ error: 'account_inactive', code: 'ACCOUNT_INACTIVE' });
+      if (s.hospital_id) {
+        return res.status(403).json({ error: 'Forbidden: hospital tenant accounts cannot access platform remote cases', code: 'HOSPITAL_TENANT_FORBIDDEN' });
+      }
+      return next();
+    }
+    return res.status(403).json({ error: 'Forbidden', code: 'FORBIDDEN' });
+  } catch (e) {
+    next(e);
+  }
+}
+
 // ---- Remote Cases (Part 6 matrix enforced per route) ----
-api.get('/cases', requireAuth, cases.listCases);
+api.get('/cases', requirePlatformCaseUser, cases.listCases);
 api.post('/cases', requireRole('patient'), cases.create);
-api.get('/cases/:id', requireAuth, loadCase, requireCaseAccess, cases.getOne);
-api.patch('/cases/:id/status', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.patchStatus);
-api.post('/cases/:id/confirm-payment', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.confirmPayment);
-api.post('/cases/:id/request-documents', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.requestDocuments);
-api.post('/cases/:id/assign', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.assign);
-api.post('/cases/:id/revoke-link', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.revokeLink);
-api.post('/cases/:id/reissue-link', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.reissueMagicLink);
-api.post('/cases/:id/cancel', requireAuth, loadCase, requireCaseAccess, cases.cancel); // WP4: patient or nurse/coordinator/admin can cancel
-api.post('/cases/:id/escalate', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.escalate);
-api.get('/staff/directory', requireRole('nurse', 'coordinator', 'admin'), cases.staffDirectory);
+api.get('/cases/:id', requirePlatformCaseUser, loadCase, requireCaseAccess, cases.getOne);
+api.patch('/cases/:id/status', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.patchStatus);
+api.post('/cases/:id/confirm-payment', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.confirmPayment);
+api.post('/cases/:id/request-documents', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.requestDocuments);
+api.post('/cases/:id/assign', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.assign);
+api.post('/cases/:id/revoke-link', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.revokeLink);
+api.post('/cases/:id/reissue-link', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.reissueMagicLink);
+api.post('/cases/:id/cancel', requirePlatformCaseUser, loadCase, requireCaseAccess, cases.cancel); // WP4: patient or nurse/coordinator/admin can cancel
+api.post('/cases/:id/escalate', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, cases.escalate);
+api.get('/staff/directory', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), cases.staffDirectory);
 
 // ---- Remote Case Documents (F-CASE-05) ----
-api.post('/cases/:id/documents', requireAuth, loadCase, requireCaseAccess, docs.upload.single('file'), docs.uploadDocument);
-api.get('/cases/:id/documents/:docId', requireAuth, loadCase, requireCaseAccess, docs.viewDocument);
-api.delete('/cases/:id/documents/:docId', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, docs.deleteDocument);
+api.post('/cases/:id/documents', requirePlatformCaseUser, loadCase, requireCaseAccess, docs.upload.single('file'), docs.uploadDocument);
+api.get('/cases/:id/documents/:docId', requirePlatformCaseUser, loadCase, requireCaseAccess, docs.viewDocument);
+api.delete('/cases/:id/documents/:docId', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, docs.deleteDocument);
 
 // ---- Remote Clinical Consultations (US-NUR / US-DOC / US-CRD) ----
-api.post('/cases/:id/vitals', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.saveVitals);
-api.post('/cases/:id/intake-complete', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.completeIntake);
-api.post('/cases/:id/schedule', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.schedule);
-api.patch('/cases/:id/meet-link', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.setMeetLink);
-api.post('/cases/:id/start', requireRole('doctor'), loadCase, requireCaseAccess, clinical.startConsultation);
-api.post('/cases/:id/notes', requireRole('doctor'), loadCase, requireCaseAccess, clinical.saveNotes);
-api.post('/cases/:id/report', requireRole('doctor'), loadCase, requireCaseAccess, clinical.submitReport);
-api.post('/cases/:id/release', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.releaseReport);
-api.get('/cases/:id/parent-context', requireAuth, loadCase, requireCaseAccess, clinical.parentContext);
-api.get('/formulary', requireRole('doctor', 'nurse', 'coordinator', 'admin'), clinical.listFormulary);
-api.post('/cases/:id/prescriptions', requireRole('doctor'), loadCase, requireCaseAccess, clinical.addPrescription);
-api.post('/cases/:id/recommend-tests', requireRole('doctor'), loadCase, requireCaseAccess, clinical.recommendOnlineTests);
-api.patch('/cases/:id/recommend-tests/:testId', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.updateRecommendedTestStatus);
+api.post('/cases/:id/vitals', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.saveVitals);
+api.post('/cases/:id/intake-complete', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.completeIntake);
+api.post('/cases/:id/schedule', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.schedule);
+api.patch('/cases/:id/meet-link', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.setMeetLink);
+api.post('/cases/:id/start', requirePlatformCaseUser, requireRole('doctor'), loadCase, requireCaseAccess, clinical.startConsultation);
+api.post('/cases/:id/notes', requirePlatformCaseUser, requireRole('doctor'), loadCase, requireCaseAccess, clinical.saveNotes);
+api.post('/cases/:id/report', requirePlatformCaseUser, requireRole('doctor'), loadCase, requireCaseAccess, clinical.submitReport);
+api.post('/cases/:id/release', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.releaseReport);
+api.get('/cases/:id/parent-context', requirePlatformCaseUser, loadCase, requireCaseAccess, clinical.parentContext);
+api.get('/formulary', requirePlatformCaseUser, requireRole('doctor', 'nurse', 'coordinator', 'admin'), clinical.listFormulary);
+api.post('/cases/:id/prescriptions', requirePlatformCaseUser, requireRole('doctor'), loadCase, requireCaseAccess, clinical.addPrescription);
+api.post('/cases/:id/recommend-tests', requirePlatformCaseUser, requireRole('doctor'), loadCase, requireCaseAccess, clinical.recommendOnlineTests);
+api.patch('/cases/:id/recommend-tests/:testId', requirePlatformCaseUser, requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.updateRecommendedTestStatus);
 
 // ---- Remote Magic-link review (no auth; token is the credential) ----
 api.get('/review/:token', reviewLimiter, review.openReview);
