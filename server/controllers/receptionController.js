@@ -112,21 +112,26 @@ export const getReceptionQueue = ah(async (req, res) => {
     doctor: docMap[c.assigned_doctor_id] || null
   }));
 
-  if (isLocalMockQrReceptionEnabled()) {
+  if (isLocalMockQrReceptionEnabled() && req.staff.role !== 'doctor') {
     const mockQrRows = await getQrCheckinRequestRepository().listForHospital(req.tenant.id, { todayStr });
     if (mockQrRows.length) {
       enriched = [...enriched, ...mockQrRows];
     }
   }
 
+  // Doctors must only see cases explicitly assigned to them; unassigned bookings stay in reception/admin queues.
+  const visibleRows = req.staff.role === 'doctor'
+    ? enriched.filter(c => c.assigned_doctor_id && String(c.assigned_doctor_id) === String(req.staff.id))
+    : enriched;
+
   const queue = {
-    scheduled: enriched.filter(c => c.arrival_status === 'scheduled'),
-    arrived: enriched.filter(c => c.arrival_status === 'arrived'),
-    in_clinic: enriched.filter(c => c.arrival_status === 'in_clinic'),
-    done: enriched.filter(c => c.arrival_status === 'done' || c.status === 'completed')
+    scheduled: visibleRows.filter(c => c.arrival_status === 'scheduled'),
+    arrived: visibleRows.filter(c => c.arrival_status === 'arrived'),
+    in_clinic: visibleRows.filter(c => c.arrival_status === 'in_clinic'),
+    done: visibleRows.filter(c => c.arrival_status === 'done' || c.status === 'completed')
   };
 
-  res.json({ ok: true, queue, raw: enriched });
+  res.json({ ok: true, queue, raw: visibleRows });
 });
 
 /**
@@ -397,7 +402,7 @@ export const listAppointmentRequests = ah(async (req, res) => {
  */
 export const makeAppointmentDecision = ah(async (req, res) => {
   const { id } = req.params;
-  const { decision, date, time, slot_id, decline_reason, proposed_date, proposed_time } = req.body;
+  const { decision, date, time, slot_id, doctor_id, decline_reason, proposed_date, proposed_time } = req.body;
 
   if (!['confirm', 'propose', 'decline'].includes(decision)) {
     throw httpError(400, 'decision must be confirm, propose, or decline');
@@ -420,11 +425,27 @@ export const makeAppointmentDecision = ah(async (req, res) => {
     patch.confirmed_date = date;
     patch.confirmed_time = time;
 
-    // Update case appointment date/time
-    await db.from('hospital_cases').update({
+    const casePatch = {
       appointment_date: date,
       appointment_time: time
-    }).eq('id', reqItem.hospital_case_id);
+    };
+
+    if (doctor_id) {
+      const { data: validDoc } = await db
+        .from('staff_users')
+        .select('id')
+        .eq('id', doctor_id)
+        .eq('hospital_id', req.tenant.id)
+        .eq('role', 'doctor')
+        .eq('is_active', true)
+        .maybeSingle();
+      if (!validDoc) throw httpError(400, 'Selected doctor is invalid for this hospital.');
+      casePatch.assigned_doctor_id = validDoc.id;
+      patch.doctor_id = validDoc.id;
+    }
+
+    // Update case appointment date/time (and optional assigned doctor)
+    await db.from('hospital_cases').update(casePatch).eq('id', reqItem.hospital_case_id);
 
     // Book slot if given
     if (slot_id) {
@@ -434,14 +455,53 @@ export const makeAppointmentDecision = ah(async (req, res) => {
         booked_at: new Date().toISOString()
       }).eq('id', slot_id);
     }
+
+    await db.from('hospital_case_timeline').insert({
+      hospital_id: req.tenant.id,
+      hospital_case_id: reqItem.hospital_case_id,
+      from_status: 'new',
+      to_status: 'new',
+      arrival_status: 'scheduled',
+      actor_id: req.staff?.id || null,
+      actor_role: req.staff?.role || 'reception',
+      note: `Walk-in appointment confirmed for ${date} at ${time}.`
+    });
   } else if (decision === 'propose') {
     if (!proposed_date) throw httpError(400, 'proposed_date required');
     patch.status = 'proposed';
     patch.proposed_date = proposed_date;
     patch.proposed_time = proposed_time || null;
+
+    await db.from('hospital_case_timeline').insert({
+      hospital_id: req.tenant.id,
+      hospital_case_id: reqItem.hospital_case_id,
+      from_status: 'new',
+      to_status: 'new',
+      arrival_status: 'scheduled',
+      actor_id: req.staff?.id || null,
+      actor_role: req.staff?.role || 'reception',
+      note: `Reception proposed new appointment: ${proposed_date} ${proposed_time || ''}`.trim()
+    });
   } else if (decision === 'decline') {
     patch.status = 'declined';
     patch.decline_reason = decline_reason || 'No availability';
+
+    await db.from('hospital_cases').update({ status: 'cancelled' }).eq('id', reqItem.hospital_case_id);
+    await db.from('hospital_slots').update({
+      status: 'free',
+      booked_at: null,
+      hospital_case_id: null
+    }).eq('hospital_case_id', reqItem.hospital_case_id);
+    await db.from('hospital_case_timeline').insert({
+      hospital_id: req.tenant.id,
+      hospital_case_id: reqItem.hospital_case_id,
+      from_status: 'new',
+      to_status: 'cancelled',
+      arrival_status: 'scheduled',
+      actor_id: req.staff?.id || null,
+      actor_role: req.staff?.role || 'reception',
+      note: `Walk-in appointment request declined: ${patch.decline_reason}`
+    });
   }
 
   const { data: updated, error } = await db

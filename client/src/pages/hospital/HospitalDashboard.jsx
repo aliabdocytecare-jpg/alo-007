@@ -35,8 +35,12 @@ export default function HospitalDashboard() {
   // 1. Reception State
   const [queue, setQueue] = useState({ scheduled: [], arrived: [], in_clinic: [], done: [] });
   const [checkinCode, setCheckinCode] = useState('');
-  const [newPatient, setNewPatient] = useState({ mrn: '', full_name: '', phone: '', dob: '', gender: 'MALE' });
+  const [newPatient, setNewPatient] = useState({ mrn: '', full_name: '', phone: '', dob: '', gender: 'MALE', assigned_doctor_id: '' });
   const [showNewPatient, setShowNewPatient] = useState(false);
+  const [hospitalDoctors, setHospitalDoctors] = useState([]);
+  const [apptRequests, setApptRequests] = useState([]);
+  const [confirmDrafts, setConfirmDrafts] = useState({});
+  const [assignDrafts, setAssignDrafts] = useState({});
 
   // 2. Doctor Desk State
   const [activeCase, setActiveCase] = useState(null);
@@ -79,6 +83,7 @@ export default function HospitalDashboard() {
   const [doctorSearch, setDoctorSearch] = useState('');
   const [tubeLabelTest, setTubeLabelTest] = useState(null);
   const [receptionCases, setReceptionCases] = useState([]);
+  const [doctorCases, setDoctorCases] = useState([]);
   const [selectedReceptionCase, setSelectedReceptionCase] = useState(null);
 
   const reloadData = async () => {
@@ -86,12 +91,17 @@ export default function HospitalDashboard() {
     try {
       api.get('/specialties').then(r => setSpecialtiesList(r.data || [])).catch(() => {});
       if (tab === 'reception' || tab === 'doctor') {
-        const [qRes, cRes] = await Promise.all([
+        const [qRes, cRes, reqRes, docRes] = await Promise.all([
           api.get('/hospital/reception/queue'),
-          tab === 'reception' ? api.get('/hospital/cases').catch(() => ({ data: { cases: [] } })) : Promise.resolve(null)
+          api.get('/hospital/cases').catch(() => ({ data: { cases: [] } })),
+          tab === 'reception' ? api.get('/hospital/appointment-requests?status=pending').catch(() => ({ data: { requests: [] } })) : Promise.resolve(null),
+          tab === 'reception' ? api.get('/hospital/doctors').catch(() => ({ data: { doctors: [] } })) : Promise.resolve(null)
         ]);
         setQueue(qRes.data.queue || {});
-        if (cRes) setReceptionCases(cRes.data.cases || []);
+        if (tab === 'reception') setReceptionCases(cRes?.data?.cases || []);
+        if (tab === 'doctor') setDoctorCases(cRes?.data?.cases || []);
+        if (reqRes) setApptRequests(reqRes.data?.requests || []);
+        if (docRes) setHospitalDoctors(docRes.data?.doctors || []);
       }
       if (tab === 'doctor' || tab === 'lab' || tab === 'hospital_admin') {
         const catRes = await api.get('/hospital/test-catalogue').catch(() => ({ data: { catalogue: [] } }));
@@ -159,17 +169,49 @@ export default function HospitalDashboard() {
     e?.preventDefault();
     setErr(''); setOk('');
     try {
-      const { data } = await api.post('/hospital/patients', newPatient);
+      const { assigned_doctor_id, ...patientPayload } = newPatient;
+      const { data } = await api.post('/hospital/patients', patientPayload);
       // Automatically create a clinic case for them
       await api.post('/hospital/cases', {
         hospital_patient_id: data.patient.id,
+        assigned_doctor_id: assigned_doctor_id || null,
         service_type: 'in_person',
         case_summary: 'Clinic Walk-in Consultation',
         general_consent: true
       });
       setOk(t('patientRegisteredMsg', { name: data.patient.full_name, mrn: data.patient.mrn }));
       setShowNewPatient(false);
-      setNewPatient({ mrn: '', full_name: '', phone: '', dob: '', gender: 'MALE' });
+      setNewPatient({ mrn: '', full_name: '', phone: '', dob: '', gender: 'MALE', assigned_doctor_id: '' });
+      reloadData();
+    } catch (e) { setErr(errMsg(e)); }
+  };
+
+  const assignDoctorToCase = async (caseId, docId) => {
+    setErr(''); setOk('');
+    try {
+      await api.patch(`/hospital/cases/${caseId}/assign`, { doctor_id: docId || null });
+      setOk(lang === 'ar' ? 'تم تحديث تعيين الطبيب بنجاح' : 'Doctor assignment updated.');
+      reloadData();
+    } catch (e) { setErr(errMsg(e)); }
+  };
+
+  const decideAppointmentRequest = async (reqItem, decision) => {
+    setErr(''); setOk('');
+    try {
+      const draft = confirmDrafts[reqItem.id] || {};
+      const date = draft.date || reqItem.preferred_dates?.[0] || new Date().toISOString().split('T')[0];
+      const time = draft.time || '10:00';
+      const doctor_id = draft.doctor_id !== undefined ? draft.doctor_id : (reqItem.doctor_id || '');
+      await api.post(`/hospital/appointment-requests/${reqItem.id}/decision`, {
+        decision,
+        date,
+        time,
+        doctor_id: doctor_id || undefined,
+        decline_reason: decision === 'decline' ? 'No availability for requested time' : undefined
+      });
+      setOk(decision === 'confirm'
+        ? (lang === 'ar' ? 'تم تأكيد الموعد وإسناده بنجاح' : 'Appointment confirmed.')
+        : (lang === 'ar' ? 'تم رفض الطلب' : 'Appointment request declined.'));
       reloadData();
     } catch (e) { setErr(errMsg(e)); }
   };
@@ -472,11 +514,92 @@ export default function HospitalDashboard() {
                   <Field label={t('fullName')}><input required value={newPatient.full_name} onChange={e => setNewPatient({ ...newPatient, full_name: e.target.value })} /></Field>
                   <Field label={t('phoneWithCode')}><input required dir="ltr" value={newPatient.phone} onChange={e => setNewPatient({ ...newPatient, phone: e.target.value })} /></Field>
                   <Field label={t('dob')}><input type="date" value={newPatient.dob} onChange={e => setNewPatient({ ...newPatient, dob: e.target.value })} /></Field>
+                  <Field label={t('doctor')}>
+                    <select value={newPatient.assigned_doctor_id} onChange={e => setNewPatient({ ...newPatient, assigned_doctor_id: e.target.value })}>
+                      <option value="">{lang === 'ar' ? '— غير معين (قائمة الاستقبال) —' : '— Unassigned (Reception Queue) —'}</option>
+                      {hospitalDoctors.map(d => (
+                        <option key={d.id} value={d.id}>{d.full_name}{d.specialty ? ` · ${d.specialty}` : ''}</option>
+                      ))}
+                    </select>
+                  </Field>
                 </div>
                 <button type="submit" style={{ marginTop: 12 }}>{t('registerCreateCase')}</button>
               </form>
             )}
           </section>
+
+          {apptRequests.length > 0 && (
+            <section className="box" style={{ borderInlineStart: '4px solid #f59e0b' }}>
+              <h2>{lang === 'ar' ? `طلبات تأكيد المواعيد (${apptRequests.length})` : `Pending Walk-in Confirmations (${apptRequests.length})`}</h2>
+              <div className="alo-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t('patient')}</th>
+                      <th>{t('specialty')}</th>
+                      <th>{lang === 'ar' ? 'الملاحظة / التفضيل' : 'Preferred Note'}</th>
+                      <th>{lang === 'ar' ? 'التاريخ والوقت' : 'Confirm Date & Time'}</th>
+                      <th>{t('doctor')}</th>
+                      <th>{t('actions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {apptRequests.map(reqItem => {
+                      const draft = confirmDrafts[reqItem.id] || {};
+                      const curDate = draft.date ?? (reqItem.preferred_dates?.[0] || new Date().toISOString().split('T')[0]);
+                      const curTime = draft.time ?? '10:00';
+                      const curDoc = draft.doctor_id !== undefined ? draft.doctor_id : (reqItem.doctor_id || '');
+                      return (
+                        <tr key={reqItem.id}>
+                          <td><strong>{reqItem.patient_first_name}</strong></td>
+                          <td>{reqItem.specialty ? translateDynamic(reqItem.specialty, lang) : '—'}</td>
+                          <td style={{ fontSize: 12 }}>{reqItem.note || reqItem.preferred_window}</td>
+                          <td>
+                            <div className="row" style={{ gap: 6 }}>
+                              <input
+                                type="date"
+                                value={curDate}
+                                onChange={e => setConfirmDrafts(prev => ({ ...prev, [reqItem.id]: { ...prev[reqItem.id], date: e.target.value } }))}
+                                style={{ maxWidth: 140 }}
+                              />
+                              <input
+                                type="time"
+                                value={curTime}
+                                onChange={e => setConfirmDrafts(prev => ({ ...prev, [reqItem.id]: { ...prev[reqItem.id], time: e.target.value } }))}
+                                style={{ maxWidth: 110 }}
+                              />
+                            </div>
+                          </td>
+                          <td>
+                            <select
+                              value={curDoc}
+                              onChange={e => setConfirmDrafts(prev => ({ ...prev, [reqItem.id]: { ...prev[reqItem.id], doctor_id: e.target.value } }))}
+                              style={{ maxWidth: 180 }}
+                            >
+                              <option value="">{t('unassigned')}</option>
+                              {hospitalDoctors.map(d => (
+                                <option key={d.id} value={d.id}>{d.full_name}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <div className="row" style={{ gap: 6 }}>
+                              <button type="button" onClick={() => decideAppointmentRequest(reqItem, 'confirm')}>
+                                {lang === 'ar' ? 'تأكيد' : 'Confirm'}
+                              </button>
+                              <button type="button" onClick={() => decideAppointmentRequest(reqItem, 'decline')}>
+                                {lang === 'ar' ? 'رفض' : 'Decline'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <section className="box">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -513,6 +636,28 @@ export default function HospitalDashboard() {
                     {(c.reason_for_visit || ((c.is_qr_mock || c.source === 'qr') && c.case_summary)) && (
                       <div className="muted" style={{ fontSize: 12 }}>{t('qrScheduledReasonLabel')}: {c.reason_for_visit || c.case_summary}</div>
                     )}
+                    {!c.assigned_doctor_id && !c.is_qr_mock && (
+                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                        <select
+                          value={assignDrafts[c.id] || ''}
+                          onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
+                          style={{ fontSize: 11, padding: '2px 4px', maxWidth: 150 }}
+                        >
+                          <option value="">{lang === 'ar' ? 'تعيين طبيب...' : 'Assign doctor...'}</option>
+                          {hospitalDoctors.map(d => (
+                            <option key={d.id} value={d.id}>{d.full_name}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!assignDrafts[c.id]}
+                          style={{ padding: '2px 6px', fontSize: 11 }}
+                          onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}
+                        >
+                          {t('assign')}
+                        </button>
+                      </div>
+                    )}
                     <button style={{ marginTop: 4, padding: '2px 8px', fontSize: 11 }} onClick={() => doCheckin(null, c.checkin_code)}>{t('checkInAction')}</button>
                   </div>
                 ))}
@@ -525,6 +670,28 @@ export default function HospitalDashboard() {
                     <span className="badge" style={{ fontSize: 16 }} dir="ltr">{c.queue_number}</span>
                     <div><strong>{c.patient?.full_name}</strong></div>
                     <div className="muted">{translateDynamic(c.requested_specialty, lang)}</div>
+                    {!c.assigned_doctor_id && !c.is_qr_mock && (
+                      <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                        <select
+                          value={assignDrafts[c.id] || ''}
+                          onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
+                          style={{ fontSize: 11, padding: '2px 4px', maxWidth: 150 }}
+                        >
+                          <option value="">{lang === 'ar' ? 'تعيين طبيب...' : 'Assign doctor...'}</option>
+                          {hospitalDoctors.map(d => (
+                            <option key={d.id} value={d.id}>{d.full_name}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!assignDrafts[c.id]}
+                          style={{ padding: '2px 6px', fontSize: 11 }}
+                          onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}
+                        >
+                          {t('assign')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -579,7 +746,29 @@ export default function HospitalDashboard() {
                       <td><strong dir="ltr">{c.case_number}</strong></td>
                       <td><span dir="ltr">{c.queue_number || '—'}</span> · <span className="muted" dir="ltr">{c.checkin_code}</span></td>
                       <td>{c.patient?.full_name || '—'}<br /><span className="muted" dir="ltr">{c.patient?.mrn || ''}</span></td>
-                      <td>{c.doctor?.full_name || t('unassigned')}</td>
+                      <td>
+                        {c.doctor?.full_name || (
+                          !c.is_qr_mock ? (
+                            <div className="row" style={{ gap: 4 }}>
+                              <select
+                                value={assignDrafts[c.id] || ''}
+                                onChange={e => setAssignDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
+                                style={{ fontSize: 11, padding: '2px 4px', maxWidth: 140 }}
+                              >
+                                <option value="">{t('unassigned')}</option>
+                                {hospitalDoctors.map(d => (
+                                  <option key={d.id} value={d.id}>{d.full_name}</option>
+                                ))}
+                              </select>
+                              {assignDrafts[c.id] && (
+                                <button type="button" style={{ padding: '2px 6px', fontSize: 11 }} onClick={() => assignDoctorToCase(c.id, assignDrafts[c.id])}>
+                                  {t('assign')}
+                                </button>
+                              )}
+                            </div>
+                          ) : t('unassigned')
+                        )}
+                      </td>
                       <td><span className="muted">{c.source === 'hospital' ? t('walkIn') : translateStatus(c.source, lang)}</span></td>
                       <td><span className="badge">{translateStatus(c.status, lang)}</span></td>
                       <td>
@@ -613,51 +802,146 @@ export default function HospitalDashboard() {
       )}
 
       {/* TAB 2: DOCTOR CONSULTATION DESK */}
-      {tab === 'doctor' && allowedTabs.includes('doctor') && (
+      {tab === 'doctor' && allowedTabs.includes('doctor') && (() => {
+        const currentMap = new Map();
+        for (const c of [...(queue.in_clinic || []), ...(queue.arrived || [])]) {
+          currentMap.set(c.id, c);
+        }
+        for (const c of doctorCases) {
+          if (['in_consultation', 'pending_lab', 'pending_pharmacy'].includes(c.status) && c.arrival_status !== 'done') {
+            if (!currentMap.has(c.id)) currentMap.set(c.id, c);
+          }
+        }
+        const currentDoctorRows = [...currentMap.values()].filter(c => matchesFilter(c, doctorSearch));
+        const upcomingDoctorRows = doctorCases
+          .filter(c => c.arrival_status === 'scheduled' && !['completed', 'cancelled', 'in_consultation', 'pending_lab', 'pending_pharmacy'].includes(c.status))
+          .filter(c => matchesFilter(c, doctorSearch));
+        const pastDoctorRows = doctorCases
+          .filter(c => c.arrival_status === 'done' || ['completed', 'cancelled'].includes(c.status))
+          .filter(c => matchesFilter(c, doctorSearch));
+
+        return (
         <div>
           {!activeCase ? (
-            <section className="box">
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <h2>{t('waitingPatientQueue')}</h2>
-                <input
-                  type="text"
-                  placeholder={t('searchDoctorPlaceholder')}
-                  value={doctorSearch}
-                  onChange={e => setDoctorSearch(e.target.value)}
-                  style={{ maxWidth: 300 }}
-                />
-              </div>
-              {!(queue.arrived?.length || queue.in_clinic?.length) && <p className="muted" style={{ marginTop: 12 }}>{t('noPatientsWaiting')}</p>}
-              <div className="alo-table-wrap">
-                <table style={{ marginTop: 12 }}>
-                  <thead>
-                    <tr><th>{t('queueCol')}</th><th>{t('patientNameCol')}</th><th>{t('mrnShort')}</th><th>{t('specialty')}</th><th>{t('actions')}</th></tr>
-                  </thead>
-                  <tbody>
-                    {[...(queue.in_clinic || []), ...(queue.arrived || [])]
-                      .filter(c => matchesFilter(c, doctorSearch))
-                      .map(c => (
-                        <tr key={c.id}>
-                          <td><strong dir="ltr">{c.queue_number}</strong></td>
-                          <td>{c.patient?.full_name}</td>
-                          <td dir="ltr">{c.patient?.mrn}</td>
-                          <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
-                          <td>
-                            <button onClick={() => callPatient(c.id)}>
-                              {c.arrival_status === 'in_clinic' ? t('openCase') : t('callIntoClinic')}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+            <>
+              <section className="box">
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h2>{lang === 'ar' ? 'الاستشارات الحالية' : 'Current Consultations'} ({currentDoctorRows.length})</h2>
+                  <input
+                    type="text"
+                    placeholder={t('searchDoctorPlaceholder')}
+                    value={doctorSearch}
+                    onChange={e => setDoctorSearch(e.target.value)}
+                    style={{ maxWidth: 300 }}
+                  />
+                </div>
+                {!currentDoctorRows.length && <p className="muted" style={{ marginTop: 12 }}>{t('noPatientsWaiting')}</p>}
+                {!!currentDoctorRows.length && (
+                  <div className="alo-table-wrap">
+                    <table style={{ marginTop: 12 }}>
+                      <thead>
+                        <tr><th>{t('queueCol')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('mrnShort')}</th><th>{t('specialty')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
+                      </thead>
+                      <tbody>
+                        {currentDoctorRows.map(c => (
+                          <tr key={c.id}>
+                            <td><strong dir="ltr">{c.queue_number || c.case_number}</strong></td>
+                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td>{c.patient?.full_name}</td>
+                            <td dir="ltr">{c.patient?.mrn}</td>
+                            <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
+                            <td><StatusBadge status={c.status} /></td>
+                            <td>
+                              <button onClick={() => callPatient(c.id)}>
+                                {c.arrival_status === 'in_clinic' || ['in_consultation', 'pending_lab', 'pending_pharmacy'].includes(c.status) ? t('openCase') : t('callIntoClinic')}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className="box" style={{ marginTop: 14 }}>
+                <h2>{lang === 'ar' ? 'الاستشارات القادمة' : 'Upcoming Consultations'} ({upcomingDoctorRows.length})</h2>
+                {!upcomingDoctorRows.length ? (
+                  <p className="muted">{t('noItems')}</p>
+                ) : (
+                  <div className="alo-table-wrap">
+                    <table>
+                      <thead>
+                        <tr><th>{t('caseNumber')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('specialty')}</th><th>{lang === 'ar' ? 'الموعد' : 'Scheduled'}</th><th>{t('actions')}</th></tr>
+                      </thead>
+                      <tbody>
+                        {upcomingDoctorRows.map(c => (
+                          <tr key={c.id}>
+                            <td dir="ltr"><strong>{c.case_number}</strong> · <span className="muted">{c.checkin_code}</span></td>
+                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td>{c.patient?.full_name}</td>
+                            <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
+                            <td dir="ltr">{c.appointment_date || '—'}{c.appointment_time ? ` ${c.appointment_time}` : ''}</td>
+                            <td>
+                              <button type="button" onClick={() => openReceptionCase(c.id)}>
+                                {t('viewDetails')}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <section className="box" style={{ marginTop: 14 }}>
+                <h2>{lang === 'ar' ? 'الاستشارات السابقة' : 'Past Consultations'} ({pastDoctorRows.length})</h2>
+                {!pastDoctorRows.length ? (
+                  <p className="muted">{t('noItems')}</p>
+                ) : (
+                  <div className="alo-table-wrap">
+                    <table>
+                      <thead>
+                        <tr><th>{t('caseNumber')}</th><th>{t('type')}</th><th>{t('patientNameCol')}</th><th>{t('specialty')}</th><th>{t('status')}</th><th>{t('actions')}</th></tr>
+                      </thead>
+                      <tbody>
+                        {pastDoctorRows.map(c => (
+                          <tr key={c.id}>
+                            <td dir="ltr"><strong>{c.case_number}</strong></td>
+                            <td><span className="badge" style={{ background: '#e0f2fe', color: '#0369a1' }}>WALK-IN</span></td>
+                            <td>{c.patient?.full_name}</td>
+                            <td>{translateDynamic(c.requested_specialty || 'General', lang)}</td>
+                            <td><StatusBadge status={c.status} /></td>
+                            <td>
+                              <div className="row" style={{ gap: 6 }}>
+                                <button type="button" onClick={() => openReceptionCase(c.id)}>{t('viewHistory')}</button>
+                                <a className="btn" href={`/api/v1/hospital/cases/${c.id}/report/pdf`} download={`Clinic_Visit_${c.case_number}.pdf`} style={{ textDecoration: 'none' }}>
+                                  📄 {t('pdfLabel')}
+                                </a>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
+              <CaseDetailsModal
+                caseData={selectedReceptionCase}
+                onClose={() => setSelectedReceptionCase(null)}
+              />
+            </>
           ) : (
             <div>
               <section className="box">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <h2>{t('consultingHeading')}: {activeCase.patient?.full_name} (<span dir="ltr">{activeCase.queue_number}</span>)</h2>
+                  <h2>
+                    <span className="badge" style={{ background: '#e0f2fe', color: '#0369a1', marginInlineEnd: 8 }}>WALK-IN</span>
+                    {t('consultingHeading')}: {activeCase.patient?.full_name} (<span dir="ltr">{activeCase.queue_number || activeCase.case_number}</span>)
+                  </h2>
                   <button onClick={() => setActiveCase(null)}>{dirArrow('back', lang)} {t('backToQueue')}</button>
                 </div>
                 <p className="muted">{t('mrnShort')}: <span dir="ltr">{activeCase.patient?.mrn}</span> · {t('caseLabel')}: <span dir="ltr">{activeCase.case_number}</span> · {t('complaintLabel')}: {activeCase.case_summary}</p>
@@ -860,7 +1144,8 @@ export default function HospitalDashboard() {
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: LABORATORY WORKBENCH */}
       {tab === 'lab' && allowedTabs.includes('lab') && (

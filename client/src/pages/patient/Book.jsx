@@ -3,7 +3,7 @@
 // DEC-008: preferred datetime captured; coordinator confirms the slot when scheduling.
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, errMsg } from '../../lib/api';
+import { api, errMsg, errCode } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n, translateDynamic, dirArrow } from '../../lib/i18n';
 import { Msg, Field } from '../../components/ui';
@@ -40,7 +40,26 @@ export default function Book() {
   const [done, setDone] = useState(null);
   const [step, setStep] = useState(1);
 
+  // Walk-in Consultation state (Hospital -> Specialty -> Doctor -> Slot / Preferred Time)
+  const [hospitals, setHospitals] = useState([]);
+  const [hospitalId, setHospitalId] = useState('');
+  const [hospitalOptions, setHospitalOptions] = useState(null);
+  const [hospitalSlots, setHospitalSlots] = useState([]);
+  const [slotId, setSlotId] = useState('');
+  const [walkinDate, setWalkinDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [walkinTime, setWalkinTime] = useState('10:00');
+  const [walkinWindow, setWalkinWindow] = useState('any');
+  const [walkinLoading, setWalkinLoading] = useState(false);
+
+  const isWalkIn = type === 'WALK_IN';
+
   useEffect(() => {
+    if (isWalkIn) {
+      api.get('/public/hospitals')
+        .then(r => setHospitals(r.data?.hospitals || []))
+        .catch(e => setErr(errMsg(e)));
+      return;
+    }
     api.get('/catalog').then(r => setCatalog(r.data)).catch(e => setErr(errMsg(e)));
     if (parentId) {
       api.get(`/cases/${parentId}`).then(r => {
@@ -51,7 +70,47 @@ export default function Book() {
         if (c.history) setHistory(h => ({ ...h, ...c.history }));
       }).catch(() => {});
     }
-  }, [parentId, type]);
+  }, [parentId, type, isWalkIn]);
+
+  useEffect(() => {
+    if (!isWalkIn || !hospitalId) {
+      setHospitalOptions(null);
+      setHospitalSlots([]);
+      return;
+    }
+    let cancelled = false;
+    setWalkinLoading(true);
+    api.get(`/public/hospitals/${hospitalId}/options`)
+      .then(r => {
+        if (!cancelled) setHospitalOptions(r.data);
+      })
+      .catch(e => {
+        if (!cancelled) setErr(errMsg(e));
+      })
+      .finally(() => {
+        if (!cancelled) setWalkinLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [isWalkIn, hospitalId]);
+
+  useEffect(() => {
+    if (!isWalkIn || !hospitalId) {
+      setHospitalSlots([]);
+      return;
+    }
+    let cancelled = false;
+    const qp = new URLSearchParams();
+    if (doctorId) qp.set('doctor_id', doctorId);
+    else if (specialty) qp.set('specialty', specialty);
+    api.get(`/public/hospitals/${hospitalId}/slots${qp.toString() ? `?${qp.toString()}` : ''}`)
+      .then(r => {
+        if (!cancelled) setHospitalSlots(r.data?.slots || []);
+      })
+      .catch(() => {
+        if (!cancelled) setHospitalSlots([]);
+      });
+    return () => { cancelled = true; };
+  }, [isWalkIn, hospitalId, doctorId, specialty]);
 
   // Pre-fill doctor from parent consultation once catalog arrives.
   useEffect(() => {
@@ -62,12 +121,51 @@ export default function Book() {
   }, [parent, catalog]);
 
   const doctors = (catalog?.doctors || []).filter(d => !specialty || d.specialty === specialty);
+  const walkinDoctors = (hospitalOptions?.doctors || []).filter(d => !specialty || !d.specialty || d.specialty === specialty);
   const liveServices = (catalog?.services || []).filter(s => s.is_active);
 
   const submit = async () => {
     setErr('');
-    if (emergencyFlagged) return setErr(lang === 'ar' ? 'لا يمكن إتمام الحجز للحالات الطارئة. يرجى الاتصال بـ 997 فوراً.' : 'Online booking suspended for acute emergencies. Call 997 immediately.');
+    if (emergencyFlagged) return setErr(lang === 'ar' ? 'لا يمكن إتمام الحجز للحالات الطارئة. يرجى الاتصال بـ 997 فوراً.' : 'Booking suspended for acute emergencies. Call 997 immediately.');
     if (!reason.trim()) return setErr(t('reason') + ' — ' + t('submit'));
+    if (isWalkIn) {
+      if (!hospitalId) return setErr(lang === 'ar' ? 'يرجى اختيار المستشفى أولاً.' : 'Please select a hospital first.');
+      if (hospitalSlots.length > 0 && !slotId) {
+        return setErr(lang === 'ar' ? 'يرجى اختيار موعد من الأوقات المتاحة.' : 'Please select an available appointment slot.');
+      }
+      if (hospitalSlots.length === 0 && (!walkinDate || !walkinTime)) {
+        return setErr(lang === 'ar' ? 'يرجى تحديد التاريخ والوقت المفضلين.' : 'Please choose a preferred date and time.');
+      }
+      setBusy(true);
+      try {
+        const { data } = await api.post('/walkin-bookings', {
+          hospital_id: hospitalId,
+          requested_specialty: specialty || null,
+          assigned_doctor_id: doctorId || null,
+          slot_id: slotId || null,
+          appointment_date: slotId ? undefined : walkinDate,
+          appointment_time: slotId ? undefined : walkinTime,
+          preferred_window: walkinWindow,
+          symptoms: history.symptoms.trim() || undefined,
+          reason
+        });
+        setDone({ ...data.booking, isWalkIn: true });
+      } catch (e) {
+        setErr(errMsg(e));
+        if (errCode(e) === 'SLOT_UNAVAILABLE' || e?.response?.status === 409) {
+          setSlotId('');
+          setStep(1);
+          const qp = new URLSearchParams();
+          if (doctorId) qp.set('doctor_id', doctorId);
+          else if (specialty) qp.set('specialty', specialty);
+          api.get(`/public/hospitals/${hospitalId}/slots${qp.toString() ? `?${qp.toString()}` : ''}`)
+            .then(r => setHospitalSlots(r.data?.slots || []))
+            .catch(() => setHospitalSlots([]));
+        }
+      }
+      setBusy(false);
+      return;
+    }
     if (type === 'GMO' && !purpose) return setErr(t('purpose'));
     if (type === 'GMO' && !consent) return setErr(t('consent'));
     if (type === 'SERVICE' && !serviceCode) return setErr(t('selectService'));
@@ -94,12 +192,46 @@ export default function Book() {
     setBusy(false);
   };
 
+  if (done?.isWalkIn) {
+    const isArDone = lang === 'ar';
+    return (
+      <div>
+        <h1>{isArDone ? 'تم تسجيل حجز الاستشارة الحضورية' : 'Walk-in Consultation Booked'}</h1>
+        <section className="box">
+          <p><strong>{t('caseId')}: <span dir="ltr">{done.case_number}</span></strong></p>
+          <p><strong>{isArDone ? 'رمز تسجيل الحضور:' : 'Check-in Code:'}</strong> <span className="badge" dir="ltr" style={{ fontSize: '1rem' }}>{done.checkin_code}</span></p>
+          <p><strong>{isArDone ? 'المستشفى:' : 'Hospital:'}</strong> {isArDone && done.hospital?.name_ar ? done.hospital.name_ar : done.hospital?.name}</p>
+          {done.requested_specialty && <p><strong>{t('specialty')}:</strong> {translateDynamic(done.requested_specialty, lang)}</p>}
+          <p><strong>{t('doctor')}:</strong> {done.doctor?.full_name || (isArDone ? 'سيتم التعيين بواسطة استقبال المستشفى' : 'To be assigned by Hospital Reception')}</p>
+          <p><strong>{isArDone ? 'الموعد:' : 'Appointment:'}</strong> <span dir="ltr">{done.appointment_date} {done.appointment_time}</span></p>
+          <p className="muted">
+            {done.requires_confirmation
+              ? (isArDone ? 'هذا الطلب بانتظار تأكيد استقبال المستشفى للموعد المفضل.' : 'Your preferred date & time has been sent to hospital reception for confirmation.')
+              : (isArDone ? 'تم حجز الموعد بنجاح. يرجى إبراز رمز تسجيل الحضور عند الوصول للمستشفى.' : 'Your slot is reserved. Present your check-in code at reception or the clinic kiosk upon arrival.')}
+          </p>
+          <div className="row" style={{ gap: 10 }}>
+            <Link className="btn" to={`/p/${done.checkin_code}`}>{isArDone ? 'متابعة حالة الدور' : 'Track Live Queue'} {dirArrow('next', lang)}</Link>
+            <Link className="btn" to="/cases">{t('myCases')}</Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (done) {
+    const isArDone = lang === 'ar';
     return (
       <div>
         <h1>{t('caseCreated')}</h1>
         <section className="box">
-          <p><strong>{t('caseId')}: {done.case_number}</strong></p>
+          <p><strong>{t('caseId')}: <span dir="ltr">{done.case_number}</span></strong></p>
+          {type === 'CONSULTATION' && (
+            <p className="muted">
+              {isArDone
+                ? 'الحالة: قيد مراجعة وتنسيق فريق التمريض — تم تسجيل الطبيب والوقت المفضلين وسيتم تأكيد رابط Google Meet قبل الموعد.'
+                : 'Status: Under Nurse / Coordinator Review — your doctor preference and preferred time have been recorded.'}
+            </p>
+          )}
           <h2>{t('paymentTitle')}</h2>
           <p>{catalog?.settings?.[`payment_instructions_${lang}`] || catalog?.settings?.payment_instructions_en}</p>
           <div className="row">
@@ -111,13 +243,23 @@ export default function Book() {
     );
   }
 
-  const title = type === 'CONSULTATION' ? t('bookFlow') : type === 'GMO' ? t('gmoFlow') : t('serviceFlow');
   const isAr = lang === 'ar';
+  const title = isWalkIn
+    ? (isAr ? 'حجز استشارة حضورية في المستشفى' : 'Book Walk-in Consultation')
+    : type === 'CONSULTATION'
+      ? (isAr ? 'حجز استشارة أونلاين' : 'Book Online Consultation')
+      : type === 'GMO'
+        ? (isAr ? 'طلب رأي طبي دولي' : 'International Medical Opinion')
+        : t('serviceFlow');
   const isGmo = type === 'GMO';
   const isConsultation = type === 'CONSULTATION';
   const isDoctorFirst = isGmo || isConsultation;
 
-  const wizardSteps = isDoctorFirst ? [
+  const wizardSteps = isWalkIn ? [
+    { num: 1, key: 'walkin_hospital', label: isAr ? 'المستشفى والطبيب والموعد' : 'Hospital, Doctor & Slot' },
+    { num: 2, key: 'symptoms', label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
+    { num: 3, key: 'review', label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
+  ] : isDoctorFirst ? [
     { num: 1, key: 'doctor', label: isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty' },
     { num: 2, key: 'symptoms', label: isAr ? 'الأعراض والسبب' : 'Symptoms & Reason' },
     { num: 3, key: 'files', label: isAr ? 'رفع الملفات' : 'Upload Files' },
@@ -129,20 +271,40 @@ export default function Book() {
     { num: 4, key: 'review', label: isAr ? 'المراجعة والإرسال' : 'Review & Submit' },
   ];
 
+  const maxStep = wizardSteps.length;
   const activeStep = wizardSteps[step - 1] || wizardSteps[0];
   const activeKey = activeStep.key;
-  const selectedDoctor = (catalog?.doctors || []).find(d => String(d.id) === String(doctorId));
+  const selectedHospital = hospitals.find(h => String(h.id) === String(hospitalId));
+  const selectedSlot = hospitalSlots.find(s => String(s.id) === String(slotId));
+  const selectedDoctor = isWalkIn
+    ? (hospitalOptions?.doctors || []).find(d => String(d.id) === String(doctorId))
+    : (catalog?.doctors || []).find(d => String(d.id) === String(doctorId));
   const purposeEntry = PURPOSES.find(([val]) => val === purpose);
   const hasHistoryValues = Boolean(history.symptoms || history.medications || history.allergies || history.diagnosis);
 
   const validateStepKey = (key) => {
+    if (key === 'walkin_hospital') {
+      if (!hospitalId) return isAr ? 'يرجى اختيار المستشفى أولاً.' : 'Please select a hospital first.';
+      if (hospitalSlots.length > 0 && !slotId) {
+        return isAr ? 'يرجى اختيار موعد متاح.' : 'Please select an available appointment slot.';
+      }
+      if (hospitalSlots.length === 0 && (!walkinDate || !walkinTime)) {
+        return isAr ? 'يرجى تحديد التاريخ والوقت المفضلين.' : 'Please select a preferred date and time.';
+      }
+    }
     if (key === 'symptoms') {
       if (!reason.trim()) return isAr ? 'يرجى إدخال السبب أو الأعراض أولاً' : 'Please enter your symptoms / reason first.';
       if (isGmo && !purpose) return isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.';
     }
-    if (key === 'doctor' && type === 'SERVICE' && !serviceCode) {
-      return t('selectService');
-    }
+      if (key === 'doctor' && type === 'CONSULTATION' && preferred) {
+        const prefMs = new Date(preferred).getTime();
+        if (Number.isNaN(prefMs) || prefMs <= Date.now()) {
+          return isAr ? 'يجب أن يكون موعد الاستشارة في المستقبل.' : 'Preferred consultation date and time must be in the future.';
+        }
+      }
+      if (key === 'doctor' && type === 'SERVICE' && !serviceCode) {
+        return t('selectService');
+      }
     return '';
   };
 
@@ -150,7 +312,7 @@ export default function Book() {
     setErr('');
     const validationErr = validateStepKey(activeKey);
     if (validationErr) return setErr(validationErr);
-    setStep(s => Math.min(4, s + 1));
+    setStep(s => Math.min(maxStep, s + 1));
   };
 
   const jumpToStep = (targetNum) => {
@@ -174,7 +336,7 @@ export default function Book() {
       {step === 1
         ? <Link className="btn" to="/">{t('cancel')}</Link>
         : <button type="button" className="btn" onClick={() => { setErr(''); setStep(s => Math.max(1, s - 1)); }}>{isAr ? '→ السابق' : '← Back'}</button>}
-      {step < 4 ? (
+      {step < maxStep ? (
         <button type="button" onClick={goNext}>{isAr ? 'التالي ←' : 'Next →'}</button>
       ) : (
         <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
@@ -224,6 +386,128 @@ export default function Book() {
         ))}
       </div>
 
+      {/* STEP: Walk-In Hospital, Specialty, Doctor & Slot */}
+      {activeKey === 'walkin_hospital' && (
+        <section className="box">
+          <h2>{step}. {isAr ? 'اختيار المستشفى والتخصص والطبيب' : 'Select Hospital, Specialty & Doctor'}</h2>
+          <Field label={`${isAr ? 'المستشفى' : 'Hospital'} *`}>
+            <select
+              value={hospitalId}
+              onChange={e => {
+                setErr('');
+                setHospitalId(e.target.value);
+                setSpecialty('');
+                setDoctorId('');
+                setSlotId('');
+              }}
+            >
+              <option value="">{isAr ? '— اختر المستشفى —' : '— Select Hospital —'}</option>
+              {hospitals.map(h => (
+                <option key={h.id} value={h.id}>
+                  {isAr && h.name_ar ? h.name_ar : h.name}{h.city ? ` (${h.city})` : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          {walkinLoading && <p className="muted">{t('loading')}</p>}
+
+          {hospitalId && hospitalOptions && (
+            <>
+              <Field label={t('specialty')}>
+                <select
+                  value={specialty}
+                  onChange={e => {
+                    setSpecialty(e.target.value);
+                    setDoctorId('');
+                    setSlotId('');
+                  }}
+                >
+                  <option value="">{t('selectSpecialty')}</option>
+                  {(hospitalOptions.specialties || []).map(s => (
+                    <option key={s.id || s.name_en} value={s.name_en}>
+                      {isAr && s.name_ar ? s.name_ar : s.name_en}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label={t('doctor')}>
+                <select
+                  value={doctorId}
+                  onChange={e => {
+                    setDoctorId(e.target.value);
+                    setSlotId('');
+                  }}
+                >
+                  <option value="">
+                    {isAr ? 'بدون تفضيل (تعيين بواسطة استقبال المستشفى)' : 'No preference (Assigned by Hospital Reception)'}
+                  </option>
+                  {walkinDoctors.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name}{d.specialty ? ` — ${translateDynamic(d.specialty, lang)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {!walkinDoctors.length && (
+                <p className="muted" style={{ fontSize: '0.86rem' }}>
+                  {isAr
+                    ? 'لا يوجد أطباء محددون حالياً لهذا التخصص — سيتم توجيه الحجز لاستقبال المستشفى لتعيين الطبيب المناسب.'
+                    : 'No specific doctor listed for this selection — your booking will go to Hospital Reception for doctor assignment.'}
+                </p>
+              )}
+
+              {hospitalSlots.length > 0 ? (
+                <Field label={`${isAr ? 'اختر الموعد المتاح' : 'Available Appointment Slot'} *`}>
+                  <select value={slotId} onChange={e => setSlotId(e.target.value)}>
+                    <option value="">{isAr ? '— اختر موعداً —' : '— Select an Available Slot —'}</option>
+                    {hospitalSlots.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.date} · {s.time} ({s.duration_min} min){s.doctor?.full_name ? ` — ${s.doctor.full_name}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              ) : (
+                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12, marginTop: 10 }}>
+                  <p style={{ margin: '0 0 8px', fontSize: '0.86rem', color: '#92400e', fontWeight: 600 }}>
+                    {isAr
+                      ? 'لا توجد مواعيد مجدولة مسبقاً — اختر التاريخ والوقت المفضلين وسيقوم المستشفى بالتأكيد.'
+                      : 'No pre-configured slots found — choose your preferred date & time (requires hospital confirmation).'}
+                  </p>
+                  <div className="grid2">
+                    <Field label={`${isAr ? 'التاريخ المفضل' : 'Preferred Date'} *`}>
+                      <input
+                        type="date"
+                        min={new Date().toISOString().split('T')[0]}
+                        value={walkinDate}
+                        onChange={e => setWalkinDate(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={`${isAr ? 'الوقت المفضل' : 'Preferred Time'} *`}>
+                      <input
+                        type="time"
+                        value={walkinTime}
+                        onChange={e => setWalkinTime(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                  <Field label={isAr ? 'الفترة المفضلة' : 'Preferred Window'}>
+                    <select value={walkinWindow} onChange={e => setWalkinWindow(e.target.value)}>
+                      <option value="any">{isAr ? 'أي وقت' : 'Any Time'}</option>
+                      <option value="morning">{isAr ? 'صباحاً' : 'Morning'}</option>
+                      <option value="evening">{isAr ? 'مساءً' : 'Evening'}</option>
+                    </select>
+                  </Field>
+                </div>
+              )}
+            </>
+          )}
+          {renderStepFooter()}
+        </section>
+      )}
+
       {/* STEP: Symptoms & Reason */}
       {activeKey === 'symptoms' && (
         <section className="box">
@@ -239,7 +523,16 @@ export default function Book() {
           <Field label={`${t('reason')} *`}>
             <textarea value={reason} onChange={e => { setErr(''); setReason(e.target.value); }} placeholder={isAr ? 'اشرح الأعراض أو سبب الاستشارة...' : 'Describe your symptoms or reason for consultation...'} />
           </Field>
-          {type !== 'SERVICE' && (
+          {isWalkIn && (
+            <Field label={t('symptoms')}>
+              <input
+                value={history.symptoms}
+                onChange={e => setHistory({ ...history, symptoms: e.target.value })}
+                placeholder={isAr ? 'الأعراض الحالية ومدتها (اختياري)...' : 'Current symptoms and duration (optional)...'}
+              />
+            </Field>
+          )}
+          {!isWalkIn && type !== 'SERVICE' && (
             <>
               <h3>{t('historyTitle')}</h3>
               <div className="grid2">
@@ -258,18 +551,28 @@ export default function Book() {
       {activeKey === 'doctor' && (
         <section className="box">
           <h2>{step}. {isDoctorFirst ? (isAr ? 'الطبيب والتخصص' : 'Doctor & Specialty') : (isAr ? 'اختيار التخصص والطبيب' : 'Select Specialty & Doctor')}</h2>
+          {!catalog && !err && <p className="muted">{t('loading')}</p>}
           {type === 'CONSULTATION' && (
             <>
               <Field label={t('consultationType')}>
                 <select value={subtype} onChange={e => setSubtype(e.target.value)}>
-                  <option value="ONLINE">{t('online')}</option>
-                  <option value="IN_PERSON" disabled>{t('inPerson')}</option>
+                  <option value="ONLINE">{isAr ? 'أونلاين (صوت / فيديو عبر Google Meet)' : 'Online (Voice / Video via Google Meet)'}</option>
                   {parentId && <option value="FOLLOW_UP">{t('followUp')}</option>}
                 </select>
               </Field>
               {renderSpecialtyAndDoctor()}
+              {catalog && !doctors.length && !specialty && (
+                <p className="muted" style={{ fontSize: '0.86rem' }}>
+                  {isAr ? 'لا يوجد أطباء أونلاين مسجلون حالياً — سيقوم فريق التمريض بتعيين الطبيب المناسب لك.' : 'No online doctors listed right now — the nursing team will coordinate and assign an available doctor.'}
+                </p>
+              )}
               <Field label={t('appointmentTime')}>
-                <input type="datetime-local" value={preferred} onChange={e => setPreferred(e.target.value)} />
+                <input
+                  type="datetime-local"
+                  min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
+                  value={preferred}
+                  onChange={e => { setErr(''); setPreferred(e.target.value); }}
+                />
               </Field>
             </>
           )}
@@ -336,9 +639,28 @@ export default function Book() {
           <h2>{step}. {t('reviewAndSubmit')}</h2>
           <div style={{ background: '#F4F8FC', border: '1px solid #D9E3EF', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: '0.9rem' }}>
             <div><strong>{t('patientInfo')}:</strong> {p.full_name} · {p.phone}</div>
+            {isWalkIn && (
+              <>
+                <div style={{ marginTop: 4 }}><strong>{isAr ? 'نوع الاستشارة:' : 'Consultation Mode:'}</strong> WALK-IN</div>
+                <div style={{ marginTop: 4 }}><strong>{isAr ? 'المستشفى:' : 'Hospital:'}</strong> {isAr && selectedHospital?.name_ar ? selectedHospital.name_ar : (selectedHospital?.name || '—')}</div>
+              </>
+            )}
             <div style={{ marginTop: 4 }}><strong>{t('specialty')}:</strong> {specialty ? translateDynamic(specialty, lang) : '—'}</div>
-            {(isGmo || type === 'CONSULTATION') && (
-              <div style={{ marginTop: 4 }}><strong>{t('doctor')}:</strong> {selectedDoctor ? selectedDoctor.full_name : '—'}</div>
+            {(isGmo || type === 'CONSULTATION' || isWalkIn) && (
+              <div style={{ marginTop: 4 }}>
+                <strong>{t('doctor')}:</strong>{' '}
+                {selectedDoctor ? selectedDoctor.full_name : (isWalkIn ? (isAr ? 'تعيين بواسطة استقبال المستشفى' : 'Unassigned (Hospital Reception assigns)') : '—')}
+              </div>
+            )}
+            {isWalkIn && (
+              <div style={{ marginTop: 4 }}>
+                <strong>{isAr ? 'الموعد:' : 'Appointment:'}</strong>{' '}
+                <span dir="ltr">
+                  {selectedSlot
+                    ? `${selectedSlot.date} ${selectedSlot.time}`
+                    : `${walkinDate} ${walkinTime} (${isAr ? 'يتطلب تأكيد المستشفى' : 'Requires hospital confirmation'})`}
+                </span>
+              </div>
             )}
             {isGmo && (
               <div style={{ marginTop: 4 }}><strong>{t('purpose')}:</strong> {purposeEntry ? t(purposeEntry[1]) : (purpose || '—')}</div>
@@ -347,7 +669,10 @@ export default function Book() {
               <div style={{ marginTop: 4 }}><strong>{t('appointmentTime')}:</strong> <span dir="ltr">{preferred.replace('T', ' ')}</span></div>
             )}
             <div style={{ marginTop: 4 }}><strong>{t('reason')}:</strong> {reason}</div>
-            {type !== 'SERVICE' && (isDoctorFirst || hasHistoryValues) && (
+            {isWalkIn && history.symptoms && (
+              <div style={{ marginTop: 4 }}><strong>{t('symptoms')}:</strong> {history.symptoms}</div>
+            )}
+            {!isWalkIn && type !== 'SERVICE' && (isDoctorFirst || hasHistoryValues) && (
               <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #D9E3EF' }}>
                 <div><strong>{t('symptoms')}:</strong> {history.symptoms || '—'}</div>
                 <div style={{ marginTop: 4 }}><strong>{t('medications')}:</strong> {history.medications || '—'}</div>
@@ -355,14 +680,16 @@ export default function Book() {
                 <div style={{ marginTop: 4 }}><strong>{t('diagnosis')}:</strong> {history.diagnosis || '—'}</div>
               </div>
             )}
-            <div style={{ marginTop: 8, paddingTop: files.length > 0 ? 8 : 0, borderTop: files.length > 0 ? '1px solid #D9E3EF' : 'none' }}>
-              <strong>{t('documents')}:</strong> {files.length}
-              {files.length > 0 && (
-                <div className="muted" style={{ marginTop: 4 }}>
-                  {files.map(f => f.name).join(isAr ? '، ' : ', ')}
-                </div>
-              )}
-            </div>
+            {!isWalkIn && (
+              <div style={{ marginTop: 8, paddingTop: files.length > 0 ? 8 : 0, borderTop: files.length > 0 ? '1px solid #D9E3EF' : 'none' }}>
+                <strong>{t('documents')}:</strong> {files.length}
+                {files.length > 0 && (
+                  <div className="muted" style={{ marginTop: 4 }}>
+                    {files.map(f => f.name).join(isAr ? '، ' : ', ')}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {type === 'GMO' && (

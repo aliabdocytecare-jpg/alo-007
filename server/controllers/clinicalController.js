@@ -55,6 +55,10 @@ export const schedule = ah(async (req, res) => {
     translated_history_en
   } = req.body;
   if (!scheduled_at || new Date(scheduled_at) <= new Date()) throw httpError(400, 'Appointment must be in the future.');
+  const cleanMeetUrl = meet_url ? String(meet_url).trim() : '';
+  if (cleanMeetUrl && !MEET_RE.test(cleanMeetUrl)) {
+    throw httpError(400, 'Enter a valid Google Meet link (https://meet.google.com/xxx-xxxx-xxx).');
+  }
 
   if (specialist_name && specialist_phone) {
     if (!deidentified_consent) {
@@ -79,7 +83,7 @@ export const schedule = ah(async (req, res) => {
   const { error } = await db.from('consultations').upsert({
     case_id: c.id, doctor_id: doctor?.staff_id || null, consultation_type: type,
     scheduled_at, clinic_name: clinic_name || null, clinic_address: clinic_address || null,
-    meet_url: meet_url || null
+    meet_url: cleanMeetUrl || null
   }, { onConflict: 'case_id' });
   if (error) throw httpError(500, error.message);
 
@@ -135,7 +139,7 @@ export const schedule = ah(async (req, res) => {
     recipientType: 'patient',
     recipientId: c.patient_id,
     title: 'Appointment Confirmed',
-    body: `Case ${c.case_number}: your appointment is confirmed for ${new Date(scheduled_at).toLocaleString()}.${meet_url ? ` Video room: ${meet_url}` : ''} Open AloDoc for details.`
+    body: `Case ${c.case_number}: your appointment is confirmed for ${new Date(scheduled_at).toLocaleString()}.${cleanMeetUrl ? ` Video room: ${cleanMeetUrl}` : ''} Open AloDoc for details.`
   });
   res.json({
     ok: true,
@@ -341,4 +345,118 @@ export const parentContext = ah(async (req, res) => {
       review: review?.status === 'SUBMITTED' ? { findings: review.findings, recommendation: review.recommendation } : null
     }
   });
+});
+
+// Online Consultation Test Recommendations -> routed strictly to ALO Nursing team (never hospital technicians/pharmacy).
+export const recommendOnlineTests = ah(async (req, res) => {
+  const c = req.case;
+  if (c.service_type !== 'CONSULTATION') {
+    throw httpError(409, 'Online test recommendations are only available for consultation cases.');
+  }
+  const items = Array.isArray(req.body?.tests) ? req.body.tests : [req.body];
+  const existingHistory = (typeof c.history === 'object' && c.history) ? c.history : {};
+  const currentList = Array.isArray(existingHistory.recommended_tests) ? existingHistory.recommended_tests : [];
+
+  const nowIso = new Date().toISOString();
+  const { data: docStaff } = await db.from('staff_users').select('full_name').eq('id', req.session.sub).maybeSingle();
+  const docName = docStaff?.full_name || 'Online Doctor';
+
+  const added = items
+    .map((item, idx) => {
+      const testName = String(item?.test_name || item?.name || '').trim();
+      if (!testName) return null;
+      return {
+        id: `ot-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        test_name: testName,
+        notes: item?.notes ? String(item.notes).trim() : null,
+        recommended_by_id: req.session.sub,
+        recommended_by_name: docName,
+        recommended_at: nowIso,
+        status: 'pending_nurse_followup',
+        routed_to: 'nursing_team'
+      };
+    })
+    .filter(Boolean);
+
+  if (!added.length) throw httpError(400, 'At least one test name is required.');
+
+  const nextList = [...currentList, ...added];
+  const { error } = await db
+    .from('cases')
+    .update({
+      history: { ...existingHistory, recommended_tests: nextList },
+      updated_at: nowIso
+    })
+    .eq('id', c.id);
+
+  if (error) throw httpError(500, error.message);
+
+  await db.from('case_timeline').insert({
+    case_id: c.id,
+    from_status: c.status,
+    to_status: c.status,
+    actor_id: req.session.sub,
+    actor_role: 'doctor',
+    patient_visible: false,
+    note: `Online consultation test request sent to nursing team: ${added.map(t => t.test_name).join(', ')}`
+  });
+
+  await audit(req, 'ONLINE_TESTS_RECOMMENDED', {
+    resourceType: 'case',
+    resourceId: c.id,
+    detail: { tests: added.map(t => t.test_name), routed_to: 'nursing_team' }
+  });
+
+  await notifyCoordinators({
+    event: 'ONLINE_TESTS_RECOMMENDED',
+    caseId: c.id,
+    title: 'Online Test Request — Nurse Follow-up',
+    body: `Case ${c.case_number}: Dr. ${docName} recommended tests (${added.map(t => t.test_name).join(', ')}). Nursing follow-up required.`
+  });
+
+  res.status(201).json({ ok: true, recommended_tests: nextList, added });
+});
+
+// Nurse/Coordinator marks an online test recommendation follow-up as coordinated/completed.
+export const updateRecommendedTestStatus = ah(async (req, res) => {
+  const c = req.case;
+  const { testId } = req.params;
+  const status = req.body?.status === 'completed' ? 'completed' : 'coordinated';
+  const followupNote = req.body?.followup_note ? String(req.body.followup_note).trim() : null;
+
+  const existingHistory = (typeof c.history === 'object' && c.history) ? c.history : {};
+  const currentList = Array.isArray(existingHistory.recommended_tests) ? existingHistory.recommended_tests : [];
+  const idx = currentList.findIndex(t => t.id === testId);
+  if (idx === -1) throw httpError(404, 'Recommended test item not found.');
+
+  const nowIso = new Date().toISOString();
+  const updatedList = currentList.map(t => t.id === testId ? {
+    ...t,
+    status,
+    followup_note: followupNote || t.followup_note || null,
+    handled_by: req.session.sub,
+    handled_at: nowIso
+  } : t);
+
+  const { error } = await db
+    .from('cases')
+    .update({
+      history: { ...existingHistory, recommended_tests: updatedList },
+      updated_at: nowIso
+    })
+    .eq('id', c.id);
+
+  if (error) throw httpError(500, error.message);
+
+  await db.from('case_timeline').insert({
+    case_id: c.id,
+    from_status: c.status,
+    to_status: c.status,
+    actor_id: req.session.sub,
+    actor_role: req.session.role || 'nurse',
+    patient_visible: false,
+    note: `Nursing follow-up (${status}) for recommended test: ${currentList[idx].test_name}`
+  });
+
+  res.json({ ok: true, recommended_tests: updatedList });
 });

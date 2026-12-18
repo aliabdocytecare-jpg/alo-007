@@ -138,10 +138,65 @@ export async function listCasesForRole(session) {
   if (session.role === 'patient') {
     const { data } = await db.from('cases').select()
       .eq('patient_id', session.sub).order('updated_at', { ascending: false });
-    return (data || []).map(c => ({
-      ...c,
-      workflow: computeCaseWorkflow(c, 'en')
-    }));
+    const rows = data || [];
+    if (!rows.length) return [];
+
+    const caseIds = rows.map(r => r.id);
+    const [{ data: consRows }, { data: assignRows }, { data: setting }] = await Promise.all([
+      db.from('consultations').select('case_id, scheduled_at, consultation_type, doctor_id, meet_url').in('case_id', caseIds),
+      db.from('case_assignments').select('case_id, staff_id, role').in('case_id', caseIds).eq('role', 'doctor'),
+      db.from('system_settings').select('value').eq('key', 'meet_visibility_hours').maybeSingle()
+    ]);
+
+    const docIds = [
+      ...new Set([
+        ...(consRows || []).map(c => c.doctor_id),
+        ...(assignRows || []).map(a => a.staff_id),
+        ...rows.map(r => r.history?.preferred_doctor_id)
+      ].filter(Boolean))
+    ];
+    const { data: docs } = docIds.length
+      ? await db.from('staff_users').select('id, full_name, specialty').in('id', docIds)
+      : { data: [] };
+
+    const docMap = Object.fromEntries((docs || []).map(d => [d.id, d]));
+    const consMap = Object.fromEntries((consRows || []).map(c => [c.case_id, c]));
+    const assignMap = Object.fromEntries((assignRows || []).map(a => [a.case_id, a.staff_id]));
+    const visHours = Number(setting?.value || 2);
+
+    return rows.map(c => {
+      const con = consMap[c.id];
+      const assignedDocId = con?.doctor_id || assignMap[c.id] || null;
+      const prefDocId = c.history?.preferred_doctor_id || null;
+      const doctor = docMap[assignedDocId] || docMap[prefDocId] || null;
+      const isLiveMeetingPhase = ['APPOINTMENT_SCHEDULED', 'IN_PROGRESS'].includes(c.status);
+      let meetUrl = null;
+      let joinable = false;
+      if (isLiveMeetingPhase && con?.meet_url && con?.scheduled_at) {
+        const t = new Date(con.scheduled_at).getTime();
+        if (Date.now() >= t - visHours * 3600_000) meetUrl = con.meet_url;
+        joinable = Date.now() >= t - 5 * 60_000;
+      }
+      return {
+        ...c,
+        consultation: con ? {
+          scheduled_at: con.scheduled_at,
+          consultation_type: con.consultation_type,
+          doctor_id: assignedDocId,
+          doctor_name: doctor?.full_name || c.history?.preferred_doctor_name || null,
+          meet_url: meetUrl,
+          joinable
+        } : (doctor || c.history?.preferred_doctor_name || c.history?.preferred_time ? {
+          scheduled_at: c.history?.preferred_time || null,
+          consultation_type: c.service_subtype === 'IN_PERSON' ? 'IN_PERSON' : 'ONLINE',
+          doctor_id: assignedDocId || prefDocId,
+          doctor_name: doctor?.full_name || c.history?.preferred_doctor_name || null,
+          meet_url: null,
+          joinable: false
+        } : null),
+        workflow: computeCaseWorkflow(c, 'en')
+      };
+    });
   }
   if (session.role === 'doctor') {
     const { data: assigns } = await db.from('case_assignments').select().eq('staff_id', session.sub);
@@ -229,15 +284,17 @@ export async function getCaseForRole(c, session, lang = 'en') {
         report = `FINDINGS:\n${lastRev.clinical_findings}\n\nRECOMMENDATION:\n${lastRev.recommendations || lastRev.diagnostic_assessment}`;
       }
     }
-    // F-MEET-02 / BR-023: patient sees Meet link only inside visibility window.
+    // F-MEET-02 / BR-023: patient sees Meet link only inside visibility window AND only while appointment is active (never completed/cancelled).
+    const isLiveMeetingPhase = ['APPOINTMENT_SCHEDULED', 'IN_PROGRESS'].includes(c.status);
     let meetUrl = null, joinable = false;
-    if (b.consultation?.meet_url && b.consultation.scheduled_at) {
+    if (isLiveMeetingPhase && b.consultation?.meet_url && b.consultation.scheduled_at) {
       const { data: setting } = await db.from('system_settings').select().eq('key', 'meet_visibility_hours').maybeSingle();
       const hours = Number(setting?.value || 2);
       const t = new Date(b.consultation.scheduled_at).getTime();
       if (Date.now() >= t - hours * 3600_000) meetUrl = b.consultation.meet_url;
       joinable = Date.now() >= t - 5 * 60_000;
     }
+    const assignedDoc = b.assignments.find(a => a.role === 'doctor')?.staff?.full_name || null;
     return {
       ...base,
       status_label: LABELS[c.status]?.[lang] || LABELS[c.status]?.en,
@@ -249,8 +306,10 @@ export async function getCaseForRole(c, session, lang = 'en') {
       consultation: b.consultation ? {
         scheduled_at: b.consultation.scheduled_at, consultation_type: b.consultation.consultation_type,
         clinic_name: b.consultation.clinic_name, clinic_address: b.consultation.clinic_address,
-        doctor_name: b.assignments.find(a => a.role === 'doctor')?.staff?.full_name || null,
-        meet_url: meetUrl, joinable
+        doctor_name: assignedDoc || c.history?.preferred_doctor_name || null,
+        meet_url: meetUrl, joinable,
+        has_meet_url: Boolean(b.consultation.meet_url),
+        is_tripartite: Boolean(b.magic_links?.length)
       } : null,
       report, report_released: released,
       prescriptions: released ? b.prescriptions : [],

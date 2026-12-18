@@ -5,6 +5,7 @@ import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
 import { sanitizeHospitalCaseForRole } from '../lib/scope.js';
 import { buildHospitalClinicVisitPdf } from '../services/pdfReportService.js';
+import { notify } from '../services/notificationService.js';
 import {
   getQrCheckinRequestRepository,
   isLocalMockQrReceptionEnabled
@@ -480,5 +481,407 @@ export const downloadClinicVisitPdf = ah(async (req, res) => {
     labTests: labRes.data || [],
     medications: medRes.data || [],
     streamRes: res
+  });
+});
+
+/**
+ * PATCH /api/v1/hospital/cases/:id/assign
+ * Allows Reception or Hospital Admin to assign an active hospital doctor to an unassigned walk-in case.
+ */
+export const assignHospitalCaseDoctor = ah(async (req, res) => {
+  const { id } = req.params;
+  const { doctor_id } = req.body;
+
+  const { data: c, error: findErr } = await db
+    .from('hospital_cases')
+    .select('id, hospital_id, status, arrival_status, assigned_doctor_id')
+    .eq('id', id)
+    .eq('hospital_id', req.tenant.id)
+    .maybeSingle();
+
+  if (findErr || !c) throw httpError(404, 'Case not found');
+
+  let assignedDoctor = null;
+  if (doctor_id) {
+    const { data: doc, error: docErr } = await db
+      .from('staff_users')
+      .select('id, full_name, specialty, role, is_active, hospital_id')
+      .eq('id', doctor_id)
+      .eq('hospital_id', req.tenant.id)
+      .eq('role', 'doctor')
+      .eq('is_active', true)
+      .maybeSingle();
+    if (docErr || !doc) throw httpError(400, 'Selected doctor is invalid or inactive for this hospital.');
+    assignedDoctor = doc;
+  }
+
+  const { data: updated, error: updErr } = await db
+    .from('hospital_cases')
+    .update({ assigned_doctor_id: assignedDoctor ? assignedDoctor.id : null })
+    .eq('id', c.id)
+    .eq('hospital_id', req.tenant.id)
+    .select()
+    .single();
+
+  if (updErr) throw httpError(500, updErr.message);
+
+  await db.from('hospital_case_timeline').insert({
+    hospital_id: req.tenant.id,
+    hospital_case_id: c.id,
+    from_status: c.status,
+    to_status: c.status,
+    arrival_status: c.arrival_status,
+    actor_id: req.staff.id,
+    actor_role: req.staff.role,
+    note: assignedDoctor
+      ? `Assigned doctor: ${assignedDoctor.full_name}`
+      : 'Unassigned doctor (returned to reception queue)'
+  });
+
+  await audit(req, 'HOSPITAL_CASE_ASSIGNED', {
+    resourceType: 'hospital_case',
+    resourceId: c.id,
+    detail: { doctor_id: assignedDoctor ? assignedDoctor.id : null },
+    hospitalId: req.tenant.id
+  });
+
+  res.json({ ok: true, case: updated, doctor: assignedDoctor });
+});
+
+/**
+ * POST /api/v1/walkin-bookings
+ * Patient-initiated Walk-in Consultation booking routed to hospital_cases (reuses Hospital Architecture).
+ */
+export const createPatientWalkinBooking = ah(async (req, res) => {
+  const {
+    hospital_id,
+    requested_specialty,
+    assigned_doctor_id,
+    slot_id,
+    appointment_date,
+    appointment_time,
+    preferred_window,
+    symptoms,
+    reason
+  } = req.body || {};
+
+  if (!hospital_id) throw httpError(400, 'Please select a hospital.');
+  if (!reason || !String(reason).trim()) throw httpError(400, 'Please describe your symptoms or reason for consultation.');
+
+  const { data: hosp, error: hospErr } = await db
+    .from('hospitals')
+    .select('id, name, name_ar, short_name, city, address, timezone, is_active')
+    .eq('id', hospital_id)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (hospErr) throw httpError(500, hospErr.message);
+  if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
+
+  const hospTodayStr = (() => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: hosp.timezone || 'Asia/Riyadh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    } catch {
+      return new Date().toISOString().split('T')[0];
+    }
+  })();
+
+  const { data: patient, error: patErr } = await db
+    .from('patients')
+    .select('id, full_name, phone, dob, gender')
+    .eq('id', req.session.sub)
+    .single();
+
+  if (patErr || !patient) throw httpError(404, 'Patient profile not found.');
+
+  let targetDoctor = null;
+  if (assigned_doctor_id) {
+    const { data: doc, error: docErr } = await db
+      .from('staff_users')
+      .select('id, full_name, specialty, hospital_id, role, is_active')
+      .eq('id', assigned_doctor_id)
+      .eq('hospital_id', hosp.id)
+      .eq('role', 'doctor')
+      .eq('is_active', true)
+      .maybeSingle();
+    if (docErr || !doc) throw httpError(400, 'Selected doctor is not available at this hospital.');
+    targetDoctor = doc;
+  }
+
+  let bookedSlot = null;
+  let apptDate = appointment_date ? String(appointment_date).trim() : hospTodayStr;
+  let apptTime = appointment_time ? String(appointment_time).trim() : null;
+
+  if (slot_id) {
+    // Atomically claim the free slot (future/today only) to prevent double booking
+    const nowIso = new Date().toISOString();
+    let slotQuery = db
+      .from('hospital_slots')
+      .update({ status: 'booked', booked_at: nowIso })
+      .eq('id', slot_id)
+      .eq('hospital_id', hosp.id)
+      .eq('status', 'free')
+      .gte('date', hospTodayStr);
+
+    if (targetDoctor) {
+      slotQuery = slotQuery.eq('doctor_id', targetDoctor.id);
+    }
+
+    const { data: claimedSlots, error: slotErr } = await slotQuery.select('*');
+    if (slotErr) throw httpError(500, slotErr.message);
+    if (!claimedSlots || claimedSlots.length === 0) {
+      throw httpError(409, 'This appointment slot is no longer available. Please pick another slot.', 'SLOT_UNAVAILABLE');
+    }
+
+    bookedSlot = claimedSlots[0];
+    apptDate = bookedSlot.date;
+    apptTime = bookedSlot.time;
+
+    if (!targetDoctor && bookedSlot.doctor_id) {
+      const { data: slotDoc } = await db
+        .from('staff_users')
+        .select('id, full_name, specialty')
+        .eq('id', bookedSlot.doctor_id)
+        .eq('hospital_id', hosp.id)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (slotDoc) targetDoctor = slotDoc;
+    }
+  } else if (!apptTime) {
+    throw httpError(400, 'Please select an appointment slot or a preferred date and time.');
+  }
+
+  // Resolve or create hospital_patients record (matching by patient_id or (hospital_id, phone))
+  let hospitalPatientId = null;
+  try {
+    const { data: existingByPid } = await db
+      .from('hospital_patients')
+      .select('id, mrn, patient_id')
+      .eq('hospital_id', hosp.id)
+      .eq('patient_id', patient.id)
+      .maybeSingle();
+
+    let existingHospPat = existingByPid;
+    if (!existingHospPat && patient.phone) {
+      const { data: existingByPhone } = await db
+        .from('hospital_patients')
+        .select('id, mrn, patient_id')
+        .eq('hospital_id', hosp.id)
+        .eq('phone', patient.phone)
+        .maybeSingle();
+      existingHospPat = existingByPhone;
+    }
+
+    if (existingHospPat) {
+      hospitalPatientId = existingHospPat.id;
+      if (!existingHospPat.patient_id) {
+        await db.from('hospital_patients').update({ patient_id: patient.id }).eq('id', existingHospPat.id);
+      }
+    } else {
+      const cleanDigits = String(patient.phone || '').replace(/\D/g, '').slice(-6) || '000000';
+      const mrn = `MRN-${cleanDigits}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+      const { data: createdPat, error: patInsErr } = await db
+        .from('hospital_patients')
+        .insert({
+          hospital_id: hosp.id,
+          patient_id: patient.id,
+          mrn,
+          full_name: patient.full_name,
+          phone: patient.phone,
+          dob: patient.dob || null,
+          gender: ['MALE', 'FEMALE', 'OTHER'].includes(patient.gender) ? patient.gender : null
+        })
+        .select('id')
+        .single();
+      if (patInsErr) throw httpError(500, patInsErr.message);
+      hospitalPatientId = createdPat.id;
+    }
+
+    const caseNumber = await getNextHospitalCaseNumber(hosp.id);
+    const checkinCode = generateCheckinCode();
+    const cleanSpecialty = requested_specialty ? String(requested_specialty).trim() : (targetDoctor?.specialty || null);
+
+    const cleanSymptoms = symptoms ? String(symptoms).trim() : null;
+    const { data: createdCase, error: caseErr } = await db
+      .from('hospital_cases')
+      .insert({
+        hospital_id: hosp.id,
+        hospital_patient_id: hospitalPatientId,
+        case_number: caseNumber,
+        checkin_code: checkinCode,
+        source: 'alo_doctor',
+        service_type: 'in_person',
+        visit_type: 'visit',
+        requested_specialty: cleanSpecialty,
+        assigned_doctor_id: targetDoctor ? targetDoctor.id : null,
+        case_summary: String(reason).trim(),
+        patient_question: cleanSymptoms,
+        status: 'new',
+        arrival_status: 'scheduled',
+        appointment_date: apptDate,
+        appointment_time: apptTime,
+        general_consent: true
+      })
+      .select()
+      .single();
+
+    if (caseErr) throw httpError(500, caseErr.message);
+
+    if (bookedSlot) {
+      await db
+        .from('hospital_slots')
+        .update({ hospital_case_id: createdCase.id })
+        .eq('id', bookedSlot.id);
+    } else {
+      const win = ['morning', 'evening', 'any'].includes(preferred_window) ? preferred_window : 'any';
+      const firstName = String(patient.full_name || 'Patient').trim().split(/\s+/)[0];
+      await db.from('hospital_appointment_requests').insert({
+        hospital_id: hosp.id,
+        hospital_case_id: createdCase.id,
+        patient_first_name: firstName,
+        specialty: cleanSpecialty,
+        doctor_id: targetDoctor ? targetDoctor.id : null,
+        preferred_dates: apptDate ? [apptDate] : [],
+        preferred_window: win,
+        note: `Patient walk-in request. Preferred time: ${apptDate} ${apptTime || ''}`.trim(),
+        status: 'pending'
+      });
+    }
+
+    await db.from('hospital_case_timeline').insert({
+      hospital_id: hosp.id,
+      hospital_case_id: createdCase.id,
+      from_status: null,
+      to_status: 'new',
+      arrival_status: 'scheduled',
+      actor_id: patient.id,
+      actor_role: 'patient',
+      note: bookedSlot
+        ? `Walk-in consultation booked for ${apptDate} at ${apptTime}. Check-in code: ${checkinCode}`
+        : `Walk-in consultation requested for ${apptDate} (${apptTime}). Pending hospital confirmation. Check-in code: ${checkinCode}`
+    });
+
+    await audit(req, 'PATIENT_WALKIN_BOOKED', {
+      resourceType: 'hospital_case',
+      resourceId: createdCase.id,
+      detail: {
+        case_number: caseNumber,
+        checkin_code: checkinCode,
+        hospital_id: hosp.id,
+        assigned_doctor_id: targetDoctor ? targetDoctor.id : null,
+        slot_id: bookedSlot ? bookedSlot.id : null
+      },
+      hospitalId: hosp.id
+    });
+
+    await notify({
+      event: 'WALKIN_BOOKED',
+      recipientType: 'patient',
+      recipientId: patient.id,
+      title: bookedSlot ? 'Walk-in Consultation Booked' : 'Walk-in Request Submitted',
+      body: bookedSlot
+        ? `${hosp.name}: your walk-in consultation (${createdCase.case_number}) is booked for ${apptDate} at ${apptTime}. Check-in code: ${checkinCode}.`
+        : `${hosp.name}: your walk-in consultation request (${createdCase.case_number}) for ${apptDate} (${apptTime}) is pending hospital confirmation. Check-in code: ${checkinCode}.`,
+      channels: ['in-app']
+    });
+
+    res.status(201).json({
+      ok: true,
+      booking: {
+        id: createdCase.id,
+        case_number: createdCase.case_number,
+        checkin_code: createdCase.checkin_code,
+        consultation_mode: 'WALK_IN',
+        service_type: createdCase.service_type,
+        status: createdCase.status,
+        arrival_status: createdCase.arrival_status,
+        appointment_date: createdCase.appointment_date,
+        appointment_time: createdCase.appointment_time,
+        requested_specialty: createdCase.requested_specialty,
+        slot_booked: Boolean(bookedSlot),
+        requires_confirmation: !bookedSlot,
+        hospital: { id: hosp.id, name: hosp.name, name_ar: hosp.name_ar, city: hosp.city, address: hosp.address },
+        doctor: targetDoctor ? { id: targetDoctor.id, full_name: targetDoctor.full_name, specialty: targetDoctor.specialty } : null
+      }
+    });
+  } catch (err) {
+    if (bookedSlot) {
+      await db.from('hospital_slots').update({ status: 'free', booked_at: null, hospital_case_id: null }).eq('id', bookedSlot.id);
+    }
+    throw err;
+  }
+});
+
+/**
+ * GET /api/v1/walkin-bookings
+ * Lists the authenticated patient's walk-in hospital consultations (from hospital_cases).
+ */
+export const listPatientWalkinBookings = ah(async (req, res) => {
+  const { data: patient } = await db
+    .from('patients')
+    .select('id, phone')
+    .eq('id', req.session.sub)
+    .maybeSingle();
+
+  if (!patient) return res.json({ ok: true, bookings: [] });
+
+  let patQuery = db.from('hospital_patients').select('id, hospital_id');
+  if (patient.phone) {
+    patQuery = patQuery.or(`patient_id.eq.${patient.id},phone.eq.${patient.phone}`);
+  } else {
+    patQuery = patQuery.eq('patient_id', patient.id);
+  }
+
+  const { data: hospPatients, error: hpErr } = await patQuery;
+  if (hpErr) throw httpError(500, hpErr.message);
+
+  const hpIds = [...new Set((hospPatients || []).map(hp => hp.id))];
+  if (!hpIds.length) return res.json({ ok: true, bookings: [] });
+
+  const { data: cases, error: caseErr } = await db
+    .from('hospital_cases')
+    .select('id, hospital_id, case_number, checkin_code, queue_number, source, service_type, visit_type, requested_specialty, assigned_doctor_id, status, arrival_status, appointment_date, appointment_time, case_summary, patient_question, doctor_opinion, follow_up, created_at')
+    .in('hospital_patient_id', hpIds)
+    .eq('service_type', 'in_person')
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  if (caseErr) throw httpError(500, caseErr.message);
+  const rows = cases || [];
+  if (!rows.length) return res.json({ ok: true, bookings: [] });
+
+  const hospIds = [...new Set(rows.map(r => r.hospital_id).filter(Boolean))];
+  const docIds = [...new Set(rows.map(r => r.assigned_doctor_id).filter(Boolean))];
+  const caseIds = rows.map(r => r.id);
+
+  const [{ data: hospitals }, { data: doctors }, { data: apptReqs }] = await Promise.all([
+    hospIds.length ? db.from('hospitals').select('id, name, name_ar, city, address').in('id', hospIds) : Promise.resolve({ data: [] }),
+    docIds.length ? db.from('staff_users').select('id, full_name, specialty').in('id', docIds) : Promise.resolve({ data: [] }),
+    db.from('hospital_appointment_requests').select('hospital_case_id, status, confirmed_date, confirmed_time, proposed_date, proposed_time, decline_reason').in('hospital_case_id', caseIds)
+  ]);
+
+  const hospMap = Object.fromEntries((hospitals || []).map(h => [h.id, h]));
+  const docMap = Object.fromEntries((doctors || []).map(d => [d.id, d]));
+  const reqMap = Object.fromEntries((apptReqs || []).map(r => [r.hospital_case_id, r]));
+
+  res.json({
+    ok: true,
+    bookings: rows.map(r => {
+      const isCompleted = r.status === 'completed' || r.arrival_status === 'done';
+      return {
+        ...r,
+        doctor_opinion: isCompleted ? r.doctor_opinion : null,
+        follow_up: isCompleted ? r.follow_up : null,
+        consultation_mode: 'WALK_IN',
+        hospital: hospMap[r.hospital_id] || null,
+        doctor: docMap[r.assigned_doctor_id] || null,
+        appointment_request: reqMap[r.id] || null
+      };
+    })
   });
 });

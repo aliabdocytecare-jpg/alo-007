@@ -21,8 +21,49 @@ export const create = ah(async (req, res) => {
     const { data: svc } = await db.from('services').select('is_active').eq('code', service_subtype || '').maybeSingle();
     if (!svc?.is_active) throw httpError(409, 'This service is currently unavailable.');
   }
+
+  let cleanHistory = (typeof history === 'object' && history !== null) ? { ...history } : {};
+  if (service_type === 'CONSULTATION') {
+    if (cleanHistory.preferred_time) {
+      const prefMs = new Date(cleanHistory.preferred_time).getTime();
+      if (Number.isNaN(prefMs) || prefMs <= Date.now() - 60_000) {
+        throw httpError(400, 'Preferred consultation date and time must be in the future.');
+      }
+    }
+    if (cleanHistory.preferred_doctor_id) {
+      const { data: doc } = await db
+        .from('staff_users')
+        .select('id, full_name, specialty')
+        .eq('id', cleanHistory.preferred_doctor_id)
+        .eq('role', 'doctor')
+        .eq('is_active', true)
+        .is('hospital_id', null)
+        .maybeSingle();
+      if (!doc) throw httpError(400, 'Selected online doctor is not available.');
+      cleanHistory.preferred_doctor_name = doc.full_name;
+    }
+
+    // Prevent accidental rapid duplicate submissions of the same consultation request
+    const recentCutoff = new Date(Date.now() - 60_000).toISOString();
+    const { data: recentDup } = await db
+      .from('cases')
+      .select('id, case_number, reason, created_at')
+      .eq('patient_id', req.session.sub)
+      .eq('service_type', 'CONSULTATION')
+      .eq('service_subtype', service_subtype)
+      .gte('created_at', recentCutoff)
+      .neq('status', 'CANCELLED')
+      .limit(5);
+    const sameReason = (recentDup || []).find(
+      r => String(r.reason || '').trim().toLowerCase() === reason.trim().toLowerCase()
+    );
+    if (sameReason) {
+      throw httpError(409, `Duplicate consultation request detected (${sameReason.case_number}). Please check My Cases.`, 'DUPLICATE_SUBMISSION');
+    }
+  }
+
   const { data: patient } = await db.from('patients').select().eq('id', req.session.sub).single();
-  const c = await createCase({ patient, service_type, service_subtype, specialty, purpose, reason, history, parent_case_id }, req);
+  const c = await createCase({ patient, service_type, service_subtype, specialty, purpose, reason, history: cleanHistory, parent_case_id }, req);
   res.status(201).json({ id: c.id, case_number: c.case_number });
 });
 
@@ -212,7 +253,7 @@ export const catalog = ah(async (req, res) => {
   const [specialties, services, doctors, settings] = await Promise.all([
     db.from('specialties').select().eq('is_active', true).order('name_en'),
     db.from('services').select().order('name_en'),
-    db.from('staff_users').select().eq('role', 'doctor').eq('is_active', true),
+    db.from('staff_users').select().eq('role', 'doctor').eq('is_active', true).is('hospital_id', null),
     db.from('system_settings').select()
   ]);
   const settingsMap = Object.fromEntries((settings.data || []).map(s => [s.key, s.value]));
@@ -225,7 +266,7 @@ export const catalog = ah(async (req, res) => {
 });
 
 export const staffDirectory = ah(async (req, res) => {
-  const { data } = await db.from('staff_users').select().eq('is_active', true).order('full_name');
+  const { data } = await db.from('staff_users').select().eq('is_active', true).is('hospital_id', null).order('full_name');
   res.json((data || []).map(s => ({ id: s.id, full_name: s.full_name, role: s.role, specialty: s.specialty })));
 });
 

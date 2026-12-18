@@ -171,6 +171,8 @@ api.post('/cases/:id/release', requireRole('nurse', 'coordinator', 'admin'), loa
 api.get('/cases/:id/parent-context', requireAuth, loadCase, requireCaseAccess, clinical.parentContext);
 api.get('/formulary', requireRole('doctor', 'nurse', 'coordinator', 'admin'), clinical.listFormulary);
 api.post('/cases/:id/prescriptions', requireRole('doctor'), loadCase, requireCaseAccess, clinical.addPrescription);
+api.post('/cases/:id/recommend-tests', requireRole('doctor'), loadCase, requireCaseAccess, clinical.recommendOnlineTests);
+api.patch('/cases/:id/recommend-tests/:testId', requireRole('nurse', 'coordinator', 'admin'), loadCase, requireCaseAccess, clinical.updateRecommendedTestStatus);
 
 // ---- Remote Magic-link review (no auth; token is the credential) ----
 api.get('/review/:token', reviewLimiter, review.openReview);
@@ -276,6 +278,7 @@ api.get('/hospital/patients', requireHospitalMember, hospCase.listHospitalPatien
 api.post('/hospital/patients', requireHospitalMember, requireHospitalRole('reception', 'doctor', 'hospital_admin'), hospCase.createHospitalPatient);
 api.get('/hospital/cases', requireHospitalMember, hospCase.listHospitalCases);
 api.post('/hospital/cases', requireHospitalMember, requireHospitalRole('reception', 'doctor', 'hospital_admin'), hospCase.createHospitalCase);
+api.patch('/hospital/cases/:id/assign', requireHospitalMember, requireHospitalRole('reception', 'hospital_admin'), hospCase.assignHospitalCaseDoctor);
 api.get('/hospital/cases/:id', requireHospitalMember, hospCase.getHospitalCaseDetail);
 api.get('/hospital/cases/:id/report/pdf', requireHospitalMember, loadHospitalCase, hospCase.downloadClinicVisitPdf);
 api.post('/hospital/cases/:id/opinion', requireHospitalMember, requireHospitalRole('doctor', 'hospital_admin'), hospCase.saveDoctorOpinion);
@@ -295,6 +298,13 @@ api.post('/hospital/lab/tests/:id/comments', requireHospitalMember, lab.addLabCo
 api.get('/hospital/pharmacy/queue', requireHospitalMember, requireHospitalRole('pharmacy', 'hospital_admin'), pharmacy.getPharmacyQueue);
 api.post('/hospital/cases/:id/medications', requireHospitalMember, requireHospitalRole('doctor', 'hospital_admin'), pharmacy.prescribeMedication);
 api.post('/hospital/pharmacy/medications/:id/dispense', requireHospitalMember, requireHospitalRole('pharmacy', 'hospital_admin'), pharmacy.dispenseMedication);
+
+// ---- Patient Walk-in Discovery & Booking (Reuses Hospital Architecture) ----
+api.get('/public/hospitals', publicHosp.listPublicHospitals);
+api.get('/public/hospitals/:hospitalId/options', publicHosp.getPublicHospitalOptions);
+api.get('/public/hospitals/:hospitalId/slots', publicHosp.listPublicHospitalSlots);
+api.post('/walkin-bookings', requireRole('patient'), hospCase.createPatientWalkinBooking);
+api.get('/walkin-bookings', requireRole('patient'), hospCase.listPatientWalkinBookings);
 
 // ---- Public Kiosk, QR Check-In, Screens & Patient Status (DEC-056 — no session required) ----
 api.get('/public/qr/:qrToken', reviewLimiter, publicQr.resolvePublicHospitalQr);

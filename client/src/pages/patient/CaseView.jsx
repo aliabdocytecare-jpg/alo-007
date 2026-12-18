@@ -64,7 +64,12 @@ export default function CaseView() {
         <h1>{c.case_number}</h1>
         <button className="no-print" onClick={reload}>{t('refresh')}</button>
       </div>
-      <p className="muted">{t('serviceType')}: {typeLabel}{subLabel ? ` / ${subLabel}` : ''} · {t('created')}: {fmtDate(c.created_at)}</p>
+      <p className="muted">
+        {t('serviceType')}: {typeLabel}{subLabel ? ` / ${subLabel}` : ''}
+        {c.specialty ? ` · ${t('specialty')}: ${translateDynamic(c.specialty, lang)}` : ''}
+        {c.consultation?.doctor_name ? ` · ${t('doctor')}: ${c.consultation.doctor_name}` : ''}
+        {' · '}{t('created')}: {fmtDate(c.created_at)}
+      </p>
       
       {/* DEC-070: Courier-Style Stepper at top of Case View */}
       <CaseStepper workflow={c.workflow} status={c.status} />
@@ -188,9 +193,13 @@ export default function CaseView() {
         <section className="box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
             <h2 style={{ margin: 0 }}>{t('scheduledFor')}</h2>
-            {c.consultation.meet_url && (
+            {c.consultation.is_tripartite ? (
               <span className="badge" style={{ background: '#0284c7', color: '#fff', fontSize: '0.85rem', padding: '4px 8px', borderRadius: '4px' }}>
                 🌐 {lang === 'ar' ? 'استشارة مرئية مشتركة مع مختص دولي' : 'Joint Teleconsultation with Global Specialist'}
+              </span>
+            ) : c.consultation.consultation_type === 'ONLINE' && (
+              <span className="badge" style={{ background: '#0f766e', color: '#fff', fontSize: '0.85rem', padding: '4px 8px', borderRadius: '4px' }}>
+                💻 ONLINE · {lang === 'ar' ? 'استشارة أونلاين صوت / فيديو' : 'Voice / Video Consultation'}
               </span>
             )}
           </div>
@@ -199,28 +208,53 @@ export default function CaseView() {
           {c.consultation.consultation_type === 'IN_PERSON' && c.consultation.clinic_name && (
             <p>{c.consultation.clinic_name}{c.consultation.clinic_address ? ` — ${c.consultation.clinic_address}` : ''}</p>
           )}
-          {c.consultation.meet_url ? (
-            <div style={{ marginTop: 12, padding: 12, background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div>
-                <strong style={{ color: '#166534', display: 'block' }}>
-                  🎥 {lang === 'ar' ? 'غرفة الاستشارة المرئية المباشرة (Google Meet)' : 'Live Video Consultation Room (Google Meet)'}
+          {['COMPLETED', 'REPORT_SUBMITTED', 'FOLLOW_UP'].includes(c.status) ? (
+            <div style={{ marginTop: 10, padding: 10, background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 }}>
+              <strong style={{ color: '#0f172a' }}>
+                ✓ {lang === 'ar' ? 'تم إتمام الاستشارة الطبية — تم إغلاق غرفة الاجتماع.' : 'Consultation Completed — Meeting room is now closed.'}
+              </strong>
+            </div>
+          ) : c.status === 'CANCELLED' ? (
+            <div style={{ marginTop: 10, padding: 10, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
+              <strong style={{ color: '#991b1b' }}>
+                {lang === 'ar' ? 'تم إلغاء هذه الاستشارة — رابط الاجتماع غير متاح.' : 'Consultation Cancelled — Meeting access is disabled.'}
+              </strong>
+            </div>
+          ) : c.consultation.meet_url ? (
+            c.consultation.joinable ? (
+              <div style={{ marginTop: 12, padding: 12, background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div>
+                  <strong style={{ color: '#166534', display: 'block' }}>
+                    🎥 {lang === 'ar' ? 'غرفة الاستشارة المرئية والصوتية (Google Meet)' : 'Live Video & Voice Consultation Room (Google Meet)'}
+                  </strong>
+                  <span className="muted" style={{ fontSize: '0.85rem', display: 'block' }}>
+                    {lang === 'ar'
+                      ? 'الجلسة متاحة الآن. اضغط للانضمام (يمكنك إغلاق الكاميرا للمكالمة الصوتية فقط).'
+                      : 'Session is joinable now. Click to join (supports video or voice-only by turning camera off in Google Meet).'}
+                  </span>
+                </div>
+                <a
+                  className="btn"
+                  href={c.consultation.meet_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '10px 20px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  🎥 {lang === 'ar' ? 'انضم للاستشارة الآن' : 'Join Consultation (Video / Voice)'} {dirArrow('next', lang)}
+                </a>
+              </div>
+            ) : (
+              <div style={{ marginTop: 12, padding: 12, background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8 }}>
+                <strong style={{ color: '#1e3a8a', display: 'block' }}>
+                  🕒 {lang === 'ar' ? 'الاستشارة مجدولة — لم يحن وقت الدخول بعد' : 'Consultation Scheduled — Not Yet Joinable'}
                 </strong>
-                <span className="muted" style={{ fontSize: '0.85rem' }}>
-                  {c.consultation.joinable
-                    ? (lang === 'ar' ? 'الجلسة متاحة الآن. اضغط للانضمام' : 'Session is active now. Click to join')
-                    : (lang === 'ar' ? 'رابط الدخول جاهز' : 'Room is ready for your scheduled slot')}
+                <span className="muted" style={{ fontSize: '0.85rem', display: 'block', marginTop: 4 }}>
+                  {lang === 'ar'
+                    ? 'سيتفعل زر الانضمام إلى Google Meet تلقائياً قبل الموعد بـ 5 دقائق (يدعم الصوت فقط أو الفيديو).'
+                    : 'Your Google Meet join button will activate automatically 5 minutes before the scheduled time (supports video or voice-only).'}
                 </span>
               </div>
-              <a
-                className="btn"
-                href={c.consultation.meet_url}
-                target="_blank"
-                rel="noreferrer"
-                style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '10px 20px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                🎥 {lang === 'ar' ? 'انضم للمقابلة الآن' : 'Join Video Consultation Room'} {dirArrow('next', lang)}
-              </a>
-            </div>
+            )
           ) : <p className="muted">{t('waitingRoom')}</p>}
         </section>
       )}
@@ -253,6 +287,20 @@ export default function CaseView() {
               </div>
             </>
           ) : <p className="muted">{t('reportPending')}</p>}
+        </section>
+      )}
+
+      {c.report_released && Array.isArray(c.history?.recommended_tests) && c.history.recommended_tests.length > 0 && (
+        <section className="box">
+          <h2>{lang === 'ar' ? 'الفحوصات والتحاليل الموصى بها' : 'Recommended Tests (Nursing Follow-up)'}</h2>
+          <ul>
+            {c.history.recommended_tests.map(rt => (
+              <li key={rt.id}>
+                <strong>{rt.test_name}</strong>{rt.notes ? ` — ${rt.notes}` : ''}{' '}
+                <span className="muted">({rt.status === 'completed' ? (lang === 'ar' ? 'مكتمل' : 'Completed') : rt.status === 'coordinated' ? (lang === 'ar' ? 'تم التنسيق' : 'Coordinated by Nurse') : (lang === 'ar' ? 'قيد متابعة التمريض' : 'Nurse Follow-up Pending')})</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -41,7 +41,20 @@ function CaseTable({ rows }) {
             <tr key={c.id}>
               <td style={{ whiteSpace: 'nowrap' }}><strong dir="ltr">{c.case_number}</strong></td>
               <td style={{ minWidth: 110 }}>{c.patients?.full_name || '—'}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{translateStatus(c.service_type, lang)}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <span
+                  className="badge"
+                  style={{
+                    marginInlineEnd: 6,
+                    background: c.service_type === 'CONSULTATION' ? '#dcfce7' : c.service_type === 'GMO' ? '#dbeafe' : '#f1f5f9',
+                    color: c.service_type === 'CONSULTATION' ? '#166534' : c.service_type === 'GMO' ? '#1d4ed8' : '#334155',
+                    fontSize: '0.72rem'
+                  }}
+                >
+                  {c.service_type === 'CONSULTATION' ? 'ONLINE' : c.service_type === 'GMO' ? 'IMO' : translateStatus(c.service_type, lang)}
+                </span>
+                {c.service_type !== 'CONSULTATION' ? '' : (c.service_subtype === 'FOLLOW_UP' ? t('followUp') : '')}
+              </td>
               <td style={{ minWidth: 165 }}><StatusBadge status={c.status} /></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <span style={{
@@ -158,12 +171,24 @@ export default function StaffDashboard() {
         </>
       )}
 
-      {role === 'doctor' && data && (
-        <>
-          <Section title={t('todayAppointments')} rows={by(c => isToday(c.consultations?.scheduled_at))} />
-          <Section title={t('assignedCases')} rows={rows} />
-        </>
-      )}
+      {role === 'doctor' && data && (() => {
+        const nowTs = Date.now();
+        const isCurrentConsult = c => (
+          ['IN_PROGRESS', 'REPORT_SUBMITTED'].includes(c.status) ||
+          (c.status === 'APPOINTMENT_SCHEDULED' && c.consultations?.scheduled_at && (new Date(c.consultations.scheduled_at).getTime() <= nowTs || isToday(c.consultations.scheduled_at)))
+        );
+        const isPastConsult = c => ['COMPLETED', 'FOLLOW_UP', 'CANCELLED'].includes(c.status);
+        const currentConsults = by(c => isCurrentConsult(c) && !isPastConsult(c));
+        const upcomingConsults = by(c => !isCurrentConsult(c) && !isPastConsult(c));
+        const pastConsults = by(isPastConsult);
+        return (
+          <>
+            <Section title={lang === 'ar' ? 'الاستشارات الحالية' : 'Current Consultations'} rows={currentConsults} open={true} />
+            <Section title={lang === 'ar' ? 'الاستشارات القادمة' : 'Upcoming Consultations'} rows={upcomingConsults} open={true} />
+            <Section title={lang === 'ar' ? 'الاستشارات السابقة' : 'Past Consultations'} rows={pastConsults} open={false} />
+          </>
+        );
+      })()}
 
       {role === 'admin' && data && (
         <>

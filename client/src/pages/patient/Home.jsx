@@ -10,27 +10,26 @@ const NURSE_CHAT_TOKEN_KEY = 'alodoc_nurse_chat_token';
 
 const SERVICE_CARDS = [
   {
-    id: 'doctor-services',
+    id: 'medical-consultation',
     num: 1,
-    title: 'Doctor Services',
-    titleAr: 'خدمات الأطباء',
-    desc: 'Consultations and appointments',
-    descAr: 'استشارات ومواعيد طبية',
+    title: 'Medical Consultation',
+    titleAr: 'استشارة طبية',
+    desc: 'Walk-in hospital visit or online video/voice consultation',
+    descAr: 'استشارة حضورية في المستشفى أو استشارة أونلاين صوت/فيديو',
     icon: '🩺',
     iconBg: '#e6f4f1',
     iconColor: '#0f766e',
     active: true,
-    target: '/book?type=CONSULTATION',
-    loginUrl: '/login?tab=hospital'
+    isConsultationSelector: true
   },
   {
     id: 'medical-opinions',
     num: 2,
-    title: 'Medical Opinions',
-    titleAr: 'الآراء الطبية',
-    desc: 'Local and international opinions',
-    descAr: 'آراء طبية محلية ودولية',
-    icon: '📄',
+    title: 'International Medical Opinion',
+    titleAr: 'الرأي الطبي الدولي',
+    desc: 'Expert second opinion from international specialists',
+    descAr: 'رأي طبي ثانٍ من استشاريين دوليين',
+    icon: '🌍',
     iconBg: '#e8effc',
     iconColor: '#2563eb',
     active: true,
@@ -118,7 +117,9 @@ export default function Home() {
   const nav = useNavigate();
 
   const [cases, setCases] = useState([]);
+  const [walkinBookings, setWalkinBookings] = useState([]);
   const [search, setSearch] = useState('');
+  const [showConsultModal, setShowConsultModal] = useState(false);
   const [showNurseModal, setShowNurseModal] = useState(false);
   const [enquiry, setEnquiry] = useState({
     full_name: session?.profile?.full_name || '',
@@ -185,6 +186,7 @@ export default function Home() {
   useEffect(() => {
     if (session?.kind === 'patient') {
       api.get('/cases').then(r => setCases(r.data || [])).catch(() => {});
+      api.get('/walkin-bookings').then(r => setWalkinBookings(r.data?.bookings || [])).catch(() => {});
       setEnquiry(prev => ({
         ...prev,
         full_name: prev.full_name || session?.profile?.full_name || '',
@@ -192,10 +194,12 @@ export default function Home() {
       }));
     } else {
       setCases([]);
+      setWalkinBookings([]);
     }
   }, [session]);
 
   const activeCase = (cases || []).find(c => !['COMPLETED', 'CANCELLED'].includes(c.status));
+  const activeWalkin = (walkinBookings || []).find(b => !['completed', 'cancelled'].includes(b.status) && b.arrival_status !== 'done');
   const q = search.trim().toLowerCase();
   const visibleCards = SERVICE_CARDS.filter(c =>
     !q ||
@@ -205,18 +209,27 @@ export default function Home() {
     c.descAr.includes(q)
   );
 
+  const navigateWithPatientGate = (targetPath) => {
+    setShowConsultModal(false);
+    if (session?.kind === 'patient') {
+      nav(targetPath);
+    } else {
+      nav(`/login?redirect=${encodeURIComponent(targetPath)}`);
+    }
+  };
+
   const handleCardClick = (card) => {
     if (!card.active) return;
+    if (card.isConsultationSelector) {
+      setShowConsultModal(true);
+      return;
+    }
     if (card.isNurseEnquiry) {
       setEnquiryErr('');
       setShowNurseModal(true);
       return;
     }
-    if (session?.kind === 'patient') {
-      nav(card.target);
-    } else {
-      nav(`/login?redirect=${encodeURIComponent(card.target)}`);
-    }
+    navigateWithPatientGate(card.target);
   };
 
   const startLiveNurseChat = async (e) => {
@@ -316,16 +329,23 @@ export default function Home() {
             <button
               type="button"
               className="alo-landing-pill alo-landing-pill-solid"
-              onClick={() => handleCardClick(SERVICE_CARDS[0])}
+              onClick={() => navigateWithPatientGate('/book?type=WALK_IN')}
             >
-              💻 {isAr ? 'عن بعد (أونلاين)' : 'Remote (Online)'}
+              🏥 {isAr ? 'استشارة حضورية (مستشفى)' : 'Walk-in Consultation'}
+            </button>
+            <button
+              type="button"
+              className="alo-landing-pill alo-landing-pill-solid"
+              onClick={() => navigateWithPatientGate('/book?type=CONSULTATION')}
+            >
+              💻 {isAr ? 'استشارة أونلاين' : 'Online Consultation'}
             </button>
             <button
               type="button"
               className="alo-landing-pill"
               onClick={() => handleCardClick(SERVICE_CARDS[1])}
             >
-              🌍 {isAr ? 'رأي طبي دولي' : 'Medical Opinion'}
+              🌍 {isAr ? 'رأي طبي دولي' : 'International Opinion'}
             </button>
             <button
               type="button"
@@ -363,6 +383,30 @@ export default function Home() {
               </Link>
             </div>
             <CaseStepper workflow={activeCase.workflow} status={activeCase.status} compact={false} />
+          </section>
+        )}
+
+        {activeWalkin && (
+          <section className="alo-landing-tracker" style={{ borderInlineStart: '4px solid #0284c7' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>
+                  {isAr ? 'متابعة الحجز الحضوري بالمستشفى' : 'Active Walk-in Consultation'}
+                </div>
+                <strong style={{ fontSize: 16 }}>
+                  <span dir="ltr">{activeWalkin.case_number}</span> · {isAr && activeWalkin.hospital?.name_ar ? activeWalkin.hospital.name_ar : (activeWalkin.hospital?.name || t('hospitalClinic'))}
+                  {activeWalkin.requested_specialty ? ` · ${translateDynamic(activeWalkin.requested_specialty, lang)}` : ''}
+                </strong>
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  {isAr ? 'رمز تسجيل الحضور:' : 'Check-in Code:'} <strong dir="ltr">{activeWalkin.checkin_code}</strong>
+                  {activeWalkin.appointment_date ? ` · ${activeWalkin.appointment_date}` : ''}
+                  {activeWalkin.appointment_time ? ` ${activeWalkin.appointment_time}` : ''}
+                </div>
+              </div>
+              <Link to={`/p/${activeWalkin.checkin_code}`} className="alo-landing-btn-teal">
+                {isAr ? 'متابعة الدور' : 'Track Queue'} {dirArrow('next', lang)}
+              </Link>
+            </div>
           </section>
         )}
 
@@ -416,6 +460,62 @@ export default function Home() {
         >
           💬 {isAr ? 'استكمال المحادثة مع الممرضة' : 'Resume Nurse Chat'}
         </button>
+      )}
+
+      {showConsultModal && (
+        <div className="alo-modal-backdrop" onClick={() => setShowConsultModal(false)}>
+          <div className="alo-modal-card" style={{ maxWidth: 540 }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h2 style={{ margin: 0, border: 'none', color: '#0d3b3e' }}>
+                🩺 {isAr ? 'اختر نوع الاستشارة الطبية' : 'Select Consultation Type'}
+              </h2>
+              <button type="button" className="alo-modal-close" onClick={() => setShowConsultModal(false)}>✕</button>
+            </div>
+            <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+              {isAr
+                ? 'اختر بين حجز زيارة حضورية في المستشفى أو استشارة عن بعد أونلاين مع طبيب.'
+                : 'Choose between an in-person hospital visit or an online voice/video consultation with a doctor.'}
+            </p>
+            <div className="grid2" style={{ gap: 12, marginTop: 12 }}>
+              <button
+                type="button"
+                className="alo-service-card is-active"
+                style={{ textAlign: isAr ? 'right' : 'left', padding: 16 }}
+                onClick={() => navigateWithPatientGate('/book?type=WALK_IN')}
+              >
+                <div className="alo-service-card-top">
+                  <span className="alo-service-icon" style={{ backgroundColor: '#e0f2fe', color: '#0369a1' }}>🏥</span>
+                </div>
+                <h3 className="alo-service-title" style={{ marginTop: 8 }}>
+                  {isAr ? 'استشارة حضورية (Walk-in)' : 'Walk-in Consultation'}
+                </h3>
+                <p className="alo-service-desc" style={{ marginBottom: 0 }}>
+                  {isAr
+                    ? 'اختر المستشفى والتخصص والطبيب واحجز موعدك الحضوري.'
+                    : 'Select hospital, specialty, and doctor for an in-clinic visit.'}
+                </p>
+              </button>
+              <button
+                type="button"
+                className="alo-service-card is-active"
+                style={{ textAlign: isAr ? 'right' : 'left', padding: 16 }}
+                onClick={() => navigateWithPatientGate('/book?type=CONSULTATION')}
+              >
+                <div className="alo-service-card-top">
+                  <span className="alo-service-icon" style={{ backgroundColor: '#e6f4f1', color: '#0f766e' }}>💻</span>
+                </div>
+                <h3 className="alo-service-title" style={{ marginTop: 8 }}>
+                  {isAr ? 'استشارة أونلاين (Online)' : 'Online Consultation'}
+                </h3>
+                <p className="alo-service-desc" style={{ marginBottom: 0 }}>
+                  {isAr
+                    ? 'اختر الطبيب واحصل على استشارة صوتية أو مرئية عبر Google Meet.'
+                    : 'Choose an online doctor for voice or video consultation via Google Meet.'}
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showNurseModal && (

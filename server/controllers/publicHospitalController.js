@@ -434,3 +434,171 @@ export const streamPublicCaseStatus = ah(async (req, res) => {
     queueEvents.off('queue_update', onUpdate);
   });
 });
+
+function todayInTimezone(timezone = 'Asia/Riyadh') {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone || 'Asia/Riyadh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().split('T')[0];
+  }
+}
+
+/**
+ * GET /api/v1/public/hospitals
+ * Lists active hospitals for patient Walk-in Consultation selection (no PHI).
+ */
+export const listPublicHospitals = ah(async (req, res) => {
+  const { data: hospitals, error } = await db
+    .from('hospitals')
+    .select('id, name, name_ar, short_name, city, address, phone, timezone, logo_url, primary_color')
+    .eq('is_active', true)
+    .order('name');
+
+  if (error) throw httpError(500, error.message);
+  res.json({ ok: true, hospitals: hospitals || [] });
+});
+
+/**
+ * GET /api/v1/public/hospitals/:hospitalId/options
+ * Returns specialties, active doctors, and slot availability for a selected hospital.
+ */
+export const getPublicHospitalOptions = ah(async (req, res) => {
+  const { hospitalId } = req.params;
+  if (!hospitalId) throw httpError(400, 'hospitalId is required');
+
+  const { data: hosp, error: hospErr } = await db
+    .from('hospitals')
+    .select('id, name, name_ar, short_name, city, address, phone, timezone, logo_url, primary_color, is_active')
+    .eq('id', hospitalId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (hospErr) throw httpError(500, hospErr.message);
+  if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
+
+  const todayStr = todayInTimezone(hosp.timezone);
+
+  const [{ data: doctors, error: docErr }, { data: specRows }, { count: freeSlotCount }] = await Promise.all([
+    db
+      .from('staff_users')
+      .select('id, full_name, specialty')
+      .eq('hospital_id', hosp.id)
+      .eq('role', 'doctor')
+      .eq('is_active', true)
+      .order('full_name'),
+    db
+      .from('specialties')
+      .select('id, name_en, name_ar')
+      .eq('is_active', true)
+      .order('name_en'),
+    db
+      .from('hospital_slots')
+      .select('id', { count: 'exact', head: true })
+      .eq('hospital_id', hosp.id)
+      .eq('status', 'free')
+      .gte('date', todayStr)
+  ]);
+
+  if (docErr) throw httpError(500, docErr.message);
+
+  const activeDoctors = doctors || [];
+  const allSpecs = specRows || [];
+  const specMap = new Map(allSpecs.map(s => [String(s.name_en || '').toLowerCase(), s]));
+
+  // Derive specialties available at this hospital from its active doctors;
+  // fall back to active platform specialties if the hospital has not assigned doctor specialties yet.
+  const doctorSpecNames = [...new Set(activeDoctors.map(d => String(d.specialty || '').trim()).filter(Boolean))];
+  const hospitalSpecialties = doctorSpecNames.length > 0
+    ? doctorSpecNames.map(name => {
+        const matched = specMap.get(name.toLowerCase());
+        return matched || { id: name, name_en: name, name_ar: null };
+      }).sort((a, b) => a.name_en.localeCompare(b.name_en))
+    : allSpecs;
+
+  res.json({
+    ok: true,
+    hospital: hosp,
+    specialties: hospitalSpecialties,
+    doctors: activeDoctors,
+    has_doctors: activeDoctors.length > 0,
+    has_slots: (freeSlotCount || 0) > 0,
+    uses_doctor_specialties: doctorSpecNames.length > 0
+  });
+});
+
+/**
+ * GET /api/v1/public/hospitals/:hospitalId/slots
+ * Lists available ('free') future appointment slots for a hospital (filterable by doctor_id, specialty, date).
+ */
+export const listPublicHospitalSlots = ah(async (req, res) => {
+  const { hospitalId } = req.params;
+  const { doctor_id, specialty, date } = req.query;
+
+  const { data: hosp, error: hospErr } = await db
+    .from('hospitals')
+    .select('id, timezone, is_active')
+    .eq('id', hospitalId)
+    .eq('is_active', true)
+    .maybeSingle();
+
+  if (hospErr) throw httpError(500, hospErr.message);
+  if (!hosp) throw httpError(404, 'Selected hospital was not found or is inactive.');
+
+  const todayStr = todayInTimezone(hosp.timezone);
+
+  let doctorIdsFilter = null;
+  if (doctor_id) {
+    doctorIdsFilter = [String(doctor_id)];
+  } else if (specialty) {
+    const { data: matchingDocs } = await db
+      .from('staff_users')
+      .select('id')
+      .eq('hospital_id', hosp.id)
+      .eq('role', 'doctor')
+      .eq('is_active', true)
+      .eq('specialty', String(specialty).trim());
+    doctorIdsFilter = (matchingDocs || []).map(d => d.id);
+    if (doctorIdsFilter.length === 0) {
+      return res.json({ ok: true, slots: [] });
+    }
+  }
+
+  let query = db
+    .from('hospital_slots')
+    .select('id, doctor_id, date, time, duration_min, status')
+    .eq('hospital_id', hosp.id)
+    .eq('status', 'free')
+    .gte('date', date ? String(date) : todayStr)
+    .order('date')
+    .order('time')
+    .limit(100);
+
+  if (date) query = query.eq('date', String(date));
+  if (doctorIdsFilter) query = query.in('doctor_id', doctorIdsFilter);
+
+  const { data: slots, error: slotErr } = await query;
+  if (slotErr) throw httpError(500, slotErr.message);
+
+  const docIds = [...new Set((slots || []).map(s => s.doctor_id).filter(Boolean))];
+  const { data: doctors } = docIds.length
+    ? await db.from('staff_users').select('id, full_name, specialty').in('id', docIds)
+    : { data: [] };
+  const docMap = Object.fromEntries((doctors || []).map(d => [d.id, d]));
+
+  res.json({
+    ok: true,
+    slots: (slots || []).map(s => ({
+      id: s.id,
+      doctor_id: s.doctor_id,
+      date: s.date,
+      time: s.time,
+      duration_min: s.duration_min,
+      doctor: docMap[s.doctor_id] || null
+    }))
+  });
+});

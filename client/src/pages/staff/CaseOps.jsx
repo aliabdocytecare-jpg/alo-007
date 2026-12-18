@@ -32,7 +32,7 @@ function NurseDesk({ c, reload }) {
   const [clinic, setClinic] = useState({ name: '', address: '' });
   const [meet, setMeet] = useState('');
   const [spec, setSpec] = useState({ name: '', phone: '' });
-  const [tripartite, setTripartite] = useState(true);
+  const [tripartite, setTripartite] = useState(false);
   const [triSpecialist, setTriSpecialist] = useState({ name: '', phone: '' });
   const [cancelReason, setCancelReason] = useState('');
   const [followUpNote, setFollowUpNote] = useState('');
@@ -92,9 +92,25 @@ function NurseDesk({ c, reload }) {
   };
 
   useEffect(() => {
-    api.get('/staff/directory').then(r => setDirectory(r.data)).catch(() => {});
+    api.get('/staff/directory').then(r => {
+      const list = r.data || [];
+      setDirectory(list);
+      if (!staffId && c.history?.preferred_doctor_id && list.some(d => d.id === c.history.preferred_doctor_id)) {
+        setStaffId(c.history.preferred_doctor_id);
+      }
+    }).catch(() => {});
     api.get('/staff/intl-specialists').then(r => setIntlConsultants(r.data?.specialists || [])).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!schedAt && c.history?.preferred_time) {
+      const d = new Date(c.history.preferred_time);
+      if (!Number.isNaN(d.getTime()) && d.getTime() > Date.now()) {
+        const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+        setSchedAt(localIso);
+      }
+    }
+  }, [c.history?.preferred_time, schedAt]);
 
   const latestLink = c.magic_links?.[0];
   const linkState = latestLink
@@ -183,6 +199,44 @@ function NurseDesk({ c, reload }) {
         </span>
       </div>
       <ActionMsg state={state} />
+
+      {Array.isArray(c.history?.recommended_tests) && c.history.recommended_tests.length > 0 && (
+        <div style={{ marginBottom: 14, border: '1px solid #93c5fd', background: '#eff6ff', borderRadius: 10, padding: 14 }}>
+          <strong style={{ color: '#1e3a8a', display: 'block', marginBottom: 8 }}>
+            🧪 {lang === 'ar' ? 'الفحوصات الموصى بها من الطبيب (متابعة التمريض)' : 'Online Doctor Recommended Tests — Nursing Follow-up'} ({c.history.recommended_tests.length})
+          </strong>
+          {c.history.recommended_tests.map(rt => (
+            <div key={rt.id} style={{ background: '#fff', border: '1px solid #dbeafe', borderRadius: 8, padding: 10, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <strong>{rt.test_name}</strong>
+                {rt.notes && <div className="muted" style={{ fontSize: '0.84rem' }}>{rt.notes}</div>}
+                <div className="muted" style={{ fontSize: '0.76rem' }}>
+                  {rt.recommended_by_name || 'Doctor'} · {fmtDate(rt.recommended_at)} ·{' '}
+                  <strong>{rt.status === 'completed' ? (lang === 'ar' ? 'مكتمل' : 'Completed') : rt.status === 'coordinated' ? (lang === 'ar' ? 'تم التنسيق مع المريض' : 'Coordinated') : (lang === 'ar' ? 'بانتظار متابعة التمريض' : 'Pending Nurse Follow-up')}</strong>
+                </div>
+              </div>
+              {rt.status !== 'completed' && (
+                <div className="row" style={{ gap: 6 }}>
+                  {rt.status === 'pending_nurse_followup' && (
+                    <ActionButton
+                      okText={lang === 'ar' ? 'تم التنسيق' : 'Coordinated'}
+                      onClick={() => api.patch(`/cases/${c.id}/recommend-tests/${rt.id}`, { status: 'coordinated' }).then(reload)}
+                    >
+                      {lang === 'ar' ? 'تم التنسيق مع المريض' : 'Mark Coordinated'}
+                    </ActionButton>
+                  )}
+                  <ActionButton
+                    okText={lang === 'ar' ? 'مكتمل' : 'Completed'}
+                    onClick={() => api.patch(`/cases/${c.id}/recommend-tests/${rt.id}`, { status: 'completed' }).then(reload)}
+                  >
+                    {lang === 'ar' ? 'إغلاق المتابعة' : 'Mark Complete'}
+                  </ActionButton>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {reviewInfoRequests.length > 0 && (
         <div style={{ marginBottom: 14, border: `1px solid ${pendingReviewInfo.length ? '#f59e0b' : '#86efac'}`, background: pendingReviewInfo.length ? '#fffbeb' : '#f0fdf4', borderRadius: 10, padding: 14 }}>
@@ -485,6 +539,17 @@ function NurseDesk({ c, reload }) {
         {c.status === 'SPECIALIST_ASSIGNED' && (
           <p style={{ margin: '4px 0 0' }}>{t('specialistAssignedGuide')}</p>
         )}
+        {c.service_type === 'CONSULTATION' && (c.history?.preferred_doctor_name || c.history?.preferred_doctor_id || c.history?.preferred_time) && (
+          <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #e2e8f0', color: '#0369a1' }}>
+            <strong>{lang === 'ar' ? 'تفضيلات المريض عند الحجز:' : 'Patient Booking Preferences:'}</strong>{' '}
+            {(c.history?.preferred_doctor_name || directory.find(d => d.id === c.history?.preferred_doctor_id)?.full_name) && (
+              <span>{t('doctor')}: <strong>{c.history?.preferred_doctor_name || directory.find(d => d.id === c.history?.preferred_doctor_id)?.full_name}</strong></span>
+            )}
+            {c.history?.preferred_time && (
+              <span> · {t('appointmentTime')}: <strong dir="ltr">{fmtDate(c.history.preferred_time)}</strong></span>
+            )}
+          </div>
+        )}
       </div>
 
       {!c.payment_confirmed && ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status) && (
@@ -542,6 +607,10 @@ function NurseDesk({ c, reload }) {
             </Field>
           </div>
           <div style={{ marginTop: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer' }}>
+              <input type="checkbox" checked={tripartite} onChange={e => setTripartite(e.target.checked)} />
+              <span>{lang === 'ar' ? 'إضافة استشاري دولي للجلسة الثلاثية (اختياري)' : 'Invite International Specialist for Tripartite Video (Optional)'}</span>
+            </label>
             {tripartite && (
               <div style={{ marginTop: 8 }}>
                 {!manualSpec && sortedConsultants.length > 0 ? (
@@ -962,8 +1031,10 @@ function DoctorPanel({ c, reload }) {
   const [report, setReport] = useState('');
   const [fu, setFu] = useState({ on: false, timeframe: '', type: 'ONLINE', reason: '' });
   const emptyRxRow = () => ({ drug_name: '', dosage: '', frequency: '', duration: '', route: '', special_instructions: '', formulary_id: '' });
+  const emptyTestRow = () => ({ test_name: '', notes: '' });
   const [formulary, setFormulary] = useState([]);
   const [rxRows, setRxRows] = useState([emptyRxRow()]);
+  const [testRows, setTestRows] = useState([emptyTestRow()]);
   const [parentCtx, setParentCtx] = useState(null);
 
   useEffect(() => {
@@ -1015,6 +1086,8 @@ function DoctorPanel({ c, reload }) {
     }));
   };
   const validRxRows = rxRows.filter(r => r.drug_name.trim().length > 0);
+  const validTestRows = testRows.filter(r => r.test_name.trim().length > 0);
+  const recommendedTests = Array.isArray(c.history?.recommended_tests) ? c.history.recommended_tests : [];
 
   const joinable = c.consultation?.meet_url && c.consultation.scheduled_at && Date.now() >= new Date(c.consultation.scheduled_at).getTime() - 15 * 60_000;
   // DEC-072: Allow doctor to write and report directly on assigned cases (written opinion / consultation)
@@ -1051,29 +1124,52 @@ function DoctorPanel({ c, reload }) {
 
       {/* Live Video Session & Tripartite Control Banner for Doctor */}
       {c.consultation?.meet_url && (
-        <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '6px', padding: '12px 14px', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <strong style={{ color: '#166534', display: 'block', fontSize: '0.95rem' }}>
-              {t('liveVideoRoom')} {c.consultation.scheduled_at ? fmtDate(c.consultation.scheduled_at) : t('activeSession')}
+        ['COMPLETED', 'FOLLOW_UP', 'REPORT_SUBMITTED', 'CANCELLED'].includes(c.status) ? (
+          <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '10px 14px', marginBottom: '14px' }}>
+            <strong style={{ color: '#334155', fontSize: '0.92rem' }}>
+              {c.status === 'CANCELLED'
+                ? (lang === 'ar' ? 'تم إلغاء الاستشارة — غرفة الاجتماع مغلقة.' : 'Consultation Cancelled — Meeting room closed.')
+                : (lang === 'ar' ? '✓ تم إتمام الاستشارة — غرفة الاجتماع مغلقة.' : '✓ Consultation Completed — Meeting room closed.')}
             </strong>
-            {c.magic_links?.[0]?.specialist_name ? (
-              <span style={{ fontSize: '0.85rem', color: '#15803d' }}>
-                {t('liveTripartiteWith')} <strong>{c.magic_links[0].specialist_name}</strong> (<span dir="ltr">{c.magic_links[0].specialist_phone}</span>)
-              </span>
+          </div>
+        ) : (
+          <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '6px', padding: '12px 14px', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <strong style={{ color: '#166534', display: 'block', fontSize: '0.95rem' }}>
+                {t('liveVideoRoom')} {c.consultation.scheduled_at ? fmtDate(c.consultation.scheduled_at) : t('activeSession')}
+              </strong>
+              {c.magic_links?.[0]?.specialist_name ? (
+                <span style={{ fontSize: '0.85rem', color: '#15803d' }}>
+                  {t('liveTripartiteWith')} <strong>{c.magic_links[0].specialist_name}</strong> (<span dir="ltr">{c.magic_links[0].specialist_phone}</span>)
+                </span>
+              ) : (
+                <span style={{ fontSize: '0.85rem', color: '#15803d' }}>
+                  {t('directTeleconsult')} · {lang === 'ar' ? 'يدعم الفيديو أو الصوت فقط (إغلاق الكاميرا داخل Meet)' : 'Supports Video & Voice-Only (turn camera off inside Meet)'}
+                </span>
+              )}
+              {!joinable && c.status !== 'IN_PROGRESS' && (
+                <div className="muted" style={{ fontSize: '0.8rem', marginTop: 4 }}>
+                  {lang === 'ar' ? 'يُفتح الدخول قبل الموعد بـ 15 دقيقة.' : 'Join activates 15 minutes before scheduled start.'}
+                </div>
+              )}
+            </div>
+            {(joinable || c.status === 'IN_PROGRESS') ? (
+              <a
+                className="btn"
+                href={c.consultation.meet_url}
+                target="_blank"
+                rel="noreferrer"
+                style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '8px 16px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                {t('joinVideoCallMeet')} {dirArrow('next', lang)}
+              </a>
             ) : (
-              <span style={{ fontSize: '0.85rem', color: '#15803d' }}>{t('directTeleconsult')}</span>
+              <span className="badge" style={{ background: '#dcfce7', color: '#166534', padding: '6px 12px' }}>
+                🕒 {lang === 'ar' ? 'مجدولة (غير متاحة للدخول بعد)' : 'Scheduled (Not yet joinable)'}
+              </span>
             )}
           </div>
-          <a
-            className="btn"
-            href={c.consultation.meet_url}
-            target="_blank"
-            rel="noreferrer"
-            style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '8px 16px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          >
-            {t('joinVideoCallMeet')} {dirArrow('next', lang)}
-          </a>
-        </div>
+        )
       )}
 
       <div className="row">
@@ -1134,10 +1230,90 @@ function DoctorPanel({ c, reload }) {
 
       {c.consultation?.submitted_at && <p className="muted">[{t('submitted')}: {fmtDate(c.consultation.submitted_at)}]</p>}
 
+      {canWrite && c.service_type === 'CONSULTATION' && (
+        <div style={{ marginTop: 14, border: '1px solid #bfdbfe', borderRadius: 8, padding: 12, background: '#f8fafc' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>🧪 {lang === 'ar' ? 'التوصية بفحوصات (متابعة التمريض)' : 'Recommend Tests (Routed to Nursing Team)'}</h3>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.82rem' }}>
+                {lang === 'ar'
+                  ? 'تُرسل توصيات الفحوصات في الاستشارات الأونلاين إلى فريق التمريض للمتابعة ولا تُرسل مباشرة لمختبر المستشفى.'
+                  : 'Online test recommendations are sent to the ALO Nursing Team for follow-up — not routed directly to hospital technicians.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn"
+              style={{ fontSize: '0.82rem', padding: '4px 10px' }}
+              onClick={() => setTestRows(prev => [...prev, emptyTestRow()])}
+            >
+              + {lang === 'ar' ? 'إضافة فحص' : 'Add Test'}
+            </button>
+          </div>
+          {testRows.map((row, idx) => (
+            <div key={idx} className="grid2" style={{ marginBottom: 8 }}>
+              <Field label={lang === 'ar' ? 'اسم الفحص / التحليل' : 'Test / Investigation Name'}>
+                <input
+                  value={row.test_name}
+                  onChange={e => setTestRows(prev => prev.map((r, i) => i === idx ? { ...r, test_name: e.target.value } : r))}
+                  placeholder={lang === 'ar' ? 'مثال: CBC, HbA1c, أشعة صدر' : 'e.g. CBC, HbA1c, Chest X-Ray'}
+                />
+              </Field>
+              <Field label={lang === 'ar' ? 'ملاحظات للتمريض' : 'Notes for Nursing Team'}>
+                <div className="row" style={{ gap: 6 }}>
+                  <input
+                    style={{ flex: 1 }}
+                    value={row.notes}
+                    onChange={e => setTestRows(prev => prev.map((r, i) => i === idx ? { ...r, notes: e.target.value } : r))}
+                    placeholder={lang === 'ar' ? 'تفاصيل أو أولوية الفحص' : 'Clinical indication or urgency'}
+                  />
+                  {testRows.length > 1 && (
+                    <button type="button" className="btn" onClick={() => setTestRows(prev => prev.filter((_, i) => i !== idx))}>×</button>
+                  )}
+                </div>
+              </Field>
+            </div>
+          ))}
+          <ActionButton
+            disabled={validTestRows.length === 0}
+            okText={lang === 'ar' ? 'تم إرسال التوصية للتمريض' : 'Sent to Nursing Team'}
+            onClick={async () => {
+              await api.post(`/cases/${c.id}/recommend-tests`, { tests: validTestRows });
+              setTestRows([emptyTestRow()]);
+              reload();
+            }}
+          >
+            {lang === 'ar' ? 'إرسال طلب الفحص للتمريض' : 'Send Test Request to Nursing Team'}
+          </ActionButton>
+
+          {recommendedTests.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <strong style={{ fontSize: '0.86rem' }}>{lang === 'ar' ? 'الفحوصات الموصى بها لهذه الاستشارة:' : 'Recommended Tests Sent to Nursing:'}</strong>
+              <ul style={{ margin: '6px 0 0', paddingInlineStart: 18 }}>
+                {recommendedTests.map(rt => (
+                  <li key={rt.id} style={{ fontSize: '0.86rem' }}>
+                    <strong>{rt.test_name}</strong>{rt.notes ? ` — ${rt.notes}` : ''} <span className="muted">({rt.status})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
       {canWrite && (
         <div style={{ marginTop: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-            <h3 style={{ margin: 0 }}>{t('prescriptions')}</h3>
+            <div>
+              <h3 style={{ margin: 0 }}>{t('prescriptions')}</h3>
+              {c.service_type === 'CONSULTATION' && (
+                <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.82rem' }}>
+                  {lang === 'ar'
+                    ? 'تُدرج الوصفة في التقرير النهائي للمريض ولا تُرسل مباشرة لصيدلية المستشفى.'
+                    : 'Included in the patient’s released medical report — not routed directly to hospital pharmacy.'}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               className="btn"
