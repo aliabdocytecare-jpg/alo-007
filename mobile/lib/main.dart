@@ -16,7 +16,7 @@ class AloDoctorApp extends StatefulWidget {
 }
 
 class _AloDoctorAppState extends State<AloDoctorApp> {
-  String _lang = 'en';
+  String _lang = 'ar';
   Map<String, dynamic>? _profile;
 
   @override
@@ -49,7 +49,13 @@ class _AloDoctorAppState extends State<AloDoctorApp> {
       title: 'ALO DOCTOR',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF0D3B3E),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF037B7E),
+          primary: const Color(0xFF037B7E),
+          surface: const Color(0xFFF4F8FC),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF4F8FC),
+        fontFamily: 'NotoKufiArabic',
         useMaterial3: true,
       ),
       builder: (context, child) => Directionality(

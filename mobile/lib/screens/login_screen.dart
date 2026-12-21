@@ -30,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
 
   bool get isAr => widget.lang == 'ar';
+  String _errText(Object e) => e is ApiException ? e.localized(widget.lang) : e.toString();
 
   Future<void> _checkPhone() async {
     final phone = _phoneCtrl.text.trim();
@@ -46,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
         await _sendOtp();
       }
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -62,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _exists = data['exists'] == true || data['isNew'] == false;
       setState(() => _mode = 'otp');
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -83,7 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.onAuthenticated();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -109,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _mode = 'register');
       }
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -139,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) Navigator.pop(context, true);
       }
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -165,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.onAuthenticated();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      setState(() => _err = e.toString());
+      setState(() => _err = _errText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -185,6 +186,12 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: Image.asset('assets/brand/alo-doctor-logo-color.png', height: 42, fit: BoxFit.contain),
+              ),
+            ),
             if (_err.isNotEmpty)
               Container(
                 padding: const EdgeInsets.all(12),

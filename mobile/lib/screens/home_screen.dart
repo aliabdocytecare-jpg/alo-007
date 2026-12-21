@@ -54,6 +54,16 @@ const _cards = [
     serviceType: 'GMO',
   ),
   _ServiceCardDef(
+    id: 'talk-to-nurse',
+    titleKey: 'talkToNurse',
+    descKey: 'talkToNurseDesc',
+    icon: Icons.call_outlined,
+    iconBg: Color(0xFFFCE7F3),
+    iconColor: Color(0xFFBE185D),
+    active: true,
+    isNurseEnquiry: true,
+  ),
+  _ServiceCardDef(
     id: 'tests-diagnostics',
     titleKey: 'testsDiagnostics',
     descKey: 'testsDiagnosticsDesc',
@@ -79,16 +89,6 @@ const _cards = [
     iconBg: Color(0xFFF3E8FF),
     iconColor: Color(0xFF7E22CE),
     active: false,
-  ),
-  _ServiceCardDef(
-    id: 'talk-to-nurse',
-    titleKey: 'talkToNurse',
-    descKey: 'talkToNurseDesc',
-    icon: Icons.call_outlined,
-    iconBg: Color(0xFFFCE7F3),
-    iconColor: Color(0xFFBE185D),
-    active: true,
-    isNurseEnquiry: true,
   ),
   _ServiceCardDef(
     id: 'skin-dermatology',
@@ -266,14 +266,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
+      backgroundColor: const Color(0xFFF4F8FC),
       body: Column(
         children: [
           Container(
             width: double.infinity,
             padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 14, left: 20, right: 20, bottom: 22),
             decoration: const BoxDecoration(
-              color: Color(0xFF0D3B3E),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1EEBD5), Color(0xFF08A3B1), Color(0xFF02658E), Color(0xFF062B62)],
+                stops: [0.0, 0.4, 0.74, 1.0],
+              ),
               borderRadius: BorderRadius.only(bottomLeft: Radius.circular(26), bottomRight: Radius.circular(26)),
             ),
             child: Column(
@@ -281,23 +286,19 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: const Color(0xFFEAB308), borderRadius: BorderRadius.circular(8)),
-                      child: const Text('A', style: TextStyle(color: Color(0xFF0D3B3E), fontWeight: FontWeight.w800)),
+                    Image.asset(
+                      'assets/brand/alo-doctor-logo-on-dark.png',
+                      height: 36,
+                      fit: BoxFit.contain,
                     ),
-                    const SizedBox(width: 8),
-                    Text(L10n.t(widget.lang, 'appTitle'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                     const Spacer(),
                     TextButton(
                       onPressed: widget.onToggleLang,
-                      child: Text(isAr ? 'EN' : 'العربية', style: const TextStyle(color: Colors.white)),
+                      child: Text(isAr ? 'EN' : 'العربية', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                     ),
                     if (!isLoggedIn)
                       FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0D3B3E)),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF037B7E)),
                         onPressed: _ensureLogin,
                         child: Text(L10n.t(widget.lang, 'signIn')),
                       ),
@@ -372,44 +373,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   itemBuilder: (_, idx) {
                     final card = visibleCards[idx];
-                    return Opacity(
-                      opacity: card.active ? 1.0 : 0.62,
-                      child: InkWell(
-                        onTap: card.active ? () => _openCard(card) : null,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: card.active ? Colors.white : const Color(0xFFF9FAFB),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(color: card.iconBg, borderRadius: BorderRadius.circular(10)),
-                                    child: Icon(card.icon, color: card.iconColor, size: 20),
-                                  ),
-                                  if (!card.active)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(color: const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(99)),
-                                      child: Text(L10n.t(widget.lang, 'comingSoon'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF4B5563))),
-                                    ),
-                                ],
-                              ),
-                              const Spacer(),
-                              Text(L10n.t(widget.lang, card.titleKey), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                              const SizedBox(height: 3),
-                              Text(L10n.t(widget.lang, card.descKey), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-                            ],
-                          ),
+                    return InkWell(
+                      onTap: card.active ? () => _openCard(card) : null,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFD9E3EF)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(color: card.iconBg, borderRadius: BorderRadius.circular(10)),
+                              child: Icon(card.icon, color: card.iconColor, size: 20),
+                            ),
+                            const Spacer(),
+                            Text(L10n.t(widget.lang, card.titleKey), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF062B62))),
+                            const SizedBox(height: 3),
+                            Text(L10n.t(widget.lang, card.descKey), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF6B7A90))),
+                          ],
                         ),
                       ),
                     );

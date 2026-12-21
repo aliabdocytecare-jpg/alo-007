@@ -9,7 +9,9 @@ import 'package:path_provider/path_provider.dart';
 class ApiException implements Exception {
   final int statusCode;
   final String message;
-  ApiException(this.statusCode, this.message);
+  final String? messageAr;
+  ApiException(this.statusCode, this.message, {this.messageAr});
+  String localized(String lang) => (lang == 'ar' && messageAr != null && messageAr!.isNotEmpty) ? messageAr! : message;
   @override
   String toString() => message;
 }
@@ -58,7 +60,8 @@ class ApiClient {
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
     final msg = (body is Map ? (body['error'] ?? body['message']) : null)?.toString() ?? 'Request failed (${res.statusCode})';
-    throw ApiException(res.statusCode, msg);
+    final msgAr = (body is Map ? body['message_ar'] : null)?.toString();
+    throw ApiException(res.statusCode, msg, messageAr: msgAr);
   }
 
   static Future<dynamic> get(String path) async {
