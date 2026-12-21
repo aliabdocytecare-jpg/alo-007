@@ -14,6 +14,13 @@ const PURPOSES = [
   ['Complex Case Review', 'purposeComplex'], ['Additional / Second Opinion', 'purposeSecond']
 ];
 
+function getDoctorInitials(name) {
+  const cleaned = String(name || '').replace(/^dr\.?\s*/i, '').trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'DR';
+  return parts.slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('');
+}
+
 export default function Book() {
   const [params] = useSearchParams();
   const type = params.get('type') || 'CONSULTATION';
@@ -121,6 +128,10 @@ export default function Book() {
   }, [parent, catalog]);
 
   const doctors = (catalog?.doctors || []).filter(d => !specialty || d.specialty === specialty);
+  const normalizedSpecialty = String(specialty || '').trim().toLowerCase();
+  const imoDoctors = (catalog?.intl_specialists || []).filter(d =>
+    !normalizedSpecialty || String(d.specialty || '').trim().toLowerCase() === normalizedSpecialty
+  );
   const walkinDoctors = (hospitalOptions?.doctors || []).filter(d => !specialty || !d.specialty || d.specialty === specialty);
   const liveServices = (catalog?.services || []).filter(s => s.is_active);
 
@@ -339,7 +350,9 @@ export default function Book() {
   const selectedSlot = hospitalSlots.find(s => String(s.id) === String(slotId));
   const selectedDoctor = isWalkIn
     ? (hospitalOptions?.doctors || []).find(d => String(d.id) === String(doctorId))
-    : (catalog?.doctors || []).find(d => String(d.id) === String(doctorId));
+    : isGmo
+      ? (catalog?.intl_specialists || []).find(d => String(d.id) === String(doctorId))
+      : (catalog?.doctors || []).find(d => String(d.id) === String(doctorId));
   const purposeEntry = PURPOSES.find(([val]) => val === purpose);
   const hasHistoryValues = Boolean(history.symptoms || history.medications || history.allergies || history.diagnosis);
 
@@ -357,6 +370,10 @@ export default function Book() {
       if (!reason.trim()) return isAr ? 'يرجى إدخال السبب أو الأعراض أولاً' : 'Please enter your symptoms / reason first.';
       if (isGmo && !purpose) return isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.';
     }
+      if (key === 'doctor' && isGmo) {
+        if (!specialty) return isAr ? 'يرجى اختيار التخصص الطبي أولاً.' : 'Please select a specialty first.';
+        if (imoDoctors.length > 0 && !doctorId) return isAr ? 'يرجى اختيار طبيب للمتابعة.' : 'Please select a doctor to continue.';
+      }
       if (key === 'doctor' && type === 'CONSULTATION' && preferred) {
         const prefMs = new Date(preferred).getTime();
         if (Number.isNaN(prefMs) || prefMs <= Date.now()) {
@@ -392,13 +409,15 @@ export default function Book() {
     setStep(targetNum);
   };
 
+  const isGmoStep1Invalid = isGmo && activeKey === 'doctor' && (!specialty || (imoDoctors.length > 0 && !doctorId));
+
   const renderStepFooter = () => (
     <div className="row" style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid #E2ECF5', justifyContent: 'space-between' }}>
       {step === 1
         ? <Link className="btn" to="/">{t('cancel')}</Link>
         : <button type="button" className="btn" onClick={() => { setErr(''); setStep(s => Math.max(1, s - 1)); }}>{dirArrow('back', lang)} {isAr ? 'السابق' : 'Back'}</button>}
       {step < maxStep ? (
-        <button type="button" onClick={goNext}>{isAr ? 'التالي' : 'Next'} {dirArrow('next', lang)}</button>
+        <button type="button" onClick={goNext} disabled={isGmoStep1Invalid}>{isAr ? 'التالي' : 'Next'} {dirArrow('next', lang)}</button>
       ) : (
         <button type="button" onClick={submit} disabled={busy || emergencyFlagged || (type === 'SERVICE' && !liveServices.length)}>
           {busy ? t('loading') : `✓ ${t('submit')}`}
@@ -425,6 +444,121 @@ export default function Book() {
         </select>
       </Field>
       {!doctors.length && specialty && <p className="muted">{t('noDoctor')}</p>}
+    </>
+  );
+
+  const renderGmoSpecialtyAndDoctor = () => (
+    <>
+      <Field label={`${t('specialty')} *`}>
+        <select
+          value={specialty}
+          onChange={e => {
+            setErr('');
+            setSpecialty(e.target.value);
+            setDoctorId('');
+          }}
+        >
+          <option value="">{t('selectSpecialty')}</option>
+          {(catalog?.specialties || []).map(s => (
+            <option key={s.id} value={s.name_en}>
+              {isAr && s.name_ar ? s.name_ar : s.name_en}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div style={{ marginTop: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+          <strong style={{ fontSize: '0.92rem', color: '#062B62' }}>
+            {t('doctor')} {specialty && imoDoctors.length > 0 ? '*' : ''}
+          </strong>
+          {specialty && catalog && (
+            <span className="muted" style={{ fontSize: '0.82rem' }}>
+              {isAr ? `${imoDoctors.length} طبيب متاح` : `${imoDoctors.length} doctor${imoDoctors.length === 1 ? '' : 's'} available`}
+            </span>
+          )}
+        </div>
+
+        {!catalog && !err && (
+          <div className="alo-info-banner is-neutral">{t('loading')}</div>
+        )}
+
+        {catalog && !specialty && (
+          <div className="alo-info-banner is-neutral">
+            {isAr ? 'اختر التخصص الطبي أعلاه لعرض ملفات الأطباء المتاحين.' : 'Select a medical specialty above to view available doctor profiles.'}
+          </div>
+        )}
+
+        {catalog && specialty && !imoDoctors.length && (
+          <div className="alo-info-banner is-warning">
+            {t('noDoctor')}
+          </div>
+        )}
+
+        {catalog && specialty && imoDoctors.length > 0 && (
+          <div className="alo-doctor-cards-grid" role="radiogroup" aria-label={t('doctor')}>
+            {imoDoctors.map(d => {
+              const isSelected = String(doctorId) === String(d.id);
+              const sameName = imoDoctors.filter(x => x.full_name === d.full_name).length > 1;
+              const photoUrl = d.photo_url || d.avatar_url || null;
+              const yearsExp = d.years_experience ?? d.experience_years ?? null;
+              const hasExp = yearsExp !== null && yearsExp !== undefined && yearsExp !== '';
+              const metaLocation = [d.institution, d.country].filter(Boolean).join(', ');
+              return (
+                <label
+                  key={d.id}
+                  className={`alo-doctor-card ${isSelected ? 'is-selected' : ''}`}
+                  data-testid={`imo-doctor-card-${d.id}`}
+                >
+                  <input
+                    type="radio"
+                    name="imo-doctor"
+                    className="alo-doctor-radio"
+                    value={d.id}
+                    checked={isSelected}
+                    onChange={() => {
+                      setErr('');
+                      setDoctorId(d.id);
+                    }}
+                  />
+                  {photoUrl ? (
+                    <img
+                      src={photoUrl}
+                      alt={d.full_name}
+                      className="alo-doctor-avatar-img"
+                    />
+                  ) : (
+                    <span className="alo-doctor-avatar-fallback" aria-hidden="true">
+                      {getDoctorInitials(d.full_name)}
+                    </span>
+                  )}
+                  <div className="alo-doctor-card-body">
+                    <div className="alo-doctor-name">
+                      {d.full_name}{sameName ? ` · ${String(d.id).slice(0, 4)}` : ''}
+                    </div>
+                    <div className="alo-doctor-specialty">
+                      {d.specialty ? translateDynamic(d.specialty, lang) : '—'}
+                    </div>
+                    {metaLocation && (
+                      <div className="alo-doctor-exp">{metaLocation}</div>
+                    )}
+                    <div className="alo-doctor-exp">
+                      {hasExp
+                        ? (isAr ? `${yearsExp} سنوات خبرة` : `${yearsExp} Years Experience`)
+                        : (isAr ? 'الخبرة: غير محددة' : 'Experience: Not listed')}
+                    </div>
+                    <span className="alo-doctor-select-pill">
+                      {isSelected
+                        ? (isAr ? '✓ تم الاختيار' : '✓ Selected')
+                        : (isAr ? 'اختيار الطبيب' : 'Select Doctor')}
+                    </span>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </>
   );
 
@@ -643,7 +777,7 @@ export default function Book() {
             </>
           )}
 
-          {type === 'GMO' && renderSpecialtyAndDoctor()}
+          {type === 'GMO' && renderGmoSpecialtyAndDoctor()}
 
           {type === 'SERVICE' && (
             <>

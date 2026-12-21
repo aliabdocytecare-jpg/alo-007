@@ -2004,6 +2004,144 @@ body {
   letter-spacing: 3px;
 }
 
+/* IMO Step 1 — Selectable Doctor Profile Cards */
+.alo-doctor-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+.alo-doctor-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 14px 16px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--alo-border, #D9E3EF);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  font-weight: 400;
+  margin: 0;
+  min-width: 0;
+}
+.alo-doctor-card:hover {
+  border-color: var(--alo-teal-dark, #037B7E);
+  box-shadow: 0 6px 18px rgba(3, 123, 126, 0.1);
+}
+.alo-doctor-card:focus-within {
+  outline: 2px solid var(--alo-teal-dark, #037B7E);
+  outline-offset: 2px;
+}
+.alo-doctor-card.is-selected {
+  border-color: var(--alo-teal-dark, #037B7E);
+  background: #F0FAF9;
+  box-shadow: 0 6px 20px rgba(3, 123, 126, 0.14);
+}
+.alo-doctor-radio {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--alo-teal-dark, #037B7E);
+  cursor: pointer;
+}
+.alo-doctor-avatar-img,
+.alo-doctor-avatar-fallback {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 10px rgba(6, 43, 98, 0.1);
+}
+.alo-doctor-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #E6F4F1;
+  color: var(--alo-teal-dark, #037B7E);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+}
+.alo-doctor-card.is-selected .alo-doctor-avatar-fallback {
+  background: var(--alo-teal-dark, #037B7E);
+  color: #FFFFFF;
+}
+.alo-doctor-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.alo-doctor-name {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--alo-navy, #062B62);
+  line-height: 1.3;
+  word-break: break-word;
+}
+.alo-doctor-specialty {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--alo-teal-dark, #037B7E);
+  line-height: 1.3;
+}
+.alo-doctor-exp {
+  font-size: 0.8rem;
+  color: #64748B;
+  line-height: 1.3;
+}
+.alo-doctor-select-pill {
+  margin-top: auto;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #F4F8FC;
+  color: var(--alo-navy, #062B62);
+  border: 1px solid var(--alo-border, #D9E3EF);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.alo-doctor-card.is-selected .alo-doctor-select-pill {
+  background: var(--alo-teal-dark, #037B7E);
+  color: #FFFFFF;
+  border-color: var(--alo-teal-dark, #037B7E);
+}
+@media (max-width: 520px) {
+  .alo-doctor-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .alo-doctor-card {
+    flex-direction: row;
+    text-align: start;
+    align-items: center;
+    padding: 14px;
+    padding-inline-end: 40px;
+  }
+  .alo-doctor-avatar-img,
+  .alo-doctor-avatar-fallback {
+    width: 56px;
+    height: 56px;
+    font-size: 1.05rem;
+  }
+  .alo-doctor-select-pill {
+    width: auto;
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 5px 12px;
+  }
+}
+
 
 
 

@@ -62,6 +62,17 @@ export const create = ah(async (req, res) => {
     }
   }
 
+  if (service_type === 'GMO' && cleanHistory.preferred_doctor_id) {
+    const { data: spec } = await db
+      .from('international_specialists')
+      .select('id, full_name, specialty')
+      .eq('id', cleanHistory.preferred_doctor_id)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!spec) throw httpError(400, 'Selected international consultant is not available.');
+    cleanHistory.preferred_doctor_name = spec.full_name;
+  }
+
   const { data: patient } = await db.from('patients').select().eq('id', req.session.sub).single();
   const c = await createCase({ patient, service_type, service_subtype, specialty, purpose, reason, history: cleanHistory, parent_case_id }, req);
   res.status(201).json({ id: c.id, case_number: c.case_number });
@@ -250,10 +261,11 @@ const PUBLIC_SETTING_KEYS = ['meet_visibility_hours', 'payment_instructions_en',
 
 // Patient catalog: BR-026 (off services hidden; coming-soon visible but not bookable).
 export const catalog = ah(async (req, res) => {
-  const [specialties, services, doctors, settings] = await Promise.all([
+  const [specialties, services, doctors, intlSpecialists, settings] = await Promise.all([
     db.from('specialties').select().eq('is_active', true).order('name_en'),
     db.from('services').select().order('name_en'),
     db.from('staff_users').select().eq('role', 'doctor').eq('is_active', true).is('hospital_id', null),
+    db.from('international_specialists').select('id, full_name, specialty, sub_specialty, institution, country, languages').eq('is_active', true).order('full_name'),
     db.from('system_settings').select()
   ]);
   const settingsMap = Object.fromEntries((settings.data || []).map(s => [s.key, s.value]));
@@ -261,6 +273,15 @@ export const catalog = ah(async (req, res) => {
     specialties: specialties.data || [],
     services: (services.data || []).filter(s => s.is_active || s.coming_soon),
     doctors: (doctors.data || []).map(d => ({ id: d.id, full_name: d.full_name, specialty: d.specialty })),
+    intl_specialists: (intlSpecialists.data || []).map(s => ({
+      id: s.id,
+      full_name: s.full_name,
+      specialty: s.specialty,
+      sub_specialty: s.sub_specialty || null,
+      institution: s.institution || null,
+      country: s.country || null,
+      languages: Array.isArray(s.languages) ? s.languages : []
+    })),
     settings: Object.fromEntries(Object.entries(settingsMap).filter(([k]) => PUBLIC_SETTING_KEYS.includes(k)))
   });
 });
