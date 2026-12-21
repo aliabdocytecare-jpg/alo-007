@@ -1,4 +1,4 @@
-package com.alodoc.alodoc_patient
+package online.alodoc.patient
 
 import io.flutter.embedding.android.FlutterActivity
 
