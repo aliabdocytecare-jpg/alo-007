@@ -29,11 +29,20 @@ class ProfileScreen extends StatelessWidget {
               children: [
                 ListTile(title: Text(isAr ? 'الاسم الكامل' : 'Full Name'), subtitle: Text((profile['full_name'] ?? '—').toString())),
                 const Divider(height: 1),
-                ListTile(title: Text(isAr ? 'رقم الجوال' : 'Mobile Number'), subtitle: Text((profile['phone'] ?? '—').toString())),
+                ListTile(
+                  title: Text(isAr ? 'رقم الجوال' : 'Mobile Number'),
+                  subtitle: Text((profile['phone'] ?? '—').toString(), textDirection: TextDirection.ltr),
+                ),
                 const Divider(height: 1),
-                ListTile(title: Text(isAr ? 'البريد الإلكتروني' : 'Email'), subtitle: Text((profile['email'] ?? '—').toString())),
+                ListTile(
+                  title: Text(isAr ? 'البريد الإلكتروني' : 'Email'),
+                  subtitle: Text((profile['email'] ?? '—').toString(), textDirection: TextDirection.ltr),
+                ),
                 const Divider(height: 1),
-                ListTile(title: Text(isAr ? 'تاريخ الميلاد' : 'Date of Birth'), subtitle: Text((profile['dob'] ?? '—').toString())),
+                ListTile(
+                  title: Text(isAr ? 'تاريخ الميلاد' : 'Date of Birth'),
+                  subtitle: Text((profile['dob'] ?? '—').toString(), textDirection: TextDirection.ltr),
+                ),
                 const Divider(height: 1),
                 ListTile(title: Text(isAr ? 'الجنس' : 'Gender'), subtitle: Text((profile['gender'] ?? '—').toString())),
                 const Divider(height: 1),
