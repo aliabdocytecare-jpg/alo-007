@@ -5,7 +5,7 @@ import 'case_detail_screen.dart';
 
 class BookScreen extends StatefulWidget {
   final String lang;
-  final String serviceType; // 'CONSULTATION' | 'GMO'
+  final String serviceType; // 'CONSULTATION' | 'GMO' | 'WALK_IN'
   final String? parentCaseId;
   const BookScreen({super.key, required this.lang, required this.serviceType, this.parentCaseId});
 
@@ -23,6 +23,12 @@ class _BookScreenState extends State<BookScreen> {
   List<dynamic> _specialties = [];
   List<dynamic> _doctors = [];
   List<dynamic> _intlSpecialists = [];
+  List<dynamic> _hospitals = [];
+  List<dynamic> _walkinSlots = [];
+  String? _hospitalId;
+  String? _slotId;
+  DateTime? _walkinDateTime;
+  bool _walkinLoading = false;
   String? _specialty;
   String? _doctorId;
   DateTime? _preferredDateTime;
@@ -38,6 +44,7 @@ class _BookScreenState extends State<BookScreen> {
 
   bool get isAr => widget.lang == 'ar';
   bool get isGmo => widget.serviceType == 'GMO';
+  bool get isWalkIn => widget.serviceType == 'WALK_IN';
 
   static const List<Map<String, String>> _purposes = [
     {'value': 'Diagnosis Confirmation', 'en': 'Diagnosis Confirmation', 'ar': 'تأكيد التشخيص'},
@@ -66,6 +73,15 @@ class _BookScreenState extends State<BookScreen> {
 
   Future<void> _loadCatalog() async {
     try {
+      if (isWalkIn) {
+        final data = await ApiClient.get('/public/hospitals');
+        if (!mounted) return;
+        setState(() {
+          _hospitals = (data['hospitals'] as List?) ?? [];
+          _loading = false;
+        });
+        return;
+      }
       final data = await ApiClient.get('/catalog');
       if (!mounted) return;
       setState(() {
@@ -83,13 +99,67 @@ class _BookScreenState extends State<BookScreen> {
     }
   }
 
+  Future<void> _loadHospitalOptions(String hospitalId) async {
+    setState(() {
+      _hospitalId = hospitalId;
+      _specialty = null;
+      _doctorId = null;
+      _slotId = null;
+      _walkinSlots = [];
+      _walkinLoading = true;
+      _err = '';
+    });
+    try {
+      final data = await ApiClient.get('/public/hospitals/$hospitalId/options');
+      if (!mounted) return;
+      setState(() {
+        _specialties = (data['specialties'] as List?) ?? [];
+        _doctors = (data['doctors'] as List?) ?? [];
+        _walkinLoading = false;
+      });
+      await _loadHospitalSlots();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _err = e is ApiException ? e.localized(widget.lang) : e.toString();
+        _walkinLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadHospitalSlots() async {
+    if (_hospitalId == null || _hospitalId!.isEmpty) return;
+    try {
+      final qp = <String>[];
+      if (_doctorId != null && _doctorId!.isNotEmpty) {
+        qp.add('doctor_id=${Uri.encodeQueryComponent(_doctorId!)}');
+      } else if (_specialty != null && _specialty!.isNotEmpty) {
+        qp.add('specialty=${Uri.encodeQueryComponent(_specialty!)}');
+      }
+      final qs = qp.isEmpty ? '' : '?${qp.join('&')}';
+      final data = await ApiClient.get('/public/hospitals/$_hospitalId/slots$qs');
+      if (!mounted) return;
+      setState(() {
+        _walkinSlots = (data['slots'] as List?) ?? [];
+        if (_slotId != null && !_walkinSlots.any((s) => s['id']?.toString() == _slotId)) {
+          _slotId = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _walkinSlots = []);
+    }
+  }
+
   List<Map<String, dynamic>> get _filteredDoctors {
     final source = isGmo ? _intlSpecialists : _doctors;
     final normSpec = (_specialty ?? '').trim().toLowerCase();
     return source
         .whereType<Map>()
         .map((d) => Map<String, dynamic>.from(d))
-        .where((d) => normSpec.isEmpty || (d['specialty'] ?? '').toString().trim().toLowerCase() == normSpec)
+        .where((d) {
+          final docSpec = (d['specialty'] ?? '').toString().trim().toLowerCase();
+          return normSpec.isEmpty || (isWalkIn && docSpec.isEmpty) || docSpec == normSpec;
+        })
         .toList();
   }
 
@@ -153,6 +223,20 @@ class _BookScreenState extends State<BookScreen> {
 
   void _nextStep() {
     setState(() => _err = '');
+    if (_step == 1 && isWalkIn) {
+      if (_hospitalId == null || _hospitalId!.isEmpty) {
+        setState(() => _err = isAr ? 'يرجى اختيار المستشفى أولاً' : 'Please select a hospital first.');
+        return;
+      }
+      if (_walkinSlots.isNotEmpty && (_slotId == null || _slotId!.isEmpty)) {
+        setState(() => _err = isAr ? 'يرجى اختيار موعد من الأوقات المتاحة' : 'Please select an available appointment slot.');
+        return;
+      }
+      if (_walkinSlots.isEmpty && _walkinDateTime == null) {
+        setState(() => _err = isAr ? 'يرجى تحديد التاريخ والوقت المفضلين' : 'Please choose a preferred date and time.');
+        return;
+      }
+    }
     if (_step == 2) {
       if (isGmo && (_purpose == null || _purpose!.isEmpty)) {
         setState(() => _err = isAr ? 'يرجى اختيار الغرض من الرأي الطبي' : 'Please select the purpose of opinion.');
@@ -186,6 +270,28 @@ class _BookScreenState extends State<BookScreen> {
     }
     setState(() { _busy = true; _err = ''; });
     try {
+      if (isWalkIn) {
+        final dt = _walkinDateTime ?? DateTime.now().add(const Duration(days: 1));
+        final dateStr = '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+        final timeStr = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+        final res = await ApiClient.post('/walkin-bookings', {
+          'hospital_id': _hospitalId,
+          'requested_specialty': _specialty,
+          'assigned_doctor_id': _doctorId,
+          'slot_id': _slotId,
+          'appointment_date': _slotId == null ? dateStr : null,
+          'appointment_time': _slotId == null ? timeStr : null,
+          'preferred_window': 'any',
+          'symptoms': _symptomsCtrl.text.trim().isEmpty ? null : _symptomsCtrl.text.trim(),
+          'reason': _reasonCtrl.text.trim(),
+        });
+        if (!mounted) return;
+        final booking = res['booking'] is Map ? Map<String, dynamic>.from(res['booking']) : Map<String, dynamic>.from(res);
+        booking['isWalkIn'] = true;
+        setState(() => _created = booking);
+        return;
+      }
+
       final history = <String, dynamic>{
         'symptoms': _symptomsCtrl.text.trim(),
         'medications': _medsCtrl.text.trim(),
@@ -286,7 +392,27 @@ class _BookScreenState extends State<BookScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!isGmo) ...[
+        if (isWalkIn) ...[
+          DropdownButtonFormField<String>(
+            initialValue: _hospitalId,
+            decoration: InputDecoration(
+              labelText: isAr ? 'المستشفى / العيادة *' : 'Hospital / Clinic *',
+              border: const OutlineInputBorder(),
+            ),
+            items: _hospitals.map((h) {
+              final id = (h['id'] ?? '').toString();
+              final nameEn = (h['name'] ?? '').toString();
+              final nameAr = (h['name_ar'] ?? '').toString();
+              return DropdownMenuItem(value: id, child: Text(isAr && nameAr.isNotEmpty ? nameAr : nameEn));
+            }).toList(),
+            onChanged: (v) {
+              if (v != null && v.isNotEmpty) _loadHospitalOptions(v);
+            },
+          ),
+          const SizedBox(height: 14),
+          if (_walkinLoading) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
+        ],
+        if (!isGmo && !isWalkIn) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -335,10 +461,53 @@ class _BookScreenState extends State<BookScreen> {
                 _doctorId = null;
               }
             });
+            if (isWalkIn) _loadHospitalSlots();
           },
         ),
         const SizedBox(height: 16),
-        if (!isGmo) ...[
+        if (isWalkIn && _hospitalId != null && !_walkinLoading) ...[
+          Text(
+            isAr ? 'اختر الموعد المتاح *' : 'Select Available Slot *',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          if (_walkinSlots.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _walkinSlots.map((s) {
+                final sid = (s['id'] ?? '').toString();
+                final label = '${s['slot_date'] ?? ''} ${s['start_time'] ?? ''}'.trim();
+                final sel = _slotId == sid;
+                return ChoiceChip(
+                  label: Text(label, textDirection: TextDirection.ltr),
+                  selected: sel,
+                  onSelected: (_) => setState(() => _slotId = sel ? null : sid),
+                );
+              }).toList(),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: () async {
+                final now = DateTime.now();
+                final init = _walkinDateTime ?? now.add(const Duration(days: 1));
+                final date = await showDatePicker(context: context, initialDate: init, firstDate: now, lastDate: now.add(const Duration(days: 90)));
+                if (date == null || !mounted) return;
+                final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(init));
+                if (time == null || !mounted) return;
+                setState(() => _walkinDateTime = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+              },
+              icon: const Icon(Icons.calendar_today_outlined, size: 18),
+              label: Text(
+                _walkinDateTime == null
+                    ? (isAr ? 'اختر التاريخ والوقت المفضلين *' : 'Choose Preferred Date & Time *')
+                    : _fmtDateTime(_walkinDateTime!),
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+        if (!isGmo && !isWalkIn) ...[
           Text(
             isAr ? 'الموعد المفضل (اختياري)' : 'Preferred Date & Time (Optional)',
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -405,7 +574,10 @@ class _BookScreenState extends State<BookScreen> {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => setState(() => _doctorId = selected ? null : id),
+                onTap: () {
+                  setState(() => _doctorId = selected ? null : id);
+                  if (isWalkIn) _loadHospitalSlots();
+                },
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -606,10 +778,13 @@ class _BookScreenState extends State<BookScreen> {
   Widget build(BuildContext context) {
     final title = isGmo
         ? (isAr ? 'طلب رأي طبي ثانٍ' : 'Medical Opinion (Second Opinion)')
-        : (isAr ? 'حجز استشارة عبر الإنترنت' : 'Book Online Consultation');
+        : isWalkIn
+            ? (isAr ? 'حجز استشارة حضورية' : 'Book Walk-in Consultation')
+            : (isAr ? 'حجز استشارة عبر الإنترنت' : 'Book Online Consultation');
 
     if (_created != null) {
       final createdId = (_created!['id'] ?? '').toString();
+      final checkinCode = (_created!['checkin_code'] ?? '').toString();
       return Scaffold(
         appBar: AppBar(title: Text(title)),
         body: Padding(
@@ -631,8 +806,16 @@ class _BookScreenState extends State<BookScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF037B7E)),
               ),
+              if (checkinCode.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '${isAr ? 'رمز تسجيل الحضور:' : 'Check-in Code:'} $checkinCode',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF062B62)),
+                ),
+              ],
               const SizedBox(height: 24),
-              if (createdId.isNotEmpty)
+              if (createdId.isNotEmpty && !isWalkIn)
                 FilledButton.icon(
                   onPressed: () {
                     Navigator.pushReplacement(

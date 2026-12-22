@@ -6,6 +6,7 @@ import 'book_screen.dart';
 import 'case_detail_screen.dart';
 import 'cases_screen.dart';
 import 'login_screen.dart';
+import 'nurse_chat_screen.dart';
 import 'profile_screen.dart';
 
 class _ServiceCardDef {
@@ -170,89 +171,76 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openCard(_ServiceCardDef card) async {
     if (!card.active) return;
     if (card.isNurseEnquiry) {
-      await _showNurseEnquiryDialog();
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NurseChatScreen(
+            lang: widget.lang,
+            profile: widget.profile,
+            onBookConsultation: () => _openConsultationPicker(),
+          ),
+        ),
+      );
       return;
     }
+    if (card.serviceType == 'CONSULTATION') {
+      await _openConsultationPicker();
+      return;
+    }
+    await _navigateBook(card.serviceType ?? 'GMO');
+  }
+
+  Future<void> _openConsultationPicker() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isAr ? 'اختر نوع الاستشارة الطبية' : 'Choose Medical Consultation Type',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF062B62)),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+                leading: const CircleAvatar(backgroundColor: Color(0xFFE6F4F4), child: Icon(Icons.local_hospital_outlined, color: Color(0xFF037B7E))),
+                title: Text(isAr ? 'استشارة حضورية (في المستشفى)' : 'Walk-in Consultation', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(isAr ? 'احجز موعداً حضورياً في المستشفى' : 'Book an in-person hospital visit'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(ctx, 'WALK_IN'),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade300)),
+                leading: const CircleAvatar(backgroundColor: Color(0xFFE0F2FE), child: Icon(Icons.videocam_outlined, color: Color(0xFF0369A1))),
+                title: Text(isAr ? 'استشارة عبر الإنترنت' : 'Online Consultation', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(isAr ? 'استشارة فيديو مع طبيب مختص' : 'Video consultation with a specialist'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(ctx, 'CONSULTATION'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice != null && mounted) {
+      await _navigateBook(choice);
+    }
+  }
+
+  Future<void> _navigateBook(String serviceType) async {
     if (!await _ensureLogin()) return;
     if (!mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => BookScreen(lang: widget.lang, serviceType: card.serviceType!)),
+      MaterialPageRoute(builder: (_) => BookScreen(lang: widget.lang, serviceType: serviceType)),
     );
     _loadCases();
-  }
-
-  Future<void> _showNurseEnquiryDialog() async {
-    final nameCtrl = TextEditingController(text: (widget.profile?['full_name'] ?? '').toString());
-    final phoneCtrl = TextEditingController(text: (widget.profile?['phone'] ?? '').toString());
-    final qCtrl = TextEditingController();
-    String err = '';
-    String? caseNum;
-    bool busy = false;
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: Text(L10n.t(widget.lang, 'talkToNurse')),
-          content: SingleChildScrollView(
-            child: caseNum != null
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check_circle, color: Colors.green, size: 48),
-                      const SizedBox(height: 10),
-                      Text(isAr ? 'تم إرسال استفسارك للممرضة!' : 'Enquiry submitted to ALO Nurse!', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Text('${isAr ? 'رقم الحالة:' : 'Case ID:'} $caseNum', style: const TextStyle(color: Color(0xFF0D3B3E), fontWeight: FontWeight.bold)),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (err.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(err, style: const TextStyle(color: Colors.red, fontSize: 12)),
-                        ),
-                      TextField(controller: nameCtrl, decoration: InputDecoration(labelText: isAr ? 'اسم المريض *' : 'Patient Name *')),
-                      const SizedBox(height: 8),
-                      TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile (+966... / +91...) *')),
-                      const SizedBox(height: 8),
-                      TextField(controller: qCtrl, maxLines: 3, decoration: InputDecoration(labelText: isAr ? 'سؤالك للممرضة *' : 'Your Question *')),
-                    ],
-                  ),
-          ),
-          actions: [
-            if (caseNum != null)
-              FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(isAr ? 'إغلاق' : 'Done'))
-            else ...[
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.t(widget.lang, 'cancel'))),
-              FilledButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        setModalState(() { busy = true; err = ''; });
-                        try {
-                          final res = await ApiClient.post('/public/nurse-enquiry', {
-                            'full_name': nameCtrl.text.trim(),
-                            'phone': phoneCtrl.text.trim(),
-                            'question': qCtrl.text.trim(),
-                          });
-                          setModalState(() { caseNum = res['case_number']?.toString(); busy = false; });
-                        } catch (e) {
-                          setModalState(() { err = e.toString(); busy = false; });
-                        }
-                      },
-                child: busy
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(L10n.t(widget.lang, 'submit')),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 
   @override
