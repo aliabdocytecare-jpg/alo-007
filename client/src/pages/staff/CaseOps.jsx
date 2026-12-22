@@ -539,17 +539,25 @@ function NurseDesk({ c, reload }) {
         {c.status === 'SPECIALIST_ASSIGNED' && (
           <p style={{ margin: '4px 0 0' }}>{t('specialistAssignedGuide')}</p>
         )}
-        {c.service_type === 'CONSULTATION' && (c.history?.preferred_doctor_name || c.history?.preferred_doctor_id || c.history?.preferred_time) && (
-          <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #e2e8f0', color: '#0369a1' }}>
-            <strong>{lang === 'ar' ? 'تفضيلات المريض عند الحجز:' : 'Patient Booking Preferences:'}</strong>{' '}
-            {(c.history?.preferred_doctor_name || directory.find(d => d.id === c.history?.preferred_doctor_id)?.full_name) && (
-              <span>{t('doctor')}: <strong>{c.history?.preferred_doctor_name || directory.find(d => d.id === c.history?.preferred_doctor_id)?.full_name}</strong></span>
-            )}
-            {c.history?.preferred_time && (
-              <span> · {t('appointmentTime')}: <strong dir="ltr">{fmtDate(c.history.preferred_time)}</strong></span>
-            )}
-          </div>
-        )}
+        {['CONSULTATION', 'GMO'].includes(c.service_type) && (c.history?.preferred_doctor_name || c.history?.preferred_doctor_id || c.history?.preferred_time) && (() => {
+          const prefName = c.history?.preferred_doctor_name
+            || (c.service_type === 'GMO'
+              ? sortedConsultants.find(ic => ic.id === c.history?.preferred_doctor_id)?.full_name
+              : directory.find(d => d.id === c.history?.preferred_doctor_id)?.full_name);
+          return (
+            <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #e2e8f0', color: '#0369a1' }}>
+              <strong>{lang === 'ar' ? 'تفضيلات المريض عند الحجز:' : 'Patient Booking Preferences:'}</strong>{' '}
+              {prefName && (
+                <span>
+                  {c.service_type === 'GMO' ? (lang === 'ar' ? 'الاستشاري المطلوب' : 'Requested Specialist') : t('doctor')}: <strong>{prefName}</strong>
+                </span>
+              )}
+              {c.history?.preferred_time && (
+                <span> · {t('appointmentTime')}: <strong dir="ltr">{fmtDate(c.history.preferred_time)}</strong></span>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {!c.payment_confirmed && ['SUBMITTED', 'INITIAL_REVIEW'].includes(c.status) && (

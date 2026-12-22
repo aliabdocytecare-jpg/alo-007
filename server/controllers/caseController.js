@@ -265,7 +265,7 @@ export const catalog = ah(async (req, res) => {
     db.from('specialties').select().eq('is_active', true).order('name_en'),
     db.from('services').select().order('name_en'),
     db.from('staff_users').select().eq('role', 'doctor').eq('is_active', true).is('hospital_id', null),
-    db.from('international_specialists').select('id, full_name, specialty, sub_specialty, institution, country, languages').eq('is_active', true).order('full_name'),
+    db.from('international_specialists').select('*').eq('is_active', true).order('full_name'),
     db.from('system_settings').select()
   ]);
   const settingsMap = Object.fromEntries((settings.data || []).map(s => [s.key, s.value]));
@@ -278,6 +278,9 @@ export const catalog = ah(async (req, res) => {
       full_name: s.full_name,
       specialty: s.specialty,
       sub_specialty: s.sub_specialty || null,
+      qualifications: s.qualifications || null,
+      years_experience: s.years_experience ?? null,
+      photo_url: s.photo_url || null,
       institution: s.institution || null,
       country: s.country || null,
       languages: Array.isArray(s.languages) ? s.languages : []

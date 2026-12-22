@@ -2053,10 +2053,11 @@ body {
 }
 .alo-doctor-avatar-img,
 .alo-doctor-avatar-fallback {
-  width: 72px;
-  height: 72px;
+  width: 84px;
+  height: 84px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center top;
   flex-shrink: 0;
   border: 2px solid #FFFFFF;
   box-shadow: 0 3px 10px rgba(6, 43, 98, 0.1);
@@ -2078,6 +2079,7 @@ body {
 .alo-doctor-card-body {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 4px;
   width: 100%;
   min-width: 0;
@@ -2095,10 +2097,29 @@ body {
   color: var(--alo-teal-dark, #037B7E);
   line-height: 1.3;
 }
+.alo-doctor-subspecialty {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.35;
+}
+.alo-doctor-qual {
+  font-size: 0.75rem;
+  color: #475569;
+  line-height: 1.35;
+}
 .alo-doctor-exp {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--alo-navy, #062B62);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.alo-doctor-inst {
+  font-size: 0.76rem;
   color: #64748B;
   line-height: 1.3;
+  margin-bottom: 6px;
 }
 .alo-doctor-select-pill {
   margin-top: auto;

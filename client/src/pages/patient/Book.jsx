@@ -537,16 +537,22 @@ export default function Book() {
                       {d.full_name}{sameName ? ` · ${String(d.id).slice(0, 4)}` : ''}
                     </div>
                     <div className="alo-doctor-specialty">
-                      {d.specialty ? translateDynamic(d.specialty, lang) : '—'}
+                      {d.specialty ? translateDynamic(specialty || d.specialty, lang) : '—'}
                     </div>
-                    {metaLocation && (
-                      <div className="alo-doctor-exp">{metaLocation}</div>
+                    {d.sub_specialty && (
+                      <div className="alo-doctor-subspecialty">{d.sub_specialty}</div>
+                    )}
+                    {d.qualifications && (
+                      <div className="alo-doctor-qual" dir="ltr">{d.qualifications}</div>
                     )}
                     <div className="alo-doctor-exp">
                       {hasExp
                         ? (isAr ? `${yearsExp} سنوات خبرة` : `${yearsExp} Years Experience`)
                         : (isAr ? 'الخبرة: غير محددة' : 'Experience: Not listed')}
                     </div>
+                    {metaLocation && (
+                      <div className="alo-doctor-inst">{metaLocation}</div>
+                    )}
                     <span className="alo-doctor-select-pill">
                       {isSelected
                         ? (isAr ? '✓ تم الاختيار' : '✓ Selected')
