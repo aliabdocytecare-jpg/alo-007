@@ -5,6 +5,17 @@ import { db, MOCK_WHATSAPP } from '../config/db.js';
 
 export const DEFAULT_API_VERSION = 'v27.0';
 export const DEFAULT_OTP_TEMPLATE = 'otp_verification';
+export const DEFAULT_NOTIFY_TEMPLATE = 'case_status_update';
+
+export const SAUDI_DEFAULTS = {
+  wabaId: '1713612830167206',
+  phoneNumberId: '1486385984567165',
+  apiVersion: DEFAULT_API_VERSION,
+  otpTemplate: DEFAULT_OTP_TEMPLATE,
+  otpLang: 'en_US',
+  notifyTemplate: DEFAULT_NOTIFY_TEMPLATE,
+  notifyLang: 'en_US'
+};
 
 // DEC-052: cost policy — AloDoc only ever sends AUTHENTICATION (OTP) or UTILITY
 // (transactional status) templates. MARKETING is the most expensive category and
@@ -14,21 +25,42 @@ export const REQUIRED_CATEGORY = { otp: 'AUTHENTICATION', notify: 'UTILITY' };
 const CATEGORY_TTL_MS = 10 * 60_000;
 const categoryCache = new Map(); // wabaId -> { at, byKey: Map('name|lang' -> template) }
 
-export async function getWhatsAppConfig() {
+export async function getWhatsAppConfig(profileOverride = null) {
   const { data } = await db.from('system_settings').select();
   const map = Object.fromEntries((data || []).map(s => [s.key, s.value]));
-  return {
-    otpEnabled: map.whatsapp_otp_enabled === 'true',
-    notifyEnabled: map.whatsapp_notify_enabled === 'true',
+  const activeProfile = (profileOverride || map.whatsapp_active_profile || 'new') === 'old' ? 'old' : 'new';
+
+  const oldProfile = {
     wabaId: map.whatsapp_waba_id || '',
     phoneNumberId: map.whatsapp_phone_number_id || '',
     token: map.whatsapp_token || '',
     apiVersion: map.whatsapp_api_version || DEFAULT_API_VERSION,
     otpTemplate: map.whatsapp_otp_template || DEFAULT_OTP_TEMPLATE,
     otpLang: map.whatsapp_otp_template_lang || 'en_US',
-    otpProfileLang: map.whatsapp_otp_profile_lang !== 'false',
     notifyTemplate: map.whatsapp_notify_template || '',
     notifyLang: map.whatsapp_notify_template_lang || 'en_US'
+  };
+
+  const newProfile = {
+    wabaId: map.whatsapp_new_waba_id || SAUDI_DEFAULTS.wabaId,
+    phoneNumberId: map.whatsapp_new_phone_number_id || SAUDI_DEFAULTS.phoneNumberId,
+    token: map.whatsapp_new_token || '',
+    apiVersion: map.whatsapp_new_api_version || SAUDI_DEFAULTS.apiVersion,
+    otpTemplate: map.whatsapp_new_otp_template || SAUDI_DEFAULTS.otpTemplate,
+    otpLang: map.whatsapp_new_otp_template_lang || SAUDI_DEFAULTS.otpLang,
+    notifyTemplate: map.whatsapp_new_notify_template !== undefined ? map.whatsapp_new_notify_template : SAUDI_DEFAULTS.notifyTemplate,
+    notifyLang: map.whatsapp_new_notify_template_lang || SAUDI_DEFAULTS.notifyLang
+  };
+
+  const selected = activeProfile === 'old' ? oldProfile : newProfile;
+  return {
+    activeProfile,
+    otpEnabled: map.whatsapp_otp_enabled === 'true',
+    notifyEnabled: map.whatsapp_notify_enabled === 'true',
+    otpProfileLang: map.whatsapp_otp_profile_lang !== 'false',
+    ...selected,
+    oldProfile,
+    newProfile
   };
 }
 

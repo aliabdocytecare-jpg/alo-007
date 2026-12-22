@@ -339,18 +339,34 @@ export const publicSettings = ah(async (req, res) => {
 // ---- DEC-051/053: WhatsApp Cloud API settings (both channels OFF by default) ----
 // field -> [system_settings key, validator, error message, may be blank]
 const WA_FIELDS = {
-  waba_id: ['whatsapp_waba_id', WA_ID_RE, 'WABA ID must be numeric.', true],
-  phone_number_id: ['whatsapp_phone_number_id', WA_ID_RE, 'Phone Number ID must be numeric.', false],
-  api_version: ['whatsapp_api_version', WA_VERSION_RE, 'Graph API version must look like v27.0.', false],
-  otp_template: ['whatsapp_otp_template', WA_TEMPLATE_RE, 'Template names use letters, digits and underscores only.', false],
-  otp_template_lang: ['whatsapp_otp_template_lang', WA_LANG_RE, 'Template language must look like en_US or ar.', false],
-  notify_template: ['whatsapp_notify_template', WA_TEMPLATE_RE, 'Template names use letters, digits and underscores only.', true],
-  notify_template_lang: ['whatsapp_notify_template_lang', WA_LANG_RE, 'Template language must look like en_US or ar.', false]
+  waba_id: ['waba_id', WA_ID_RE, 'WABA ID must be numeric.', true],
+  phone_number_id: ['phone_number_id', WA_ID_RE, 'Phone Number ID must be numeric.', false],
+  api_version: ['api_version', WA_VERSION_RE, 'Graph API version must look like v27.0.', false],
+  otp_template: ['otp_template', WA_TEMPLATE_RE, 'Template names use letters, digits and underscores only.', false],
+  otp_template_lang: ['otp_template_lang', WA_LANG_RE, 'Template language must look like en_US or ar.', false],
+  notify_template: ['notify_template', WA_TEMPLATE_RE, 'Template names use letters, digits and underscores only.', true],
+  notify_template_lang: ['notify_template_lang', WA_LANG_RE, 'Template language must look like en_US or ar.', false]
 };
+
+const waSettingKey = (profile, suffix) => (profile === 'old' ? `whatsapp_${suffix}` : `whatsapp_new_${suffix}`);
+
+const serializeWaProfile = p => ({
+  waba_id: p.wabaId,
+  phone_number_id: p.phoneNumberId,
+  api_version: p.apiVersion,
+  otp_template: p.otpTemplate,
+  otp_template_lang: p.otpLang,
+  notify_template: p.notifyTemplate,
+  notify_template_lang: p.notifyLang,
+  configured: isConfigured(p),
+  token_set: !!p.token,
+  token_hint: p.token ? `…${p.token.slice(-4)}` : ''
+});
 
 export const getWhatsAppSettings = ah(async (req, res) => {
   const cfg = await getWhatsAppConfig();
   res.json({
+    active_profile: cfg.activeProfile,
     otp_enabled: cfg.otpEnabled,
     notify_enabled: cfg.notifyEnabled,
     otp_mode: whatsappMode(cfg, 'otp'),
@@ -369,37 +385,64 @@ export const getWhatsAppSettings = ah(async (req, res) => {
     notify_template_lang: cfg.notifyLang,
     // BR-018: the token is write-only — never returned to the browser.
     token_set: !!cfg.token,
-    token_hint: cfg.token ? `…${cfg.token.slice(-4)}` : ''
+    token_hint: cfg.token ? `…${cfg.token.slice(-4)}` : '',
+    profiles: {
+      new: serializeWaProfile(cfg.newProfile),
+      old: serializeWaProfile(cfg.oldProfile)
+    }
   });
 });
 
 export const updateWhatsAppSettings = ah(async (req, res) => {
   const b = req.body || {};
+  const current = await getWhatsAppConfig();
+  const nextActive = b.active_profile !== undefined
+    ? (b.active_profile === 'old' ? 'old' : 'new')
+    : current.activeProfile;
+  const targetProfile = b.target_profile !== undefined
+    ? (b.target_profile === 'old' ? 'old' : 'new')
+    : nextActive;
+
   const patch = {};
+  if (b.active_profile !== undefined) patch.whatsapp_active_profile = nextActive;
   if (b.otp_enabled !== undefined) patch.whatsapp_otp_enabled = b.otp_enabled ? 'true' : 'false';
   if (b.notify_enabled !== undefined) patch.whatsapp_notify_enabled = b.notify_enabled ? 'true' : 'false';
   if (b.otp_profile_lang !== undefined) patch.whatsapp_otp_profile_lang = b.otp_profile_lang ? 'true' : 'false';
-  for (const [field, [key, re, msg, optional]] of Object.entries(WA_FIELDS)) {
+  for (const [field, [suffix, re, msg, optional]] of Object.entries(WA_FIELDS)) {
     if (b[field] === undefined) continue;
     const v = String(b[field] ?? '').trim();
-    if (!v && optional) { patch[key] = ''; continue; }
+    if (!v && optional) { patch[waSettingKey(targetProfile, suffix)] = ''; continue; }
     if (!re.test(v)) throw httpError(400, msg);
-    patch[key] = v;
+    patch[waSettingKey(targetProfile, suffix)] = v;
   }
   // Blank or masked token keeps the stored one (never wipe a secret by accident);
   // an explicit null clears it (decommission / rotation hygiene).
-  if (b.token === null) patch.whatsapp_token = '';
-  else if (typeof b.token === 'string' && b.token.trim() && !b.token.startsWith('…')) patch.whatsapp_token = b.token.trim();
+  const tokenKey = waSettingKey(targetProfile, 'token');
+  if (b.token === null) patch[tokenKey] = '';
+  else if (typeof b.token === 'string' && b.token.trim() && !b.token.startsWith('…')) patch[tokenKey] = b.token.trim();
   if (!Object.keys(patch).length) throw httpError(400, 'Nothing to update.');
 
-  const current = await getWhatsAppConfig();
+  const targetCurrent = targetProfile === 'old' ? current.oldProfile : current.newProfile;
+  const activeAfter = nextActive === targetProfile
+    ? {
+        wabaId: patch[waSettingKey(targetProfile, 'waba_id')] ?? targetCurrent.wabaId,
+        phoneNumberId: patch[waSettingKey(targetProfile, 'phone_number_id')] ?? targetCurrent.phoneNumberId,
+        token: patch[tokenKey] ?? targetCurrent.token,
+        apiVersion: patch[waSettingKey(targetProfile, 'api_version')] ?? targetCurrent.apiVersion,
+        otpTemplate: patch[waSettingKey(targetProfile, 'otp_template')] ?? targetCurrent.otpTemplate,
+        otpLang: patch[waSettingKey(targetProfile, 'otp_template_lang')] ?? targetCurrent.otpLang,
+        notifyTemplate: patch[waSettingKey(targetProfile, 'notify_template')] ?? targetCurrent.notifyTemplate,
+        notifyLang: patch[waSettingKey(targetProfile, 'notify_template_lang')] ?? targetCurrent.notifyLang
+      }
+    : (nextActive === 'old' ? current.oldProfile : current.newProfile);
+
   const next = {
     otpEnabled: patch.whatsapp_otp_enabled !== undefined ? patch.whatsapp_otp_enabled === 'true' : current.otpEnabled,
     notifyEnabled: patch.whatsapp_notify_enabled !== undefined ? patch.whatsapp_notify_enabled === 'true' : current.notifyEnabled,
-    phoneNumberId: patch.whatsapp_phone_number_id ?? current.phoneNumberId,
-    token: patch.whatsapp_token ?? current.token
+    phoneNumberId: activeAfter.phoneNumberId,
+    token: activeAfter.token
   };
-  const notifyTemplate = patch.whatsapp_notify_template ?? current.notifyTemplate;
+  const notifyTemplate = activeAfter.notifyTemplate;
   if ((next.otpEnabled || next.notifyEnabled) && !isConfigured(next)) {
     throw httpError(400, 'WhatsApp cannot be ON without a Phone Number ID and Access Token.');
   }
@@ -408,26 +451,25 @@ export const updateWhatsAppSettings = ah(async (req, res) => {
   }
 
   // DEC-052/053: verify categories against Meta only for the channel being enabled
-  // or whose template actually changed. The UI posts the whole form, so unchanged
-  // templates must not trigger a lookup; turning OFF or rotating a token needs none.
-  const changed = (keys, props) => keys.some((k, i) => k in patch && patch[k] !== current[props[i]]);
+  // or whose template actually changed.
   const needOtp = patch.whatsapp_otp_enabled === 'true'
-    || changed(['whatsapp_otp_template', 'whatsapp_otp_template_lang'], ['otpTemplate', 'otpLang']);
+    || activeAfter.otpTemplate !== current.otpTemplate
+    || activeAfter.otpLang !== current.otpLang
+    || (nextActive !== current.activeProfile && next.otpEnabled);
   const needNotify = patch.whatsapp_notify_enabled === 'true'
-    || changed(['whatsapp_notify_template', 'whatsapp_notify_template_lang'], ['notifyTemplate', 'notifyLang']);
+    || activeAfter.notifyTemplate !== current.notifyTemplate
+    || activeAfter.notifyLang !== current.notifyLang
+    || (nextActive !== current.activeProfile && next.notifyEnabled);
   if ((needOtp || needNotify) && isConfigured(next)) {
-    const wabaId = patch.whatsapp_waba_id ?? current.wabaId;
+    const wabaId = activeAfter.wabaId;
     if (!wabaId) throw httpError(400, 'Add the WABA ID so template categories can be verified (AUTHENTICATION/UTILITY only).');
     try {
       await validateConfiguredTemplates({
         ...current,
+        ...activeAfter,
         wabaId,
         phoneNumberId: next.phoneNumberId,
-        token: next.token,
-        otpTemplate: patch.whatsapp_otp_template ?? current.otpTemplate,
-        otpLang: patch.whatsapp_otp_template_lang ?? current.otpLang,
-        notifyTemplate,
-        notifyLang: patch.whatsapp_notify_template_lang ?? current.notifyLang
+        token: next.token
       }, { otp: needOtp, notify: needNotify });
     } catch (err) {
       throw httpError(err.status || 400, err.message);

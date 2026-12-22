@@ -400,17 +400,38 @@ function WhatsAppTab() {
   const [templates, setTemplates] = useState(null);
 
   useEffect(() => {
-    if (data) setForm({
+    if (!data) return;
+    const ap = data.active_profile === 'old' ? 'old' : 'new';
+    const prof = data.profiles?.[ap] || data;
+    setForm({
+      active_profile: ap,
       otp_enabled: data.otp_enabled, notify_enabled: data.notify_enabled,
-      waba_id: data.waba_id, phone_number_id: data.phone_number_id,
-      api_version: data.api_version, otp_template: data.otp_template, otp_template_lang: data.otp_template_lang,
-      otp_profile_lang: data.otp_profile_lang, notify_template: data.notify_template,
-      notify_template_lang: data.notify_template_lang, token: ''
+      waba_id: prof.waba_id || '', phone_number_id: prof.phone_number_id || '',
+      api_version: prof.api_version || 'v27.0', otp_template: prof.otp_template || '',
+      otp_template_lang: prof.otp_template_lang || 'en_US',
+      otp_profile_lang: data.otp_profile_lang, notify_template: prof.notify_template || '',
+      notify_template_lang: prof.notify_template_lang || 'en_US', token: ''
     });
   }, [data]);
 
   if (!form) return <p className="muted">{t('loading')}</p>;
   const set = (k, v) => setForm({ ...form, [k]: v });
+  const switchProfile = nextProf => {
+    const p = data?.profiles?.[nextProf] || {};
+    setForm(f => ({
+      ...f,
+      active_profile: nextProf,
+      waba_id: p.waba_id || '',
+      phone_number_id: p.phone_number_id || '',
+      api_version: p.api_version || 'v27.0',
+      otp_template: p.otp_template || 'otp_verification',
+      otp_template_lang: p.otp_template_lang || 'en_US',
+      notify_template: p.notify_template || '',
+      notify_template_lang: p.notify_template_lang || 'en_US',
+      token: ''
+    }));
+  };
+  const selectedProfileMeta = data?.profiles?.[form.active_profile] || data;
   // Badges follow each toggle; the local mock kill switch is an environment override.
   const modeKeyFor = on => !on ? 'waMode_disabled'
     : !data?.configured ? 'waMode_not_configured'
@@ -423,7 +444,7 @@ function WhatsAppTab() {
   const save = async () => {
     setState({ err: '', ok: '' });
     try {
-      const payload = { ...form };
+      const payload = { ...form, target_profile: form.active_profile };
       if (!payload.token) delete payload.token; // blank keeps the stored token
       await api.patch('/admin/settings/whatsapp', payload);
       setForm({ ...form, token: '' });
@@ -447,7 +468,7 @@ function WhatsAppTab() {
   const clearToken = async () => {
     setState({ err: '', ok: '' });
     try {
-      await api.patch('/admin/settings/whatsapp', { token: null });
+      await api.patch('/admin/settings/whatsapp', { target_profile: form.active_profile, token: null });
       setState({ ok: t('savedAt'), err: '' });
       reload();
     } catch (e) { setState({ err: errMsg(e), ok: '' }); }
@@ -459,8 +480,25 @@ function WhatsAppTab() {
       <p className="muted">
         <strong>{t('waOtpChannel')}:</strong> {t(modeKeyFor(data?.otp_enabled))}
         {' · '}<strong>{t('waNotifyChannel')}:</strong> {t(modeKeyFor(data?.notify_enabled))}
-        {data?.token_set ? ` · ${t('waTokenSaved')} ${data.token_hint}` : ''}
+        {selectedProfileMeta?.token_set ? ` · ${t('waTokenSaved')} ${selectedProfileMeta.token_hint}` : ''}
       </p>
+      <div style={{ padding: '12px 14px', border: '1px solid #d7e3ee', borderRadius: 10, marginBottom: 14, background: '#f8fbff' }}>
+        <Field label={lang === 'ar' ? 'حساب الإرسال النشط (WhatsApp Sender)' : 'Active WhatsApp Sender Profile'}>
+          <select value={form.active_profile} onChange={e => switchProfile(e.target.value)}>
+            <option value="new">
+              {lang === 'ar' ? 'الرقم السعودي الجديد (+966 54 903 2061) — الافتراضي' : 'New Saudi Number (+966 54 903 2061) — Default'}
+            </option>
+            <option value="old">
+              {lang === 'ar' ? 'الرقم السابق (اختياري / احتياطي)' : 'Existing Number (Legacy / Optional)'}
+            </option>
+          </select>
+        </Field>
+        <p className="muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
+          {lang === 'ar'
+            ? 'اختر الرقم المطلوب واضغط حفظ ليتم إرسال جميع تنبيهات واتساب ورموز OTP منه.'
+            : 'Select the sender profile and click Save to route all OTP and WhatsApp alerts through it.'}
+        </p>
+      </div>
       {data?.mock_switch && <p className="muted">{t('waMockHint')}</p>}
       <p className="muted">{t('waCost')}</p>
       <label style={{ fontWeight: 400 }}>
@@ -478,7 +516,7 @@ function WhatsAppTab() {
             dir="ltr"
             autoComplete="off"
             value={form.token}
-            placeholder={data?.token_set ? t('waTokenKeep') : ''}
+            placeholder={selectedProfileMeta?.token_set ? t('waTokenKeep') : ''}
             onChange={e => set('token', e.target.value)}
           />
         </Field>
@@ -494,7 +532,7 @@ function WhatsAppTab() {
       <p className="muted">{t('waNotifyHint')}</p>
       <div className="row">
         <button onClick={save}>{t('save')}</button>
-        {data?.token_set && <button onClick={clearToken}>{t('waTokenClear')}</button>}
+        {selectedProfileMeta?.token_set && <button onClick={clearToken}>{t('waTokenClear')}</button>}
       </div>
 
       <h2>{t('waTest')}</h2>
