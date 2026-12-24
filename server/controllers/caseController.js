@@ -161,10 +161,17 @@ export const assign = ah(async (req, res) => {
   if (!['READY_FOR_ASSIGNMENT', 'SPECIALIST_ASSIGNED'].includes(c.status)) throw httpError(409, 'Case must be ready for assignment first.');
   const { data: staff } = await db.from('staff_users').select().eq('id', staff_id).eq('is_active', true).maybeSingle();
   if (!staff) throw httpError(404, 'Staff member not found or inactive.');
+  if (staff.hospital_id) throw httpError(403, 'Hospital-tenant staff cannot be assigned to platform remote cases.');
+  if (staff.role === 'doctor' && staff.email_verified === false) {
+    throw httpError(409, 'Doctor account email is not verified yet and cannot receive consultations.');
+  }
   const { error: assignErr } = await db.from('case_assignments').upsert({ case_id: c.id, staff_id, role: staff.role, assigned_by: req.session.sub }, { onConflict: 'case_id,staff_id' });
   if (assignErr) throw httpError(500, assignErr.message);
   await db.from('cases').update({ owner_id: staff_id, owner_role: staff.role }).eq('id', c.id);
-  if (c.status === 'READY_FOR_ASSIGNMENT') {
+  if (c.service_type === 'CONSULTATION' && staff.role === 'doctor') {
+    await db.from('consultations').update({ doctor_id: staff_id }).eq('case_id', c.id);
+  }
+  if (c.status === 'READY_FOR_ASSIGNMENT' && (c.service_type !== 'CONSULTATION' || staff.role === 'doctor')) {
     await transition(c.id, 'SPECIALIST_ASSIGNED', { actorId: req.session.sub, actorRole: 'coordinator', note: `Assigned ${staff.role}: ${staff.full_name}` });
   }
   await audit(req, 'CASE_ASSIGNED', { resourceType: 'case', resourceId: c.id, detail: { staff_id, role: staff.role } });
@@ -272,7 +279,9 @@ export const catalog = ah(async (req, res) => {
   res.json({
     specialties: specialties.data || [],
     services: (services.data || []).filter(s => s.is_active || s.coming_soon),
-    doctors: (doctors.data || []).map(d => ({ id: d.id, full_name: d.full_name, specialty: d.specialty })),
+    doctors: (doctors.data || [])
+      .filter(d => d.email_verified !== false)
+      .map(d => ({ id: d.id, full_name: d.full_name, specialty: d.specialty })),
     intl_specialists: (intlSpecialists.data || []).map(s => ({
       id: s.id,
       full_name: s.full_name,
@@ -292,7 +301,9 @@ export const catalog = ah(async (req, res) => {
 
 export const staffDirectory = ah(async (req, res) => {
   const { data } = await db.from('staff_users').select().eq('is_active', true).is('hospital_id', null).order('full_name');
-  res.json((data || []).map(s => ({ id: s.id, full_name: s.full_name, role: s.role, specialty: s.specialty })));
+  res.json((data || [])
+    .filter(s => s.role !== 'doctor' || s.email_verified !== false)
+    .map(s => ({ id: s.id, full_name: s.full_name, role: s.role, specialty: s.specialty })));
 });
 
 // Public one-way "Talk to the Nurse" enquiry from landing page (no login required)

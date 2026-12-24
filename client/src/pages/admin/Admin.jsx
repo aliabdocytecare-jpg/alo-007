@@ -88,7 +88,7 @@ function StaffTab() {
             </tr>
           </thead>
           <tbody>
-            {(data || []).filter(s => !s.hospital_id && ['nurse', 'admin', 'coordinator'].includes(s.role)).map(s => (
+            {(data || []).filter(s => !s.hospital_id && ['nurse', 'admin', 'coordinator', 'doctor'].includes(s.role)).map(s => (
               <tr key={s.id}>
                 <td>{s.full_name}</td>
                 <td>{translateRole(s.role, lang)}</td>
@@ -133,7 +133,7 @@ function StaffTab() {
         <Field label={t('fullName')}><input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} placeholder={t('staffNamePlaceholder')} /></Field>
         <Field label={t('role')}>
           <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
-            {['nurse', 'admin'].map(r => <option key={r} value={r}>{t(r)}</option>)}
+            {['nurse', 'doctor', 'admin'].map(r => <option key={r} value={r}>{t(r)}</option>)}
           </select>
         </Field>
         <Field label={`${t('email')} *`}><input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} dir="ltr" placeholder="staff@hospital.com" required /></Field>

@@ -127,8 +127,10 @@ export default function Book() {
     }
   }, [parent, catalog]);
 
-  const doctors = (catalog?.doctors || []).filter(d => !specialty || d.specialty === specialty);
   const normalizedSpecialty = String(specialty || '').trim().toLowerCase();
+  const doctors = (catalog?.doctors || []).filter(d =>
+    !normalizedSpecialty || String(d.specialty || '').trim().toLowerCase() === normalizedSpecialty
+  );
   const imoDoctors = (catalog?.intl_specialists || []).filter(d =>
     !normalizedSpecialty || String(d.specialty || '').trim().toLowerCase() === normalizedSpecialty
   );

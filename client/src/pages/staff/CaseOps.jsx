@@ -595,9 +595,11 @@ function NurseDesk({ c, reload }) {
         <div className="row" style={{ marginTop: 8 }}>
           <select data-testid="assign-staff" style={{ maxWidth: 360 }} value={staffId} onChange={e => setStaffId(e.target.value)}>
             <option value="">{t('assignDoctorOption')}</option>
-            {directory.filter(s => ['doctor', 'nurse'].includes(s.role)).map(s => (
-              <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · ${translateDynamic(s.specialty, lang)}` : ''})</option>
-            ))}
+            {directory
+              .filter(s => c.service_type === 'CONSULTATION' ? s.role === 'doctor' : ['doctor', 'nurse'].includes(s.role))
+              .map(s => (
+                <option key={s.id} value={s.id}>{s.full_name} ({t(s.role)}{s.specialty ? ` · ${translateDynamic(s.specialty, lang)}` : ''})</option>
+              ))}
           </select>
           <ActionButton disabled={!staffId} okText={t('assignedOk')} onClick={async () => { await api.post(`/cases/${c.id}/assign`, { staff_id: staffId }); reload(); }}>
             {t('assign')}

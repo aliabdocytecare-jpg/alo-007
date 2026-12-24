@@ -25,6 +25,7 @@ export const createStaff = ah(async (req, res) => {
   const cleanEmail = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw httpError(400, 'Enter a valid email address.', 'INVALID_EMAIL');
   if (!['nurse', 'coordinator', 'doctor', 'admin'].includes(role)) throw httpError(400, 'Invalid staff role.', 'INVALID_ROLE');
+  if (role === 'doctor' && !specialty?.trim()) throw httpError(400, 'Specialty is required for platform doctors.', 'MISSING_SPECIALTY');
 
   // Cross-table duplicate check for email & phone across patients, staff, and consultants
   const { cleanPhone } = await assertIdentityAvailable(db, {
@@ -43,7 +44,8 @@ export const createStaff = ah(async (req, res) => {
     email: cleanEmail,
     phone: cleanPhone,
     phone_e164: cleanPhone,
-    specialty: specialty || null,
+    specialty: specialty ? specialty.trim() : null,
+    hospital_id: null,
     password_hash: 'PENDING_ACTIVATION',
     email_verified: false,
     activation_token_hash: tokenHash,

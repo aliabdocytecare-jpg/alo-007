@@ -86,6 +86,10 @@ export const schedule = ah(async (req, res) => {
   }
   const { data: assigns } = await db.from('case_assignments').select().eq('case_id', c.id);
   const doctor = (assigns || []).find(a => a.role === 'doctor');
+  const hasIntlSpecialist = Boolean(specialist_name && specialist_phone);
+  if (!doctor && !hasIntlSpecialist) {
+    throw httpError(409, 'Assign an active platform doctor before scheduling this consultation.', 'DOCTOR_REQUIRED');
+  }
   const type = c.service_subtype === 'IN_PERSON' ? 'IN_PERSON' : 'ONLINE';
   const { error } = await db.from('consultations').upsert({
     case_id: c.id, doctor_id: doctor?.staff_id || null, consultation_type: type,
@@ -127,11 +131,11 @@ export const schedule = ah(async (req, res) => {
     }
   }
 
-  if (c.status === 'READY_FOR_ASSIGNMENT') {
+  if (c.status === 'READY_FOR_ASSIGNMENT' && (doctor || hasIntlSpecialist)) {
     await transition(c.id, 'SPECIALIST_ASSIGNED', {
       actorId: req.session.sub,
       actorRole: req.session.role || 'nurse',
-      note: `Assigned consultant ${specialist_name || 'Online Specialist'}`
+      note: `Assigned ${specialist_name ? `consultant ${specialist_name}` : 'platform doctor'}`
     });
   }
 
