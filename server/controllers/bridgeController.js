@@ -2,12 +2,76 @@
 // Bridge 1 (Online Intake ➔ In-person Saudi Clinic)
 // Bridge 2 (Saudi Hospital ➔ Global Specialist Second Opinion)
 import crypto from 'crypto';
+import multer from 'multer';
 import { db } from '../config/db.js';
 import { ah, httpError, audit } from '../lib/helpers.js';
+import { toE164 } from '../lib/phone.js';
 import { transition } from '../services/caseService.js';
 import { notify, notifyCoordinators, getRecentNotificationWaitSec } from '../services/notificationService.js';
 import { notifyTelegramMagicLink } from '../services/telegramDebugService.js';
 import { assertIdentityAvailable } from '../lib/identity.js';
+
+export const CONSULTANT_PHOTOS_BUCKET = 'international-consultant-photos';
+const MAX_CONSULTANT_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const consultantPhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_CONSULTANT_PHOTO_BYTES }
+});
+
+function detectImageFormat(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: 'jpg' };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a
+  ) {
+    return { mime: 'image/png', ext: 'png' };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { mime: 'image/webp', ext: 'webp' };
+  }
+  return null;
+}
+
+function extractBucketObjectPath(photoUrl) {
+  if (!photoUrl || typeof photoUrl !== 'string') return null;
+  // Never touch local static portraits served from /doctors/
+  if (photoUrl.startsWith('/doctors/')) return null;
+  const marker = `/storage/v1/object/public/${CONSULTANT_PHOTOS_BUCKET}/`;
+  const idx = photoUrl.indexOf(marker);
+  if (idx !== -1) {
+    return decodeURIComponent(photoUrl.slice(idx + marker.length).split('?')[0]);
+  }
+  if (photoUrl.startsWith('consultants/')) {
+    return photoUrl.split('?')[0];
+  }
+  return null;
+}
+
+function normalizeConsultantPhone(rawPhone) {
+  if (!rawPhone || !String(rawPhone).trim()) return null;
+  return toE164(String(rawPhone).trim());
+}
+
+function parseOptionalInt(val, label) {
+  if (val === undefined) return undefined;
+  if (val === null || val === '') return null;
+  const n = Number(val);
+  if (!Number.isInteger(n) || n < 0 || n > 80) {
+    throw httpError(400, `${label} must be a whole number between 0 and 80.`);
+  }
+  return n;
+}
 
 export const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 
@@ -584,14 +648,16 @@ export const submitIntlReview = ah(async (req, res) => {
 // =========================================================================
 
 export const listSpecialistDirectory = ah(async (req, res) => {
-  const { specialty, country } = req.query;
+  const { specialty, country, include_inactive } = req.query;
+  const isAdmin = req.session?.role === 'admin';
+  const showInactive = isAdmin && String(include_inactive || '').toLowerCase() === 'true';
 
   let query = db
     .from('international_specialists')
     .select('*')
-    .eq('is_active', true)
     .order('full_name');
 
+  if (!showInactive) query = query.eq('is_active', true);
   if (specialty) query = query.ilike('specialty', `%${specialty}%`);
   if (country) query = query.eq('country', country);
 
@@ -601,34 +667,70 @@ export const listSpecialistDirectory = ah(async (req, res) => {
   res.json({ ok: true, specialists: specialists || [] });
 });
 
+export const getSpecialistDirectoryItem = ah(async (req, res) => {
+  const { id } = req.params;
+  const { data: specialist, error } = await db
+    .from('international_specialists')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) throw httpError(500, error.message);
+  if (!specialist) throw httpError(404, 'Consultant not found.');
+
+  res.json({ ok: true, specialist });
+});
+
 export const createSpecialistDirectoryItem = ah(async (req, res) => {
-  const { full_name, specialty, sub_specialty, institution, country, phone_e164, phone, email, languages, notes } = req.body;
+  const {
+    full_name,
+    specialty,
+    sub_specialty,
+    description,
+    qualifications,
+    years_experience,
+    institution,
+    country,
+    phone_e164,
+    phone,
+    email,
+    languages,
+    notes
+  } = req.body;
   const rawPhone = phone_e164 || phone;
 
   if (!full_name?.trim() || !rawPhone?.trim()) {
-    throw httpError(400, 'Consultant name and mobile number are required');
+    throw httpError(400, 'Consultant name and mobile number are required.');
+  }
+  if (!specialty?.trim()) {
+    throw httpError(400, 'Specialty is required.');
   }
 
-  let normalizedPhone = String(rawPhone).trim().replace(/[\s()-]/g, '');
-  if (!normalizedPhone.startsWith('+')) {
-    normalizedPhone = normalizedPhone.length === 10 ? `+91${normalizedPhone}` : `+${normalizedPhone}`;
+  const normalizedPhone = normalizeConsultantPhone(rawPhone);
+  const cleanEmailInput = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
+  if (cleanEmailInput && !EMAIL_RE.test(cleanEmailInput)) {
+    throw httpError(400, 'Please enter a valid email address.');
   }
+  const parsedExp = parseOptionalInt(years_experience, 'Years of experience');
 
   const { cleanPhone, cleanEmail } = await assertIdentityAvailable(db, {
     phone: normalizedPhone,
-    email: email || null
+    email: cleanEmailInput
   });
 
   const payload = {
     full_name: String(full_name).trim(),
-    specialty: specialty?.trim() || 'General Medicine',
+    specialty: String(specialty).trim(),
     sub_specialty: sub_specialty ? String(sub_specialty).trim() : null,
+    description: description ? String(description).trim() : null,
+    qualifications: qualifications ? String(qualifications).trim() : null,
+    years_experience: parsedExp ?? null,
     institution: institution ? String(institution).trim() : null,
     country: country?.trim() || 'India',
     phone_e164: cleanPhone,
     email: cleanEmail,
-    languages: Array.isArray(languages) ? languages : ['en'],
-    notes: notes || null,
+    languages: Array.isArray(languages) ? languages.filter(Boolean) : ['en'],
+    notes: notes ? String(notes).trim() : null,
     is_active: true
   };
 
@@ -640,18 +742,205 @@ export const createSpecialistDirectoryItem = ah(async (req, res) => {
 
   if (error) throw httpError(500, error.message);
 
+  await audit(req, 'INTL_CONSULTANT_CREATED', { resourceType: 'international_specialist', resourceId: item.id, detail: { full_name: item.full_name, specialty: item.specialty } });
   res.status(201).json({ ok: true, specialist: item });
+});
+
+export const updateSpecialistDirectoryItem = ah(async (req, res) => {
+  const { id } = req.params;
+  const { data: existing, error: findErr } = await db
+    .from('international_specialists')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findErr) throw httpError(500, findErr.message);
+  if (!existing) throw httpError(404, 'Consultant not found.');
+
+  const {
+    full_name,
+    specialty,
+    sub_specialty,
+    description,
+    qualifications,
+    years_experience,
+    institution,
+    country,
+    phone_e164,
+    phone,
+    email,
+    languages,
+    notes,
+    is_active
+  } = req.body;
+
+  const patch = {};
+  if (full_name !== undefined) {
+    if (!String(full_name).trim()) throw httpError(400, 'Consultant name cannot be empty.');
+    patch.full_name = String(full_name).trim();
+  }
+  if (specialty !== undefined) {
+    if (!String(specialty).trim()) throw httpError(400, 'Specialty cannot be empty.');
+    patch.specialty = String(specialty).trim();
+  }
+  if (sub_specialty !== undefined) patch.sub_specialty = sub_specialty ? String(sub_specialty).trim() : null;
+  if (description !== undefined) patch.description = description ? String(description).trim() : null;
+  if (qualifications !== undefined) patch.qualifications = qualifications ? String(qualifications).trim() : null;
+  if (years_experience !== undefined) patch.years_experience = parseOptionalInt(years_experience, 'Years of experience');
+  if (institution !== undefined) patch.institution = institution ? String(institution).trim() : null;
+  if (country !== undefined) patch.country = country ? String(country).trim() : existing.country;
+  if (notes !== undefined) patch.notes = notes ? String(notes).trim() : null;
+  if (languages !== undefined && Array.isArray(languages)) patch.languages = languages.filter(Boolean);
+  if (is_active !== undefined) patch.is_active = Boolean(is_active);
+
+  const rawPhone = phone_e164 !== undefined ? phone_e164 : phone;
+  let candidatePhone = null;
+  if (rawPhone !== undefined) {
+    if (!String(rawPhone).trim()) throw httpError(400, 'Mobile number cannot be empty.');
+    candidatePhone = normalizeConsultantPhone(rawPhone);
+  }
+
+  let candidateEmail = null;
+  if (email !== undefined) {
+    candidateEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : null;
+    if (candidateEmail && !EMAIL_RE.test(candidateEmail)) {
+      throw httpError(400, 'Please enter a valid email address.');
+    }
+  }
+
+  if (candidatePhone !== null || email !== undefined) {
+    const { cleanPhone, cleanEmail } = await assertIdentityAvailable(db, {
+      phone: candidatePhone,
+      email: email !== undefined ? candidateEmail : null,
+      excludeTable: 'international_specialists',
+      excludeId: id
+    });
+    if (candidatePhone !== null) patch.phone_e164 = cleanPhone;
+    if (email !== undefined) patch.email = cleanEmail;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return res.json({ ok: true, specialist: existing });
+  }
+
+  const { data: updated, error } = await db
+    .from('international_specialists')
+    .update(patch)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw httpError(500, error.message);
+
+  await audit(req, 'INTL_CONSULTANT_UPDATED', { resourceType: 'international_specialist', resourceId: id, detail: { fields: Object.keys(patch) } });
+  res.json({ ok: true, specialist: updated });
+});
+
+export const uploadSpecialistPhoto = ah(async (req, res) => {
+  const { id } = req.params;
+  if (!req.file || !req.file.buffer) {
+    throw httpError(400, 'Please select an image file (JPG, PNG, or WebP).');
+  }
+
+  const detected = detectImageFormat(req.file.buffer);
+  if (!detected) {
+    throw httpError(400, 'Unsupported or invalid image file. Only valid JPG, PNG, and WebP images are allowed.');
+  }
+
+  const { data: existing, error: findErr } = await db
+    .from('international_specialists')
+    .select('id, photo_url')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findErr) throw httpError(500, findErr.message);
+  if (!existing) throw httpError(404, 'Consultant not found.');
+  const previousPhotoUrl = existing.photo_url || null;
+
+  const objectPath = `consultants/${id}/${Date.now()}-${crypto.randomUUID()}.${detected.ext}`;
+  const { error: uploadErr } = await db.storage
+    .from(CONSULTANT_PHOTOS_BUCKET)
+    .upload(objectPath, req.file.buffer, {
+      contentType: detected.mime,
+      upsert: false
+    });
+
+  if (uploadErr) {
+    throw httpError(500, `Failed to upload consultant photo: ${uploadErr.message}`);
+  }
+
+  const { data: pubData } = db.storage
+    .from(CONSULTANT_PHOTOS_BUCKET)
+    .getPublicUrl(objectPath);
+  const newPhotoUrl = pubData?.publicUrl || null;
+
+  if (!newPhotoUrl) {
+    await db.storage.from(CONSULTANT_PHOTOS_BUCKET).remove([objectPath]).catch(() => {});
+    throw httpError(500, 'Could not resolve uploaded photo URL.');
+  }
+
+  const { data: updated, error: updateErr } = await db
+    .from('international_specialists')
+    .update({ photo_url: newPhotoUrl })
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (updateErr) {
+    // Roll back uploaded object to avoid orphans
+    await db.storage.from(CONSULTANT_PHOTOS_BUCKET).remove([objectPath]).catch(() => {});
+    throw httpError(500, `Failed to save photo URL: ${updateErr.message}`);
+  }
+
+  // Safely clean up previous Storage object only (never deletes local /doctors/*.png)
+  const oldObjectPath = extractBucketObjectPath(previousPhotoUrl);
+  if (oldObjectPath && oldObjectPath !== objectPath) {
+    await db.storage.from(CONSULTANT_PHOTOS_BUCKET).remove([oldObjectPath]).catch(() => {});
+  }
+
+  await audit(req, 'INTL_CONSULTANT_PHOTO_UPDATED', { resourceType: 'international_specialist', resourceId: id });
+  res.json({ ok: true, photo_url: newPhotoUrl, specialist: updated });
 });
 
 export const deleteSpecialistDirectoryItem = ah(async (req, res) => {
   const { id } = req.params;
+  const { data: existing, error: findErr } = await db
+    .from('international_specialists')
+    .select('id, full_name, is_active')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (findErr) throw httpError(500, findErr.message);
+  if (!existing) throw httpError(404, 'Consultant not found.');
+
+  // Check historical references in international_opinion_requests and cases
+  let refCount = 0;
+  const { data: opRefs } = await db
+    .from('international_opinion_requests')
+    .select('id')
+    .eq('assigned_specialist_id', id);
+  refCount += (opRefs || []).length;
+
+  const { data: allGmoCases } = await db
+    .from('cases')
+    .select('id, history')
+    .eq('service_type', 'GMO');
+  refCount += (allGmoCases || []).filter(c => String(c.history?.preferred_doctor_id || '') === String(id)).length;
+
+  // Always soft-deactivate to preserve IDs, historical consultations, and audit integrity
   const { error } = await db
     .from('international_specialists')
     .update({ is_active: false })
     .eq('id', id);
 
   if (error) throw httpError(500, error.message);
-  res.json({ ok: true });
+
+  await audit(req, 'INTL_CONSULTANT_DEACTIVATED', {
+    resourceType: 'international_specialist',
+    resourceId: id,
+    detail: { full_name: existing.full_name, has_references: refCount > 0, reference_count: refCount }
+  });
+  res.json({ ok: true, deactivated: true, has_references: refCount > 0, reference_count: refCount });
 });
 
 /**

@@ -365,7 +365,10 @@ api.post('/staff/nurse-chats/:id/close', requireAuth, requireRole('nurse', 'coor
 api.get('/staff/intl-opinions', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.listIntlOpinionsForStaff);
 api.post('/staff/intl-opinions/:id/dispatch', requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.dispatchIntlOpinion);
 api.get('/staff/intl-specialists', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.listSpecialistDirectory);
-api.post('/staff/intl-specialists', requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.createSpecialistDirectoryItem);
+api.get('/staff/intl-specialists/:id', requireAuth, requireRole('nurse', 'coordinator', 'admin'), requireALOStaff, bridge.getSpecialistDirectoryItem);
+api.post('/staff/intl-specialists', requireRole('admin'), requireALOStaff, bridge.createSpecialistDirectoryItem);
+api.patch('/staff/intl-specialists/:id', requireRole('admin'), requireALOStaff, bridge.updateSpecialistDirectoryItem);
+api.post('/staff/intl-specialists/:id/photo', requireRole('admin'), requireALOStaff, bridge.consultantPhotoUpload.single('photo'), bridge.uploadSpecialistPhoto);
 api.delete('/staff/intl-specialists/:id', requireRole('admin'), requireALOStaff, bridge.deleteSpecialistDirectoryItem);
 
 api.get('/review/intl/:token', reviewLimiter, bridge.openIntlReview);

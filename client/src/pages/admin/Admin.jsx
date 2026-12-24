@@ -920,36 +920,266 @@ function SpecialtiesTab() {
   );
 }
 
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const E164_RE = /^\+[1-9]\d{7,14}$/;
+
+function ConsultantAvatar({ name, photoUrl, size = 44 }) {
+  const [imgErr, setImgErr] = useState(false);
+  useEffect(() => { setImgErr(false); }, [photoUrl]);
+  const initials = String(name || 'DR').replace(/^Dr\.\s*/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'DR';
+  if (photoUrl && !imgErr) {
+    return (
+      <img
+        src={photoUrl}
+        alt={name || 'Consultant'}
+        className="alo-consultant-avatar"
+        style={{ width: size, height: size }}
+        onError={() => setImgErr(true)}
+      />
+    );
+  }
+  return (
+    <span className="alo-consultant-avatar-fallback" style={{ width: size, height: size, fontSize: size >= 72 ? '1.35rem' : '0.82rem' }}>
+      {initials}
+    </span>
+  );
+}
+
 function ConsultantsTab() {
   const { t, lang } = useI18n();
-  const { data, err, reload } = useAsync(() => api.get('/staff/intl-specialists').then(r => r.data?.specialists || []));
+  const [showInactive, setShowInactive] = useState(false);
+  const { data, err, reload } = useAsync(
+    () => api.get(`/staff/intl-specialists${showInactive ? '?include_inactive=true' : ''}`).then(r => r.data?.specialists || []),
+    [showInactive]
+  );
   const { data: specData } = useAsync(() => api.get('/specialties').then(r => r.data || []));
-  const [form, setForm] = useState({ full_name: '', phone_e164: '', specialty: '' });
+
+  const emptyForm = { full_name: '', phone_e164: '', email: '', specialty: '', description: '' };
+  const [form, setForm] = useState(emptyForm);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [state, setState] = useState({ err: '', ok: '' });
   const [busy, setBusy] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
+
+  // View modal
+  const [viewItem, setViewItem] = useState(null);
+
+  // Edit modal
+  const [editItem, setEditItem] = useState(null);
+  const [editForm, setEditForm] = useState({
+    full_name: '', phone_e164: '', email: '', specialty: '', sub_specialty: '',
+    qualifications: '', years_experience: '', institution: '', country: 'India', description: ''
+  });
+  const [editPhotoFile, setEditPhotoFile] = useState(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [editErr, setEditErr] = useState('');
+
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
+  useEffect(() => () => { if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview); }, [editPhotoPreview]);
+
+  const validatePhoto = (file) => {
+    if (!file) return null;
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type) || file.size > MAX_PHOTO_BYTES) {
+      return t('consultantInvalidPhotoErr');
+    }
+    return null;
+  };
+
+  const handlePhotoChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+    const verr = validatePhoto(file);
+    if (verr) {
+      setState({ err: verr, ok: '' });
+      e.target.value = '';
+      return;
+    }
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setState(s => ({ ...s, err: '' }));
+  };
+
+  const clearNewPhoto = () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(null);
+    setPhotoPreview('');
+    setFileInputKey(k => k + 1);
+  };
+
+  const handleEditPhotoChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+    const verr = validatePhoto(file);
+    if (verr) {
+      setEditErr(verr);
+      e.target.value = '';
+      return;
+    }
+    if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+    setEditPhotoFile(file);
+    setEditPhotoPreview(URL.createObjectURL(file));
+    setEditErr('');
+  };
 
   const addConsultant = async (e) => {
     if (e?.preventDefault) e.preventDefault();
+    if (busy) return;
     setState({ err: '', ok: '' });
-    if (!form.full_name.trim() || !form.phone_e164.trim()) {
+
+    const chosenSpec = form.specialty || specData?.[0]?.name_en || '';
+    const cleanPhone = form.phone_e164.trim().replace(/[\s()-]/g, '');
+    const cleanEmail = form.email.trim().toLowerCase();
+
+    if (!form.full_name.trim() || !cleanPhone || !cleanEmail || !chosenSpec) {
       setState({ err: t('consultantRequiredErr'), ok: '' });
       return;
     }
-    const chosenSpec = form.specialty || specData?.[0]?.name_en || 'General Medicine';
+    if (!E164_RE.test(cleanPhone)) {
+      setState({ err: t('consultantInvalidPhoneErr'), ok: '' });
+      return;
+    }
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setState({ err: t('consultantInvalidEmailErr'), ok: '' });
+      return;
+    }
+    if (photoFile) {
+      const verr = validatePhoto(photoFile);
+      if (verr) { setState({ err: verr, ok: '' }); return; }
+    }
+
     setBusy(true);
     try {
-      await api.post('/staff/intl-specialists', {
+      const createRes = await api.post('/staff/intl-specialists', {
         full_name: form.full_name.trim(),
-        phone_e164: form.phone_e164.trim(),
-        specialty: chosenSpec
+        phone_e164: cleanPhone,
+        email: cleanEmail,
+        specialty: chosenSpec,
+        description: form.description.trim() || null
       });
-      setState({ ok: t('consultantAddedMsg', { name: form.full_name.trim(), specialty: translateDynamic(chosenSpec, lang) }), err: '' });
-      setForm({ full_name: '', phone_e164: '', specialty: '' });
+      const created = createRes.data?.specialist;
+
+      let photoWarn = '';
+      if (photoFile && created?.id) {
+        setUploadStatus(t('uploadingPhoto'));
+        try {
+          const fd = new FormData();
+          fd.append('photo', photoFile);
+          await api.post(`/staff/intl-specialists/${created.id}/photo`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+          });
+        } catch (photoErr) {
+          photoWarn = t('consultantPhotoPartialErr', {
+            name: form.full_name.trim(),
+            reason: errMsg(photoErr)
+          });
+        } finally {
+          setUploadStatus('');
+        }
+      }
+
+      if (photoWarn) {
+        setState({ err: photoWarn, ok: '' });
+      } else {
+        setState({ ok: t('consultantAddedMsg', { name: form.full_name.trim(), specialty: translateDynamic(chosenSpec, lang) }), err: '' });
+      }
+      setForm(emptyForm);
+      clearNewPhoto();
       reload();
-    } catch (e) {
-      setState({ err: errMsg(e), ok: '' });
+    } catch (e2) {
+      setState({ err: errMsg(e2), ok: '' });
     } finally {
       setBusy(false);
+      setUploadStatus('');
+    }
+  };
+
+  const openView = async (c) => {
+    setViewItem(c);
+    try {
+      const res = await api.get(`/staff/intl-specialists/${c.id}`);
+      if (res.data?.specialist) setViewItem(res.data.specialist);
+    } catch { /* keep row snapshot if refresh fails */ }
+  };
+
+  const openEdit = (c) => {
+    setEditErr('');
+    if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+    setEditPhotoFile(null);
+    setEditPhotoPreview('');
+    setEditItem(c);
+    setEditForm({
+      full_name: c.full_name || '',
+      phone_e164: c.phone_e164 || '',
+      email: c.email || '',
+      specialty: c.specialty || specData?.[0]?.name_en || '',
+      sub_specialty: c.sub_specialty || '',
+      qualifications: c.qualifications || '',
+      years_experience: c.years_experience ?? '',
+      institution: c.institution || '',
+      country: c.country || 'India',
+      description: c.description || ''
+    });
+  };
+
+  const saveEdit = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!editItem || editBusy) return;
+    setEditErr('');
+
+    const cleanPhone = editForm.phone_e164.trim().replace(/[\s()-]/g, '');
+    const cleanEmail = editForm.email.trim().toLowerCase();
+    if (!editForm.full_name.trim() || !cleanPhone || !editForm.specialty) {
+      setEditErr(t('consultantRequiredErr'));
+      return;
+    }
+    if (!E164_RE.test(cleanPhone)) {
+      setEditErr(t('consultantInvalidPhoneErr'));
+      return;
+    }
+    if (cleanEmail && !EMAIL_RE.test(cleanEmail)) {
+      setEditErr(t('consultantInvalidEmailErr'));
+      return;
+    }
+
+    setEditBusy(true);
+    try {
+      await api.patch(`/staff/intl-specialists/${editItem.id}`, {
+        full_name: editForm.full_name.trim(),
+        phone_e164: cleanPhone,
+        email: cleanEmail || null,
+        specialty: editForm.specialty,
+        sub_specialty: editForm.sub_specialty.trim() || null,
+        qualifications: editForm.qualifications.trim() || null,
+        years_experience: editForm.years_experience === '' ? null : Number(editForm.years_experience),
+        institution: editForm.institution.trim() || null,
+        country: editForm.country.trim() || 'India',
+        description: editForm.description.trim() || null
+      });
+
+      if (editPhotoFile) {
+        const fd = new FormData();
+        fd.append('photo', editPhotoFile);
+        await api.post(`/staff/intl-specialists/${editItem.id}/photo`, fd, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      }
+
+      setState({ ok: t('consultantUpdatedMsg', { name: editForm.full_name.trim() }), err: '' });
+      setEditItem(null);
+      if (editPhotoPreview) URL.revokeObjectURL(editPhotoPreview);
+      setEditPhotoFile(null);
+      setEditPhotoPreview('');
+      reload();
+    } catch (e2) {
+      setEditErr(errMsg(e2));
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -957,21 +1187,35 @@ function ConsultantsTab() {
     if (!window.confirm(t('confirmRemoveConsultant', { name: c.full_name, phone: c.phone_e164 || '' }))) return;
     setState({ err: '', ok: '' });
     try {
-      await api.delete(`/staff/intl-specialists/${c.id}`);
-      setState({ ok: t('consultantRemovedMsg', { name: c.full_name }), err: '' });
+      const res = await api.delete(`/staff/intl-specialists/${c.id}`);
+      const refs = res.data?.reference_count || 0;
+      setState({
+        ok: refs > 0
+          ? t('consultantRemovedWithRefsMsg', { name: c.full_name, count: refs })
+          : t('consultantRemovedMsg', { name: c.full_name }),
+        err: ''
+      });
       reload();
-    } catch (e) {
-      setState({ err: errMsg(e), ok: '' });
+    } catch (e2) {
+      setState({ err: errMsg(e2), ok: '' });
     }
   };
 
   return (
     <div>
       <Msg err={err || state.err} ok={state.ok} />
-      <h2>{t('intlConsultants')}</h2>
-      <p className="muted" style={{ marginTop: -4, marginBottom: 12 }}>
-        {t('intlConsultantsDesc')}
-      </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 style={{ marginBottom: 4 }}>{t('intlConsultants')}</h2>
+          <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
+            {t('intlConsultantsDesc')}
+          </p>
+        </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.88rem', cursor: 'pointer' }}>
+          <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
+          {t('showInactiveConsultants')}
+        </label>
+      </div>
       <div className="alo-table-wrap">
         <table className="alo-table">
           <thead>
@@ -986,18 +1230,36 @@ function ConsultantsTab() {
             {(data || []).length === 0 ? (
               <tr><td colSpan={4} className="muted">{t('noConsultantsYet')}</td></tr>
             ) : (data || []).map(c => (
-              <tr key={c.id}>
-                <td><strong>{c.full_name}</strong></td>
+              <tr key={c.id} style={c.is_active === false ? { opacity: 0.65 } : undefined}>
+                <td>
+                  <div className="alo-consultant-row-name">
+                    <ConsultantAvatar name={c.full_name} photoUrl={c.photo_url} size={36} />
+                    <div>
+                      <strong>{c.full_name}</strong>
+                      {c.is_active === false && (
+                        <span className="alo-status-pill is-neutral" style={{ marginInlineStart: 8, fontSize: '0.72rem' }}>
+                          {t('inactive')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </td>
                 <td>{translateDynamic(c.specialty || 'General Medicine', lang)}</td>
                 <td dir="ltr">{c.phone_e164 || '—'}</td>
                 <td>
-                  <button
-                    type="button"
-                    className="btn-danger btn-sm"
-                    onClick={() => removeConsultant(c)}
-                  >
-                    {t('deleteStaff')}
-                  </button>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => openView(c)}>
+                      {t('viewConsultant')}
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => openEdit(c)}>
+                      {t('editConsultant')}
+                    </button>
+                    {c.is_active !== false && (
+                      <button type="button" className="btn-danger btn-sm" onClick={() => removeConsultant(c)}>
+                        {t('deleteStaff')}
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -1005,8 +1267,8 @@ function ConsultantsTab() {
         </table>
       </div>
 
-      <h3 style={{ marginTop: 20 }}>{t('addIntlConsultant')}</h3>
-      <form onSubmit={addConsultant}>
+      <h3 style={{ marginTop: 24 }}>{t('addIntlConsultant')}</h3>
+      <form onSubmit={addConsultant} className="alo-consultant-form">
         <div className="grid2">
           <Field label={t('consultantNameReq')}>
             <input
@@ -1025,6 +1287,16 @@ function ConsultantsTab() {
               required
             />
           </Field>
+          <Field label={t('consultantEmailReq')}>
+            <input
+              type="email"
+              value={form.email}
+              onChange={e => setForm({ ...form, email: e.target.value })}
+              placeholder="doctor@hospital.org"
+              dir="ltr"
+              required
+            />
+          </Field>
           <Field label={`${t('specialty')} *`}>
             <select
               value={form.specialty || (specData?.[0]?.name_en || '')}
@@ -1039,10 +1311,152 @@ function ConsultantsTab() {
             </select>
           </Field>
         </div>
+
+        <Field label={t('consultantDescReq')}>
+          <textarea
+            rows={4}
+            value={form.description}
+            onChange={e => setForm({ ...form, description: e.target.value })}
+            placeholder={t('consultantDescPlaceholder')}
+            required
+          />
+        </Field>
+
+        <Field label={t('consultantPhotoLabel')}>
+          <div className="alo-photo-upload-row">
+            <ConsultantAvatar name={form.full_name || 'DR'} photoUrl={photoPreview} size={72} />
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <input
+                key={fileInputKey}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoChange}
+              />
+              {photoPreview && (
+                <button type="button" className="btn btn-sm" style={{ marginTop: 6 }} onClick={clearNewPhoto}>
+                  {t('removePhotoPreview')}
+                </button>
+              )}
+              {uploadStatus && <p className="muted" style={{ margin: '6px 0 0' }}>{uploadStatus}</p>}
+            </div>
+          </div>
+        </Field>
+
         <button type="submit" disabled={busy} style={{ marginTop: 10 }}>
-          {busy ? '…' : t('addIntlConsultantBtn')}
+          {busy ? (uploadStatus || '…') : t('addIntlConsultantBtn')}
         </button>
       </form>
+
+      {/* Read-only View Modal */}
+      {viewItem && (
+        <div className="alo-modal-backdrop" onClick={() => setViewItem(null)}>
+          <div className="alo-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="alo-modal-header">
+              <h3 style={{ margin: 0 }}>{t('consultantDetailsTitle')}</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setViewItem(null)}>✕</button>
+            </div>
+            <div className="alo-consultant-view-hero">
+              <ConsultantAvatar name={viewItem.full_name} photoUrl={viewItem.photo_url} size={92} />
+              <div>
+                <h4 style={{ margin: '0 0 4px', fontSize: '1.15rem' }}>{viewItem.full_name}</h4>
+                <div style={{ color: 'var(--alo-teal-dark, #037B7E)', fontWeight: 600 }}>
+                  {translateDynamic(viewItem.specialty || '—', lang)}
+                </div>
+                <span className={`alo-status-pill ${viewItem.is_active === false ? 'is-neutral' : 'is-success'}`} style={{ marginTop: 6, display: 'inline-block' }}>
+                  {viewItem.is_active === false ? t('inactive') : t('active')}
+                </span>
+              </div>
+            </div>
+            <dl className="alo-consultant-meta-grid">
+              <div><dt>{t('whatsappMobileCol')}</dt><dd dir="ltr">{viewItem.phone_e164 || '—'}</dd></div>
+              <div><dt>{t('email')}</dt><dd dir="ltr">{viewItem.email || '—'}</dd></div>
+              <div><dt>{t('subSpecialtyLabel')}</dt><dd>{viewItem.sub_specialty || '—'}</dd></div>
+              <div><dt>{t('experienceLabel')}</dt><dd>{viewItem.years_experience != null ? `${viewItem.years_experience} ${t('yearsSuffix')}` : '—'}</dd></div>
+              <div><dt>{t('institutionLabel')}</dt><dd>{viewItem.institution || '—'}</dd></div>
+              <div><dt>{t('countryLabel')}</dt><dd>{viewItem.country || '—'}</dd></div>
+              {viewItem.qualifications && (
+                <div style={{ gridColumn: '1 / -1' }}><dt>{t('qualificationsLabel')}</dt><dd dir="ltr">{viewItem.qualifications}</dd></div>
+              )}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <dt>{t('description') || 'Description'}</dt>
+                <dd style={{ whiteSpace: 'pre-wrap' }}>{viewItem.description || '—'}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editItem && (
+        <div className="alo-modal-backdrop" onClick={() => !editBusy && setEditItem(null)}>
+          <div className="alo-modal-card alo-modal-wide" onClick={e => e.stopPropagation()}>
+            <div className="alo-modal-header">
+              <h3 style={{ margin: 0 }}>{t('editConsultantTitle')}: {editItem.full_name}</h3>
+              <button type="button" className="btn btn-sm" disabled={editBusy} onClick={() => setEditItem(null)}>✕</button>
+            </div>
+            <Msg err={editErr} />
+            <form onSubmit={saveEdit}>
+              <div className="alo-photo-upload-row" style={{ marginBottom: 14 }}>
+                <ConsultantAvatar name={editForm.full_name || editItem.full_name} photoUrl={editPhotoPreview || editItem.photo_url} size={76} />
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <label style={{ display: 'block', fontWeight: 600, fontSize: '0.86rem', marginBottom: 4 }}>
+                    {t('consultantPhotoReplace')}
+                  </label>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleEditPhotoChange} />
+                  <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.78rem' }}>
+                    {t('consultantPhotoKeepHint')}
+                  </p>
+                </div>
+              </div>
+              <div className="grid2">
+                <Field label={t('consultantNameReq')}>
+                  <input required value={editForm.full_name} onChange={e => setEditForm({ ...editForm, full_name: e.target.value })} />
+                </Field>
+                <Field label={t('mobileWhatsappReq')}>
+                  <input required dir="ltr" value={editForm.phone_e164} onChange={e => setEditForm({ ...editForm, phone_e164: e.target.value })} />
+                </Field>
+                <Field label={t('email')}>
+                  <input type="email" dir="ltr" value={editForm.email} onChange={e => setEditForm({ ...editForm, email: e.target.value })} />
+                </Field>
+                <Field label={`${t('specialty')} *`}>
+                  <select value={editForm.specialty} onChange={e => setEditForm({ ...editForm, specialty: e.target.value })}>
+                    {(specData || []).map(s => (
+                      <option key={s.id} value={s.name_en}>
+                        {lang === 'ar' && s.name_ar ? `${s.name_ar} (${s.name_en})` : s.name_en}
+                      </option>
+                    ))}
+                    {editForm.specialty && !(specData || []).some(s => s.name_en === editForm.specialty) && (
+                      <option value={editForm.specialty}>{editForm.specialty}</option>
+                    )}
+                  </select>
+                </Field>
+                <Field label={t('subSpecialtyLabel')}>
+                  <input value={editForm.sub_specialty} onChange={e => setEditForm({ ...editForm, sub_specialty: e.target.value })} />
+                </Field>
+                <Field label={t('experienceLabel')}>
+                  <input type="number" min="0" max="80" value={editForm.years_experience} onChange={e => setEditForm({ ...editForm, years_experience: e.target.value })} />
+                </Field>
+                <Field label={t('institutionLabel')}>
+                  <input value={editForm.institution} onChange={e => setEditForm({ ...editForm, institution: e.target.value })} />
+                </Field>
+                <Field label={t('countryLabel')}>
+                  <input value={editForm.country} onChange={e => setEditForm({ ...editForm, country: e.target.value })} />
+                </Field>
+              </div>
+              <Field label={t('qualificationsLabel')}>
+                <input dir="ltr" value={editForm.qualifications} onChange={e => setEditForm({ ...editForm, qualifications: e.target.value })} />
+              </Field>
+              <Field label={t('consultantDescReq')}>
+                <textarea rows={4} value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} placeholder={t('consultantDescPlaceholder')} />
+              </Field>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 14 }}>
+                <button type="button" className="btn" disabled={editBusy} onClick={() => setEditItem(null)}>{t('cancel')}</button>
+                <button type="submit" disabled={editBusy}>{editBusy ? '…' : t('saveChangesBtn')}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

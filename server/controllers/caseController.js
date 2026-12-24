@@ -278,6 +278,7 @@ export const catalog = ah(async (req, res) => {
       full_name: s.full_name,
       specialty: s.specialty,
       sub_specialty: s.sub_specialty || null,
+      description: s.description || null,
       qualifications: s.qualifications || null,
       years_experience: s.years_experience ?? null,
       photo_url: s.photo_url || null,
